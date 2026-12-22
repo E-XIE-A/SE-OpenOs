@@ -224,6 +224,7 @@ static void cut(FILE *out) {
         for (uint32_t i = a; i < b; i++) memcpy(building + trace[i].sector * SECTOR, trace[i].data, SECTOR);
     }
     printf("cut: %d cuts with lost and reordered writes\n", tries);
+    free(building);
 }
 static void error(FILE *out) {
     record_all();
