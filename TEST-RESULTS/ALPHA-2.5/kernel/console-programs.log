@@ -19,13 +19,15 @@ Using 192 KiB of 4096 KiB allowed.
 Finished with status 0.
 openos> run counter &
 Started as pid 2.
-openos> [counter] 1
-run nothing
+openos> run nothing
 No program called 'nothing'. Try 'programs'.
-openos> run spin
+openos> [counter] 1
+run spin
 Killed.
 openos> run spin &
 Started as pid 4.
+openos> selftest
+Stop the running programs first ('ps', 'kill'): the tests count memory and processes.
 openos> ps
 PID   PARENT  NAME        STATE     MEM KiB  CPU ms  SYSCALLS
    2       0  counter     alive         192       0         4
@@ -37,6 +39,9 @@ No such pid.
 openos> run probe read-kernel
 [probe, pid 5] stopped: memory access fault, read at 0xfffffff040200000: permission denied (PC 0x400320)
 Stopped by a fault. The kernel is still running.
+openos> run probe escape
+escape:.[31m.
+Finished with status 0.
 openos> kill 2
 [pid 2] Killed.
 openos> ps

@@ -16,13 +16,18 @@ struct process {
 struct program { const char *name; const uint8_t *start, *end; };
 extern const struct program programs[];     /* programs.S, ends with a null name */
 static struct process procs[MAX_PROCS];
-static uint64_t next_pid = 1;
+uint64_t proc_next_pid = 1;
 static char reaper_channel;
 
 static struct process *find(uint64_t pid) {
     for (int i = 0; i < MAX_PROCS; i++)
         if (procs[i].state != FREE && procs[i].pid == pid) return &procs[i];
     return NULL;
+}
+/* Pids are returned as an int, so they wrap before going negative and skip any still in use. */
+static uint64_t new_pid(void) {
+    do if (proc_next_pid > INT32_MAX) proc_next_pid = 1; while (find(proc_next_pid++));
+    return proc_next_pid - 1;
 }
 static uint64_t asid_of(const struct process *p) { return (uint64_t)(p - procs) + 1; }
 
@@ -61,8 +66,8 @@ static int load(struct process *p, const struct program *prog, const char *arg) 
             if (off < s->filesz) {
                 size_t n = s->filesz - off < PAGE_SIZE ? s->filesz - off : PAGE_SIZE;
                 memcpy((void *)P2V(pa), prog->start + s->offset + off, n);
-                if (s->exec) sync_icache(P2V(pa), n);
             }
+            if (s->exec) sync_icache(P2V(pa), PAGE_SIZE);   /* the zeroed rest too: it may hold old code */
         }
     }
     for (unsigned i = USER_STACK_PAGES; i > 0; i--)     /* the page below stays unmapped */
@@ -92,7 +97,7 @@ int proc_spawn(const char *name, const char *arg, uint64_t parent) {
     uint64_t flags = irq_save();
     struct process *p = NULL;
     for (int i = 0; i < MAX_PROCS && !p; i++) if (procs[i].state == FREE) p = &procs[i];
-    if (p) *p = (struct process){ .state = LOADING, .pid = next_pid++, .parent = parent, .tid = -1,
+    if (p) *p = (struct process){ .state = LOADING, .pid = new_pid(), .parent = parent, .tid = -1,
                                   .name = prog->name, .heap_next = USER_HEAP_BASE };
     irq_restore(flags);
     if (!p) return E_AGAIN;
@@ -281,6 +286,10 @@ static int64_t sys_unmap(struct process *p, uint64_t va, uint64_t n) {
         uint64_t pa = uvm_unmap(p->root, va + i * PAGE_SIZE);
         if (pa) { pmm_free(pa); p->pages--; }   /* already unmapped pages are skipped */
     }
+    /* Reuse the addresses at the end of the heap, or repeated map and unmap would use up
+     * addresses and page tables. Keep them if the page below is in use: it needs its gap. */
+    uint64_t below;
+    if (va + (n + 1) * PAGE_SIZE >= p->heap_next && !uvm_lookup(p->root, va - PAGE_SIZE, false, &below)) p->heap_next = va;
     return 0;
 }
 static int64_t sys_map(struct process *p, uint64_t n) {

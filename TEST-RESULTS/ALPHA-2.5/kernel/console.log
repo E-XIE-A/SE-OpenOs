@@ -33,6 +33,6 @@ bogus: command not found
 openos> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: command not found
 openos> tickz s
-12 ticks, 0.12 seconds
+17 ticks, 0.17 seconds
 openos> off
 Shutting down.

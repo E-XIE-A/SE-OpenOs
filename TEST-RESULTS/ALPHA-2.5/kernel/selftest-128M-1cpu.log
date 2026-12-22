@@ -31,6 +31,9 @@ PASS: timer: 100 Hz clock is within 2 percent
 PASS: timer: ticks come from repeated interrupts
 PASS: timer: sleeping 10 ticks wakes on time
 PASS: threads: two that never yield both make progress
+      yielding just before each tick: 266 ms, the other thread: 346 ms
+PASS: threads: yielding just before the tick does not starve others
+PASS: threads: a kill just before a sleep is not lost
 PASS: threads: registers survive preemption
 PASS: threads: registers survive a voluntary yield
 PASS: threads: yielding threads all finish
@@ -43,11 +46,11 @@ SKIP: second CPU: machine has one core
 [probe, pid 3] stopped: instruction fetch fault, execute at 0xfffffff040200000: permission denied (PC 0xfffffff040200000)
 [probe, pid 4] stopped: memory access fault, read at 0x0000000009000000: address is not mapped (PC 0x40041c)
 [probe, pid 5] stopped: memory access fault, write at 0x0000000000400000: permission denied (PC 0x400478)
-[probe, pid 6] stopped: memory access fault, write at 0x0000000000404218: permission denied (PC 0x4004cc)
+[probe, pid 6] stopped: memory access fault, write at 0x0000000000404250: permission denied (PC 0x4004cc)
 [probe, pid 7] stopped: instruction fetch fault, execute at 0x0000000000408000: permission denied (PC 0x408000)
 [probe, pid 8] stopped: instruction fetch fault, execute at 0x0000000fefffff88: permission denied (PC 0xfefffff88)
 [probe, pid 9] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x4005d0)
-[probe, pid 10] stopped: memory access fault, write at 0x0000000feffefe60: address is not mapped (PC 0x401e64)
+[probe, pid 10] stopped: memory access fault, write at 0x0000000feffefe60: address is not mapped (PC 0x4022f4)
 [probe, pid 11] stopped: undefined instruction (PC 0x400668)
 [probe, pid 12] stopped: privileged instruction (PC 0x4006b8)
 [probe, pid 13] stopped: undefined instruction (PC 0x400708)
@@ -60,7 +63,8 @@ SKIP: second CPU: machine has one core
 [probe, pid 20] stopped: privileged instruction (PC 0x400944)
 [probe, pid 21] stopped: memory access fault, write at 0xfffffff040240000: permission denied (PC 0x4009ac)
 [probe, pid 22] stopped: misaligned program counter (PC 0x400002)
-[probe, pid 23] stopped: memory access fault, read at 0x0000000400000000: address is not mapped (PC 0x400a90)
+[probe, pid 23] stopped: memory access fault, read at 0x0000000400000000: address is not mapped (PC 0x400ae0)
+[probe, pid 24] stopped: privileged instruction (PC 0x4009fc)
 PASS: isolation: every hostile program was stopped, the kernel kept running
 PASS: isolation: stopped programs give back all their memory
 PASS: a new program sees no leftover registers or memory
@@ -68,8 +72,9 @@ PASS: bad pointers are refused
 PASS: unknown calls and bad arguments are refused
 PASS: registers survive preemption and system calls
 PASS: memory can be mapped, used and released
+PASS: handles can be closed, and children inherit them
 PASS: a program cannot exceed its memory limit
-[probe, pid 33] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x4005d0)
+[probe, pid 38] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x4005d0)
 PASS: start, wait and kill work on children only
 PASS: a full process table is reported
 PASS: time, memory and call counts are recorded
@@ -80,7 +85,8 @@ PASS: processes: an endless loop cannot hog the CPU and can be killed
 PASS: processes: a sleeping program can be killed
 PASS: processes: unknown names and pids are reported
 PASS: processes: 200 runs in a row leak nothing
+PASS: processes: pids wrap safely and are never shared
       start-up survived failure of each of its 11 allocations
 PASS: processes: running out of memory while starting is handled
-SELFTEST: 49 passed, 0 failed
+SELFTEST: 53 passed, 0 failed
 RESULT: PASS

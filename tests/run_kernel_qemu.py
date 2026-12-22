@@ -33,19 +33,21 @@ ATTACKS = [rf"\[probe, pid {i}\] stopped: {why}" for i, why in enumerate([
     "(undefined|privileged) instruction", "privileged instruction", "(undefined|privileged) instruction", "undefined instruction",
     "undefined instruction", "breakpoint", "floating point use", "privileged instruction", "privileged instruction",
     "privileged instruction", f"memory access fault, write at {K}240000: {D}", "misaligned program counter",
-    f"memory access fault, read at 0x0000000400000000: {N}"], 1)]
+    f"memory access fault, read at 0x0000000400000000: {N}", "privileged instruction"], 1)]
 CLEAN = ["KERNEL PANIC", "KERNEL FAULT", "FAIL", "Unknown probe"]
 SUITE = [f"Build: alpha-{VERSION}", "not iPhone firmware", r"SELFTEST: (\d\d) passed, 0 failed", "RESULT: PASS"] + ATTACKS
 
 
-def scenario(name, args="", ram="512M", cpus=4, cpu="cortex-a76", machine="virt", send=(), want=(), forbid=()):
-    return dict(name=name, args=args, ram=ram, cpus=cpus, cpu=cpu, machine=machine, send=send, want=want, forbid=forbid)
+def scenario(name, args="", ram="512M", cpus=4, cpu="cortex-a76", machine="virt", extra=(), send=(), want=(), forbid=()):
+    return dict(name=name, args=args, ram=ram, cpus=cpus, cpu=cpu, machine=machine, extra=extra, send=send, want=want, forbid=forbid)
 
 
 SCENARIOS = [
     scenario("selftest-512M", "test=all", want=SUITE + ["memory: 512 MiB"], forbid=CLEAN),
     scenario("selftest-128M-1cpu", "test=all", "128M", 1, want=SUITE + ["memory: 128 MiB", "SKIP: second CPU"], forbid=CLEAN),
     scenario("selftest-2G", "test=all", "2G", want=SUITE + ["memory: 2048 MiB"], forbid=CLEAN),
+    # Time follows the instruction count, so timing bugs show up no matter how busy the host is.
+    scenario("selftest-exact-timing", "test=all", cpus=1, extra=("-icount", "shift=1"), want=SUITE, forbid=CLEAN),
     scenario("fault-bad-write", "test=fault", want=FAULT + ["write at 0x00000000dead0000: address is not mapped"]),
     scenario("fault-undefined", "test=undefined", want=FAULT + ["undefined instruction"]),
     scenario("overflow-main", "test=overflow", want=FAULT + ["STACK OVERFLOW in thread 'main'"]),
@@ -54,11 +56,11 @@ SCENARIOS = [
     scenario("bad-boot-argument", "test=nonsense", want=["KERNEL PANIC: unknown boot argument"]),
     scenario("cpu-without-16K-pages", "test=all", cpu="cortex-a53", want=["KERNEL PANIC: CPU has no 16K page support"]),
     scenario("wrong-exception-level", "test=all", machine="virt,virtualization=on", want=["KERNEL PANIC: expected to start at EL1"]),
-    scenario("console-programs", send=["programs", "run hello world", "run counter &", "run nothing", "run spin", CTRL_C, "run spin &", "ps",
-                                       "kill 4", "kill 99", "run probe read-kernel", "kill 2", "ps", "version", "off"],
+    scenario("console-programs", send=["programs", "run hello world", "run counter &", "run nothing", "run spin", CTRL_C, "run spin &", "selftest", "ps",
+                                       "kill 4", "kill 99", "run probe read-kernel", "run probe escape", "kill 2", "ps", "version", "off"],
              want=["hello\ncounter\nspin\nprobe", "Hello from a protected program. pid 1, argument: world", r"Using \d+ KiB of 4096 KiB allowed",
-                   "Started as pid 2", "No program called 'nothing'", "Killed", "Started as pid 4", r"\[counter\] 1", r" 2 +0 +counter +alive", r" 4 +0 +spin +alive",
-                   r"\[pid 4\] Killed", "No such pid", r"pid 5\] stopped: memory access fault", "The kernel is still running", r"\[pid 2\] Killed", "SE OpenOS Alpha", "Shutting down"], forbid=CLEAN),
+                   "Started as pid 2", "No program called 'nothing'", "Killed", "Started as pid 4", "Stop the running programs first", r"\[counter\] 1", r" 2 +0 +counter +alive", r" 4 +0 +spin +alive",
+                   r"\[pid 4\] Killed", "No such pid", r"pid 5\] stopped: memory access fault", "The kernel is still running", r"escape:\.\[31m\.\n", r"\[pid 2\] Killed", "SE OpenOS Alpha", "Shutting down"], forbid=CLEAN + ["\x1b", "\ufffd"]),
     scenario("console", send=["help", "version", "mem", "ticks", "threads", "bogus", "x" * 200, "tickz\bs", "off"],
              want=["selftest  run every kernel test", rf"SE OpenOS Alpha {re.escape(VERSION)}", r"total \d+ KiB, free \d+ KiB, page size 16 KiB",
                    r"(?s)\d+ ticks, .*\d+ ticks, ", r"0 +main +running", r"1 +idle +ready", "bogus: command not found",
@@ -78,15 +80,15 @@ def find_qemu() -> str | None:
     return None
 
 
-def command(qemu, cpu="cortex-a76", ram="512M", cpus=4, args="", elf=ELF, machine="virt"):
+def command(qemu, cpu="cortex-a76", ram="512M", cpus=4, args="", elf=ELF, machine="virt", extra=()):
     cmd = [qemu, "-M", machine, "-cpu", cpu, "-smp", str(cpus), "-m", ram, "-display", "none",
-           "-monitor", "none", "-serial", "stdio", "-nic", "none", "-no-reboot", "-kernel", str(elf)]
+           "-monitor", "none", "-serial", "stdio", "-nic", "none", "-no-reboot", "-kernel", str(elf), *extra]
     return cmd + (["-append", args] if args else [])
 
 
 def run(qemu, s, elf=ELF, timeout=90):
     start = time.monotonic()
-    proc = subprocess.Popen(command(qemu, s["cpu"], s["ram"], s["cpus"], s["args"], elf, s["machine"]),
+    proc = subprocess.Popen(command(qemu, s["cpu"], s["ram"], s["cpus"], s["args"], elf, s["machine"], s["extra"]),
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     out = bytearray()
     ready = threading.Condition()

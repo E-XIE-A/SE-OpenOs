@@ -1,32 +1,38 @@
 {
   "version": "2.5",
   "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)",
-  "passed": 14,
-  "total": 14,
+  "passed": 15,
+  "total": 15,
   "results": [
     {
       "name": "selftest-512M",
       "passed": true,
       "problems": [],
-      "seconds": 3.0
+      "seconds": 4.3
     },
     {
       "name": "selftest-128M-1cpu",
       "passed": true,
       "problems": [],
-      "seconds": 2.3
+      "seconds": 3.4
     },
     {
       "name": "selftest-2G",
       "passed": true,
       "problems": [],
-      "seconds": 4.2
+      "seconds": 6.0
+    },
+    {
+      "name": "selftest-exact-timing",
+      "passed": true,
+      "problems": [],
+      "seconds": 8.9
     },
     {
       "name": "fault-bad-write",
       "passed": true,
       "problems": [],
-      "seconds": 0.3
+      "seconds": 0.2
     },
     {
       "name": "fault-undefined",
@@ -44,19 +50,19 @@
       "name": "overflow-thread",
       "passed": true,
       "problems": [],
-      "seconds": 0.3
+      "seconds": 0.2
     },
     {
       "name": "panic",
       "passed": true,
       "problems": [],
-      "seconds": 0.3
+      "seconds": 0.2
     },
     {
       "name": "bad-boot-argument",
       "passed": true,
       "problems": [],
-      "seconds": 0.3
+      "seconds": 0.2
     },
     {
       "name": "cpu-without-16K-pages",
@@ -74,7 +80,7 @@
       "name": "console-programs",
       "passed": true,
       "problems": [],
-      "seconds": 1.1
+      "seconds": 0.9
     },
     {
       "name": "console",
@@ -86,7 +92,7 @@
       "name": "console-crash",
       "passed": true,
       "problems": [],
-      "seconds": 0.3
+      "seconds": 0.2
     }
   ]
 }
