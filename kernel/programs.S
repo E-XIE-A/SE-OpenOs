@@ -17,5 +17,6 @@ PROGRAM hello
 PROGRAM counter
 PROGRAM spin
 PROGRAM probe
+PROGRAM fstest
 .section .rodata.table, "a"
     .quad 0, 0, 0

@@ -1,5 +1,6 @@
 /* Serial diagnostic console. */
 #include "kernel.h"
+#include "file.h"
 
 static void read_line(char *buf, size_t size) {
     size_t n = 0;
@@ -79,6 +80,7 @@ void console_run(void) {
             kprintf("help      this list\nversion   kernel version\nmem       memory use\n"
                     "ticks     time since boot\nthreads   running threads\nselftest  run every kernel test\n"
                     "crash     cause a real fault to see the report\noff       shut down\n");
+            file_help();
         } else if (streq(line, "version")) {
             kprintf("SE OpenOS Alpha " OPENOS_VERSION " (generic QEMU kernel, not iPhone firmware)\n");
         } else if (streq(line, "mem")) {
@@ -105,9 +107,10 @@ void console_run(void) {
         } else if (streq(line, "crash")) {
             *(volatile uint64_t *)8 = 1;
         } else if (streq(line, "off")) {
+            storage_sync();
             kprintf("Shutting down.\n");
             power_off();
-        } else {
+        } else if (!file_command(line)) {
             kprintf("%s: command not found\n", line);
         }
     }

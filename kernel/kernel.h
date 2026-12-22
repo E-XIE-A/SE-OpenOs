@@ -155,6 +155,9 @@ void proc_programs(void);
 int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3);
 int copy_user_string(char *dst, uint64_t src, size_t max);     /* from the current process; 0 or error */
 
+bool process_killed(void);                  /* the current process must stop waiting and exit */
+uint64_t process_root(struct process *p);
+
 /* selftest.c / console.c */
 int selftest_run(void);                    /* number of failures */
 void crash_overflow(void);

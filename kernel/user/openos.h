@@ -31,6 +31,12 @@ static inline int64_t sys_kill(int64_t pid) { return syscall(SYS_KILL, (uint64_t
 static inline int64_t sys_map(uint64_t pages) { return syscall(SYS_MAP, pages, 0); }
 static inline int64_t sys_unmap(int64_t addr, uint64_t pages) { return syscall(SYS_UNMAP, (uint64_t)addr, pages); }
 static inline int64_t sys_info(struct proc_info *i) { return syscall(SYS_INFO, (uintptr_t)i, 0); }
+static inline int64_t sys_open(const char *path, uint64_t flags) { return syscall(SYS_OPEN, (uintptr_t)path, flags); }
+static inline int64_t sys_list(const char *path, uint64_t index, struct dirent *d) { return syscall4(SYS_LIST, (uintptr_t)path, index, (uintptr_t)d, 0); }
+static inline int64_t sys_remove(const char *path) { return syscall(SYS_REMOVE, (uintptr_t)path, 0); }
+static inline int64_t sys_mkdir(const char *path) { return syscall(SYS_MKDIR, (uintptr_t)path, 0); }
+static inline int64_t sys_rename(const char *from, const char *to) { return syscall(SYS_RENAME, (uintptr_t)from, (uintptr_t)to); }
+static inline int64_t sys_stat(const char *path, struct file_stat *s) { return syscall(SYS_STAT, (uintptr_t)path, (uintptr_t)s); }
 
 static inline bool same(const char *a, const char *b) {
     while (*a && *a == *b) { a++; b++; }
