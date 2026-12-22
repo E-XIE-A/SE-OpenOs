@@ -53,9 +53,9 @@ The native app is an ordinary app shell; it cannot replace SpringBoard, the real
 
 ### 3. Generic AArch64 kernel
 
-`kernel/` is a small ARM64 kernel for QEMU's generic `virt` machine. It runs protected user programs with system calls and memory limits, and has preemptive threads, fault reporting and a serial console. It is not iPhone firmware. **Never flash `kernel/kernel.elf` to the phone.**
+`kernel/` is a small ARM64 kernel for QEMU's generic `virt` machine. It runs protected user programs with system calls and memory limits, a disk filesystem, a shell with pipelines, and a desktop screen with keyboard input. It is not iPhone firmware. **Never flash `kernel/kernel.elf` to the phone.**
 
-- Windows 11: install QEMU, then double-click `windows/Run-Kernel.bat`.
+- Windows 11: install QEMU, then double-click `windows/Run-Desktop.bat` for the desktop, or `windows/Run-Kernel.bat` for text only.
 - Linux or WSL: `bash kernel/run-qemu-test.sh`
 
 See `kernel/README.md` for commands, layout and limits.
@@ -105,7 +105,7 @@ The project has no physical install or flash action. It is not ready to wipe/rep
 
 ## Current milestone
 
-Alpha 2.0, memory and processes. See `RELEASE-NOTES-ALPHA-2.0.md` for what changed and `SECURITY-REVIEW-ALPHA-2.0.md` for known limits. Results are in `TEST-RESULTS/ALPHA-2.0/`. Files for earlier versions are kept as history.
+Alpha 2.5, system services and a first desktop. See `RELEASE-NOTES-ALPHA-2.5.md` for what changed and for known limits. Results are in `TEST-RESULTS/ALPHA-2.5/`. Files for earlier versions are kept as history.
 
 `VERSION` holds the only version number. After changing it, run `python tools/version.py --write` and rebuild the kernel.
 

@@ -24,7 +24,7 @@ sh> echo screen, keyboard, disk | upper
 SCREEN, KEYBOARD, DISK
 sh> ps
   PID PARENT    JOB  MEM KiB   CPU ms  NAME
-    1      0      1      176     1847  spin
+    1      0      1      176     1848  spin
     2      0      2      208        4  sh
     5      2      5      192        1  ps *
 sh> exit

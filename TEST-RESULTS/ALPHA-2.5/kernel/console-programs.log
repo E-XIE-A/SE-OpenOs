@@ -45,7 +45,7 @@ Stop the running programs first ('ps', 'kill'): the tests count memory and proce
 openos> ps
 PID   PARENT  NAME        STATE     MEM KiB  CPU ms  SYSCALLS
    2       0  counter     alive         192       0         4
-   4       0  spin        alive         176      38         0
+   4       0  spin        alive         176      39         0
 openos> kill 4
 [pid 4] Killed.
 openos> kill 99

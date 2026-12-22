@@ -175,7 +175,7 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("keyboard: caps lock changes digits","kbd.c","(letter ? shift != k->caps : shift)","(shift != k->caps)","screen","keyboard"),
 ("keyboard: buffers not given back","kbd.c","    give((unsigned)id);\n    REG(NOTIFY) = 0;\n","","screen","keyboard"),
 ("keyboard: typing goes nowhere","kbd.c","            input_push((char)key);\n","","screen","keyboard"),
-("keyboard: a mouse is taken for a keyboard","kbd.c"," || !has_letter_keys()"," || (0 && !has_letter_keys())")]
+("keyboard: a mouse is taken for a keyboard","kbd.c"," || !has_letter_keys()"," || (0 && !has_letter_keys())","mouse")]
 if sys.argv[1:]: M=[m for m in M if any(w in m[0] for w in sys.argv[1:])]
 if len(sys.argv)>1: M=[m for m in M if any(w in m[0]+' '+m[1] for w in sys.argv[1:])]     # optional: only names or files containing these
 part,parts=map(int,os.environ.get('PART','1/1').split('/')); M=M[part-1::parts]     # PART=1/2 runs every second bug

@@ -1,54 +1,164 @@
-CAUGHT injected failing test -> FAIL: selftest-512M (5.9s) | FAIL: injected failure (proves the runner notices)
-CAUGHT no preemption -> FAIL: selftest-512M (40.0s) | hang or missing output
-CAUGHT allocator reuses a live page -> FAIL: selftest-512M (0.9s) | FAIL: pages: all pages return to the pool
-CAUGHT pages not zeroed -> FAIL: selftest-512M (2.5s) | FAIL: pages: pages arrive zeroed, including reused ones
-CAUGHT double free accepted -> FAIL: selftest-512M (5.7s) | FAIL: pages: double free is rejected
-CAUGHT data executable -> FAIL: selftest-512M (5.6s) | FAIL: memory: running data is denied
-CAUGHT constants writable -> FAIL: selftest-512M (5.8s) | FAIL: memory: writing to constants is denied
-CAUGHT TLB not flushed on unmap -> FAIL: selftest-512M (5.7s) | FAIL: memory: unmap, remap and permission changes take effect at once
-CAUGHT no thread stack guard -> FAIL: overflow-thread (0.3s) | hang or missing output
-CAUGHT no boot stack guard -> FAIL: selftest-512M (6.3s) | FAIL: memory: stack guard pages are unmapped
-CAUGHT switch loses x25/x26 -> FAIL: selftest-512M (2.7s) | Cause:   memory access fault, read at 0x111111110000001a: address is not mapped (PC 0xfffffff040201bd8)
-CAUGHT interrupt loses x10/x11 -> FAIL: selftest-512M (2.7s) | FAIL: pages: pages arrive zeroed, including reused ones
-CAUGHT clock 10% slow -> FAIL: selftest-512M (5.4s) | FAIL: timer: 100 Hz clock is within 2 percent
-CAUGHT thread stacks leaked -> FAIL: selftest-512M (5.1s) | FAIL: threads: finished threads give back all their memory
-CAUGHT second CPU not parked -> FAIL: selftest-512M (2.8s) | KERNEL PANIC: second fault while reporting a fault (ELR 0xfffffff0402019f0 FAR 0xfffffff009000018)
-CAUGHT faults not reported -> FAIL: overflow-main (0.3s) | hang or missing output
-CAUGHT user pages not tagged per process -> FAIL: selftest-512M (5.7s) | FAIL: isolation: the kernel itself cannot touch user memory by accident
-CAUGHT address space not switched -> FAIL: selftest-512M (2.9s) | FAIL: a new program sees no leftover registers or memory
-CAUGHT kernel code open to user mode -> FAIL: selftest-512M (5.1s) | FAIL: memory: allowed accesses work
-CAUGHT user code writable -> FAIL: selftest-512M (2.8s) | FAIL: a new program sees no leftover registers or memory
-CAUGHT user data executable -> FAIL: selftest-512M (5.5s) | FAIL: attack 'run-data' ended with status 98
-CAUGHT user pointer permission ignored -> FAIL: selftest-512M (4.8s) | FAIL: bad pointers are refused
-CAUGHT copy ignores the page end -> FAIL: selftest-512M (0.6s) | KERNEL PANIC: user page freed twice
-CAUGHT kernel protection from user pages off -> FAIL: selftest-512M (4.9s) | FAIL: isolation: the kernel itself cannot touch user memory by accident
-CAUGHT user register lost on system call -> FAIL: selftest-512M (4.8s) | FAIL: registers survive preemption and system calls
-CAUGHT registers leak into new programs -> FAIL: selftest-512M (4.9s) | FAIL: a new program sees no leftover registers or memory
-CAUGHT user thread register shared -> FAIL: selftest-512M (5.0s) | FAIL: processes: two copies cannot see each other's memory
-CAUGHT memory limit off by many -> FAIL: selftest-512M (4.5s) | FAIL: memory can be mapped, used and released
-CAUGHT failed map keeps its pages -> FAIL: selftest-512M (4.2s) | FAIL: memory can be mapped, used and released
-CAUGHT unmap keeps the page -> FAIL: selftest-512M (5.0s) | FAIL: isolation: stopped programs give back all their memory
-CAUGHT unmap range unchecked -> FAIL: selftest-512M (4.8s) | FAIL: unknown calls and bad arguments are refused
-CAUGHT anyone can kill anyone -> FAIL: selftest-512M (28.4s) | FAIL: unknown calls and bad arguments are refused
-CAUGHT anyone can wait for anyone -> FAIL: selftest-512M (40.0s) | hang or missing output
-CAUGHT kill does not wake a sleeper -> FAIL: selftest-512M (40.0s) | hang or missing output
-CAUGHT killed flag never checked -> FAIL: selftest-512M (40.0s) | hang or missing output
-CAUGHT orphans never collected -> FAIL: selftest-512M (5.2s) | FAIL: calls: nothing is left behind, including orphans
-CAUGHT failed start leaks memory -> FAIL: selftest-512M (4.5s) | FAIL: processes: running out of memory while starting is handled
-CAUGHT address space leaked on exit -> FAIL: selftest-512M (4.4s) | FAIL: isolation: stopped programs give back all their memory
-CAUGHT user code can read the timer -> FAIL: selftest-512M (4.8s) | FAIL: attack 'read-timer' ended with status 98
-CAUGHT user code can use cache ops -> FAIL: selftest-512M (4.4s) | FAIL: attack 'cache-op' ended with status 98
-CAUGHT floating point left on -> FAIL: selftest-512M (4.8s) | FAIL: attack 'floating-point' ended with status 98
-CAUGHT kill just before a sleep is lost -> FAIL: selftest-512M (4.8s) | FAIL: threads: a kill just before a sleep is not lost
-CAUGHT yielding before the tick starves others -> FAIL: selftest-exact-timing (11.6s) | FAIL: threads: yielding just before the tick does not starve others
-CAUGHT released heap addresses never reused -> FAIL: selftest-512M (4.8s) | FAIL: memory can be mapped, used and released
-CAUGHT heap reuse loses the gap -> FAIL: selftest-512M (4.9s) | FAIL: memory can be mapped, used and released
-CAUGHT user code can use the debug channel -> FAIL: selftest-512M (4.9s) | FAIL: attack 'debug-channel' ended with status 98
-CAUGHT pids go negative -> FAIL: selftest-512M (4.8s) | FAIL: processes: pids wrap safely and are never shared
-CAUGHT pid of a live process reused -> FAIL: selftest-512M (5.0s) | FAIL: processes: pids wrap safely and are never shared
-CAUGHT siblings can kill each other -> FAIL: selftest-512M (4.7s) | FAIL: start, wait and kill work on children only
-CAUGHT close does nothing -> FAIL: selftest-512M (4.5s) | FAIL: handles can be closed, and children inherit them
-CAUGHT children ignore a closed handle -> FAIL: selftest-512M (5.0s) | FAIL: handles can be closed, and children inherit them
-CAUGHT selftest runs beside other programs -> FAIL: console-programs (25.8s) | hang or missing output
-CAUGHT programs can send terminal codes -> FAIL: console-programs (0.9s) | hang or missing output
-missed 0 of 53
+CAUGHT injected failing test -> FAIL: selftest-512M (4.9s) | FAIL: injected failure (proves the runner notices)
+CAUGHT allocator reuses a live page -> FAIL: selftest-512M (0.6s) | FAIL: pages: all pages return to the pool
+CAUGHT double free accepted -> FAIL: selftest-512M (5.3s) | FAIL: pages: double free is rejected
+CAUGHT constants writable -> FAIL: selftest-512M (5.1s) | FAIL: memory: writing to constants is denied
+CAUGHT no thread stack guard -> FAIL: overflow-thread (40.0s) | still running after 40s (hang)
+CAUGHT switch loses x25/x26 -> FAIL: selftest-512M (2.4s) | Cause:   memory access fault, read at 0x111111110000001a: address is not mapped (PC 0xfffffff040201c4c)
+CAUGHT clock 10% slow -> FAIL: selftest-512M (6.1s) | FAIL: timer: 100 Hz clock is within 2 percent
+CAUGHT second CPU not parked -> FAIL: selftest-512M (2.4s) | KERNEL PANIC: second fault while reporting a fault (ELR 0xfffffff040201a7c FAR 0xfffffff009000018)
+CAUGHT user pages not tagged per process -> FAIL: selftest-512M (5.5s) | FAIL: isolation: the kernel itself cannot touch user memory by accident
+CAUGHT kernel code open to user mode -> FAIL: selftest-512M (5.6s) | FAIL: memory: allowed accesses work
+CAUGHT user data executable -> FAIL: selftest-512M (5.9s) | FAIL: attack 'run-data' ended with status 98
+CAUGHT copy ignores the page end -> FAIL: selftest-512M (0.4s) | KERNEL PANIC: user page freed twice
+CAUGHT user register lost on system call -> FAIL: selftest-512M (16.8s) | FAIL: registers survive preemption and system calls
+CAUGHT user thread register shared -> FAIL: selftest-512M (5.4s) | FAIL: processes: two copies cannot see each other's memory
+CAUGHT failed map keeps its pages -> FAIL: selftest-512M (4.8s) | FAIL: memory can be mapped, used and released
+CAUGHT unmap range unchecked -> FAIL: selftest-512M (5.2s) | FAIL: unknown calls and bad arguments are refused
+CAUGHT anyone can wait for anyone -> FAIL: selftest-512M (40.0s) | still running after 40s (hang)
+CAUGHT killed flag never checked -> FAIL: selftest-512M (40.0s) | still running after 40s (hang)
+CAUGHT failed start leaks memory -> FAIL: selftest-512M (5.2s) | FAIL: processes: running out of memory while starting is handled
+CAUGHT user code can read the timer -> FAIL: selftest-512M (5.1s) | FAIL: attack 'read-timer' ended with status 98
+CAUGHT floating point left on -> FAIL: selftest-512M (5.0s) | FAIL: attack 'floating-point' ended with status 98
+CAUGHT pipe wraps in the wrong place -> FAIL: selftest-512M (5.2s) | FAIL: 1 MiB arrives complete and in order
+CAUGHT pipe freed while in use -> FAIL: selftest-512M (2.9s) | KERNEL PANIC: pipe freed twice
+CAUGHT killed pipe writer keeps waiting -> FAIL: selftest-512M (40.0s) | still running after 40s (hang)
+CAUGHT closing an end wakes nobody -> FAIL: selftest-512M (40.0s) | still running after 40s (hang)
+CAUGHT full pipe overwrites data -> FAIL: selftest-512M (5.1s) | FAIL: 1 MiB arrives complete and in order
+CAUGHT no pipe limit -> FAIL: selftest-512M (7.1s) | FAIL: one program can only create so many pipes
+CAUGHT failed pipe call keeps a handle -> FAIL: selftest-512M (5.4s) | FAIL: a full handle table is reported and leaks nothing
+CAUGHT spawn takes the wrong end of a pipe -> FAIL: selftest-512M (5.1s) | FAIL: a child gets handles 0 and 1 and nothing else
+CAUGHT wait-now waits -> FAIL: selftest-512M (40.0s) | still running after 40s (hang)
+CAUGHT no slots kept for the console -> FAIL: selftest-512M (5.2s) | FAIL: limits: the console can start a program during two fork storms
+CAUGHT background program steals input -> FAIL: selftest-512M (5.1s) | FAIL: jobs: a background reader waits and takes nothing until it is in front
+CAUGHT Ctrl+C misses other jobs below -> FAIL: selftest-512M (23.1s) | FAIL: jobs: Ctrl+\ stops even a program that ignores Ctrl+C
+CAUGHT Ctrl+C stops a shell -> FAIL: selftest-512M (5.8s) | FAIL: jobs: Ctrl+\ stops even a program that ignores Ctrl+C
+CAUGHT anyone can take the console -> FAIL: selftest-512M (5.3s) | FAIL: jobs: a background program cannot take the console
+CAUGHT backspace before the start -> FAIL: selftest-512M (40.0s) | FAIL: input: backspace edits the line and stops at its start
+CAUGHT Ctrl+D is not end of file -> FAIL: selftest-512M (40.0s) | still running after 40s (hang)
+CAUGHT log message overruns -> FAIL: selftest-512M (5.0s) | FAIL: log: old messages make way in order, long ones are cut
+CAUGHT control characters in the log -> FAIL: selftest-512M (5.2s) | FAIL: log: messages are formatted and stamped
+CAUGHT log pointer unchecked -> FAIL: selftest-512M (5.5s) | FAIL: bad pointers are refused and lose no data
+CAUGHT shell keeps a pipe end -> FAIL: selftest-512M (40.0s) | still running after 40s (hang)
+CAUGHT service restarts without waiting -> FAIL: selftest-512M (4.9s) | FAIL: services: a crashing one is restarted, slowed down and given up
+CAUGHT finished service restarted -> FAIL: selftest-512M (5.1s) | FAIL: services: a crashing one is restarted, slowed down and given up
+CAUGHT yielding before the tick starves others -> FAIL: selftest-512M (4.9s) | FAIL: threads: yielding just before the tick does not starve others
+CAUGHT heap reuse loses the gap -> FAIL: selftest-512M (5.0s) | FAIL: memory can be mapped, used and released
+CAUGHT pids go negative -> FAIL: selftest-512M (40.0s) | FAIL: processes: pids wrap safely and are never shared
+CAUGHT siblings can kill each other -> FAIL: selftest-512M (5.2s) | FAIL: start, wait and kill work on children only
+CAUGHT children ignore a closed handle -> FAIL: selftest-512M (5.2s) | FAIL: handles can be closed, and children inherit them
+CAUGHT read takes data before checking the buffer -> FAIL: selftest-512M (40.0s) | still running after 40s (hang)
+CAUGHT contents not flushed before the size -> host: AssertionError: cut: 7341 sectors, power cut after each one
+CAUGHT journal cleared too early -> host: AssertionError: cut: 7341 sectors, power cut after each one
+CAUGHT journal never replayed -> host: AssertionError: image 3: mounting left work undone
+CAUGHT changes written without a journal -> host: AssertionError: image 2
+CAUGHT failed change half kept -> FAIL: selftest-disk (10.4s) | FAIL: files: no disk block, file slot or memory page is lost
+CAUGHT close does not commit -> host: AssertionError: cut after sector 59: contents are not what step 2 to 3 left
+CAUGHT deleted open files never freed -> host: AssertionError: image 55: mounting left work undone
+CAUGHT bitmap bit not checked -> host: AssertionError: file at block 255
+CAUGHT directory entries unchecked -> host: AssertionError: record 6: listed
+CAUGHT block handed out twice -> FAIL: selftest-disk (5.9s) | FAIL: files: more than 1 MiB survives a round trip
+CAUGHT open file deleted at once -> FAIL: selftest-disk (9.1s) | FAIL: files: a file deleted while open stays readable, then goes away
+CAUGHT directory moved into itself -> FAIL: selftest-disk (7.9s) | FAIL: files: nested directories and renames
+CAUGHT storage lock does not lock -> FAIL: selftest-disk (8.6s) | FAIL: files: three programs at once do not disturb each other
+CAUGHT shared handle not counted -> FAIL: selftest-disk (7.9s) | FAIL: files: a child can inherit a file as its output
+CAUGHT read-only handle can write -> FAIL: selftest-disk (8.5s) | FAIL: files: create, write, read, truncate, list and delete
+CAUGHT disk request too long -> FAIL: selftest-disk (8.7s) | FAIL: disk: requests outside the disk are refused
+CAUGHT flush never sent -> FAIL: disk-flush-error (0.1s) | missing: filesystem: disk error, files are off
+CAUGHT device length unchecked -> FAIL: selftest-512M (5.1s) | FAIL: disk queue: false ids, lengths and counts from the device are refused
+CAUGHT queue slots never reused -> FAIL: selftest-512M (5.1s) | FAIL: disk queue: requests are tracked and descriptors reused
+CAUGHT screen: clip area may leave the picture -> FAIL: screen-selftest-512M (20.1s) | still running at the end (hang)
+CAUGHT screen: copy reads outside its source -> FAIL: screen-selftest-512M (20.1s) | still running at the end (hang)
+CAUGHT screen: fill not reported as changed -> FAIL: screen-selftest-512M (5.3s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT screen: changed areas never forgotten -> FAIL: screen-selftest-512M (5.8s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT screen: odd bytes stored as they are -> FAIL: screen-selftest-512M (5.5s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT screen: history goes back too far -> FAIL: screen-selftest-512M (5.4s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT screen: wrong row length sent to the device -> FAIL: screen-desktop (8.4s) | 'SE OpenOS' is not drawn at 50,12
+CAUGHT screen: memory unit erased -> FAIL: screen-desktop (8.3s) | the memory figure has no unit
+CAUGHT screen: panic does not wait for a key -> FAIL: screen-panic (0.2s) | QEMU closed during screendump
+CAUGHT keyboard: buffer number unchecked -> FAIL: screen-selftest-512M (5.2s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT keyboard: event length unchecked -> FAIL: screen-selftest-512M (5.4s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT keyboard: key code unchecked -> FAIL: screen-selftest-512M (5.5s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT keyboard: buffers not given back -> FAIL: screen-desktop (40.1s) | serial output never showed 'Started as pid 1'
+CAUGHT no preemption -> FAIL: selftest-512M (40.0s) | still running after 40s (hang)
+CAUGHT pages not zeroed -> FAIL: selftest-512M (2.2s) | FAIL: pages: pages arrive zeroed, including reused ones
+CAUGHT data executable -> FAIL: selftest-512M (5.1s) | FAIL: memory: running data is denied
+CAUGHT TLB not flushed on unmap -> FAIL: selftest-512M (5.1s) | FAIL: memory: unmap, remap and permission changes take effect at once
+CAUGHT no boot stack guard -> FAIL: selftest-512M (5.3s) | FAIL: memory: stack guard pages are unmapped
+CAUGHT interrupt loses x10/x11 -> FAIL: selftest-512M (40.0s) | FAIL: timer: 100 Hz clock is within 2 percent
+CAUGHT thread stacks leaked -> FAIL: selftest-512M (5.0s) | FAIL: threads: finished threads give back all their memory
+CAUGHT faults not reported -> FAIL: overflow-main (0.2s) | missing: === KERNEL FAULT ===
+CAUGHT address space not switched -> FAIL: selftest-512M (40.0s) | FAIL: a new program sees no leftover registers or memory
+CAUGHT user code writable -> FAIL: selftest-512M (40.0s) | FAIL: a new program sees no leftover registers or memory
+CAUGHT user pointer permission ignored -> FAIL: selftest-512M (5.4s) | FAIL: bad pointers are refused
+CAUGHT kernel protection from user pages off -> FAIL: selftest-512M (5.1s) | FAIL: isolation: the kernel itself cannot touch user memory by accident
+CAUGHT registers leak into new programs -> FAIL: selftest-512M (5.2s) | FAIL: a new program sees no leftover registers or memory
+CAUGHT memory limit off by many -> FAIL: selftest-512M (4.9s) | FAIL: memory can be mapped, used and released
+CAUGHT unmap keeps the page -> FAIL: selftest-512M (5.2s) | FAIL: isolation: stopped programs give back all their memory
+CAUGHT anyone can kill anyone -> FAIL: selftest-512M (20.3s) | FAIL: unknown calls and bad arguments are refused
+CAUGHT kill does not wake a sleeper -> FAIL: selftest-512M (40.0s) | still running after 40s (hang)
+CAUGHT orphans never collected -> FAIL: selftest-512M (40.0s) | FAIL: calls: nothing is left behind, including orphans
+CAUGHT address space leaked on exit -> FAIL: selftest-512M (5.2s) | FAIL: isolation: stopped programs give back all their memory
+CAUGHT user code can use cache ops -> FAIL: selftest-512M (5.1s) | FAIL: attack 'cache-op' ended with status 98
+CAUGHT pipe end of file missed -> FAIL: selftest-512M (40.0s) | still running after 40s (hang)
+CAUGHT pipe page leaked -> FAIL: selftest-512M (7.3s) | FAIL: calls: nothing is left behind, including orphans
+CAUGHT killed pipe reader keeps waiting -> FAIL: selftest-512M (40.0s) | still running after 40s (hang)
+CAUGHT write to nobody succeeds -> FAIL: selftest-512M (5.1s) | FAIL: pipes: references are counted and the page is given back once
+CAUGHT full pipe does not wait -> FAIL: selftest-512M (5.2s) | FAIL: 1 MiB arrives complete and in order
+CAUGHT reading wakes no writer -> FAIL: selftest-512M (40.0s) | still running after 40s (hang)
+CAUGHT pipe count never goes down -> FAIL: selftest-512M (7.2s) | FAIL: a full handle table is reported and leaks nothing
+CAUGHT child handle not counted -> FAIL: selftest-512M (40.0s) | FAIL: 1 MiB arrives complete and in order
+CAUGHT spawn ignores the given handles -> FAIL: selftest-512M (40.0s) | FAIL: 1 MiB arrives complete and in order
+CAUGHT no limit per process tree -> FAIL: selftest-512M (7.2s) | FAIL: one family of programs cannot fill the process table
+CAUGHT orphans escape the tree limit -> FAIL: selftest-512M (7.2s) | FAIL: one family of programs cannot fill the process table
+CAUGHT child of a shell shares its input -> FAIL: selftest-512M (5.5s) | FAIL: jobs: a shell lends the console and gets it back
+CAUGHT Ctrl+C ignored -> FAIL: selftest-512M (40.0s) | FAIL: jobs: Ctrl+C stops a program and all its descendants, and nothing else
+CAUGHT console not given back -> FAIL: selftest-512M (40.0s) | still running after 40s (hang)
+CAUGHT later pipeline stages in the background -> FAIL: shell (26.2s) | no prompt before sending 'spin'
+CAUGHT line longer than its limit -> FAIL: selftest-512M (5.2s) | FAIL: input: a line that is too long is cut to fit
+CAUGHT half-read line leaks to the next program -> FAIL: selftest-512M (40.0s) | FAIL: input: too much typing is dropped without harm
+CAUGHT log returns overwritten messages -> FAIL: selftest-512M (5.5s) | FAIL: log: old messages make way in order, long ones are cut
+CAUGHT faults not logged -> FAIL: selftest-512M (5.2s) | FAIL: log: a program fault is recorded
+CAUGHT process list hides failures -> FAIL: selftest-512M (5.2s) | FAIL: bad pointers are refused and lose no data
+CAUGHT shell leaves half a pipeline running -> FAIL: selftest-512M (40.0s) | still running after 40s (hang)
+CAUGHT service is never given up -> FAIL: selftest-512M (16.8s) | FAIL: services: a crashing one is restarted, slowed down and given up
+CAUGHT kill just before a sleep is lost -> FAIL: selftest-512M (5.1s) | FAIL: threads: a kill just before a sleep is not lost
+CAUGHT released heap addresses never reused -> FAIL: selftest-512M (5.3s) | FAIL: memory can be mapped, used and released
+CAUGHT user code can use the debug channel -> FAIL: selftest-512M (5.2s) | FAIL: attack 'debug-channel' ended with status 98
+CAUGHT pid of a live process reused -> FAIL: selftest-512M (40.0s) | FAIL: processes: pids wrap safely and are never shared
+CAUGHT close does nothing -> FAIL: selftest-512M (40.0s) | still running after 40s (hang)
+CAUGHT selftest runs beside other programs -> FAIL: console-programs (25.9s) | no prompt before sending 'ps'
+CAUGHT programs can send terminal codes -> FAIL: selftest-512M (5.1s) | FAIL: terminal: everything printed is also stored for the screen
+CAUGHT journal not flushed -> host: AssertionError: cut: 7341 sectors, power cut after each one
+CAUGHT journal checksum ignored -> host: AssertionError: cut: 7341 sectors, power cut after each one
+CAUGHT journal never replayed (in QEMU) -> FAIL: disk-cut-33 (0.2s) | check: disk: block 31 is marked used but belongs to nothing
+CAUGHT rename in two steps -> host: AssertionError: cut after sector 831: contents are not what step 7 to 8 left
+CAUGHT changed block evicted -> host: AssertionError: image 366
+CAUGHT old contents show through -> host: AssertionError: cut after sector 1318: contents are not what step 18 to 19 left
+CAUGHT block numbers unchecked -> host: AssertionError: file at block 1
+CAUGHT directory entries unchecked in lookups -> host: AssertionError: record 6: found
+CAUGHT inode checksum ignored -> host: AssertionError: record 0: listed
+CAUGHT deleting leaks blocks -> FAIL: selftest-disk (7.4s) | FAIL: files: a full disk and the largest file are reported, nothing is lost
+CAUGHT dot-dot accepted -> FAIL: selftest-disk (8.4s) | FAIL: files: bad paths and pointers are refused
+CAUGHT bitmap damage not found by the runner's check -> FAIL: disk-persist (0.5s) | reboot: disk: block 33 is marked used but belongs to nothing
+CAUGHT closing gives up when killed -> FAIL: selftest-disk-16M-1cpu (9.2s) | FAIL: files: programs killed in the middle of file work leave nothing locked or open
+CAUGHT append ignored -> FAIL: selftest-disk (8.6s) | FAIL: files: append, sharing and gaps
+CAUGHT file leaked when handles run out -> FAIL: selftest-disk (7.4s) | FAIL: files: too many open files is reported
+CAUGHT disk errors ignored -> FAIL: disk-read-error (0.2s) | missing: /note: damaged
+CAUGHT device request id unchecked -> FAIL: selftest-512M (4.8s) | FAIL: disk queue: false ids, lengths and counts from the device are refused
+CAUGHT device count unchecked -> FAIL: selftest-512M (5.0s) | FAIL: disk queue: false ids, lengths and counts from the device are refused
+CAUGHT screen: drawing runs past the right edge -> FAIL: screen-selftest-512M (20.1s) | still running at the end (hang)
+CAUGHT screen: line pixels unchecked -> FAIL: screen-selftest-512M (5.2s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT screen: blend rounds down -> FAIL: screen-selftest-512M (5.3s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT screen: changed-area list overruns -> FAIL: screen-selftest-512M (5.4s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT screen: printing is not mirrored -> FAIL: screen-selftest-512M (4.9s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT screen: backspace stops at a wrapped edge -> FAIL: screen-selftest-512M (5.2s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT screen: view slides while looking back -> FAIL: screen-selftest-512M (5.3s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT screen: console never redrawn -> FAIL: screen-desktop (9.5s) | the terminal does not show '(?m)^openos> help\\nhelp      this list$'. It reads:
+CAUGHT screen: panic not shown -> FAIL: screen-panic (0.3s) | QEMU closed during screendump
+CAUGHT screen: panic shows a scrolled-back view -> FAIL: screen-fault (9.3s) | the terminal does not show '(?m)^Cause:   memory access fault, write at 0x0000000000000008: address is not mapped'. It reads:
+CAUGHT keyboard: buffer ownership unchecked -> FAIL: screen-selftest-512M (5.1s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT keyboard: event count unchecked -> FAIL: screen-selftest-512M (5.1s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT keyboard: caps lock changes digits -> FAIL: screen-selftest-512M (5.0s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT keyboard: typing goes nowhere -> FAIL: screen-desktop (40.2s) | serial output never showed 'shut down'
+CAUGHT keyboard: a mouse is taken for a keyboard -> FAIL: mouse-is-not-a-keyboard (0.3s) | should not appear: \[ok\] keyboard
+total: 163 of 163 caught (two halves, plus one entry rerun after its test label was fixed)

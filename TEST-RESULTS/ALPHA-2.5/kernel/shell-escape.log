@@ -19,7 +19,7 @@ sh> cat
 ^\
 Killed.
 openos> ticks
-56 ticks, 0.56 seconds
+57 ticks, 0.57 seconds
 openos> ps
 PID   PARENT  NAME        STATE     MEM KiB  CPU ms  SYSCALLS
 openos> run cat
@@ -43,7 +43,7 @@ openos> run init
 ^C
 Killed.
 openos> ticks
-215 ticks, 2.15 seconds
+216 ticks, 2.16 seconds
 openos> ps
 PID   PARENT  NAME        STATE     MEM KiB  CPU ms  SYSCALLS
 openos> off
