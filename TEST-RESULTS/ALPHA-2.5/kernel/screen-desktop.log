@@ -1,0 +1,43 @@
+Could not open option rom 'vgabios-ramfb.bin': No such file or directory
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-2.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32561 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+[ok] screen: 1280x800
+[ok] keyboard
+
+Type 'help' for commands.
+openos> helpp 
+help      this list
+version   kernel version
+mem       memory use
+ticks     time since boot
+threads   running threads
+selftest  run every kernel test
+log       kernel messages
+crash     cause a real fault to see the report
+off       shut down
+ls [DIR]  list files
+cat FILE  show a file
+write FILE TEXT
+rm PATH   delete a file or an empty directory
+mkdir DIR
+df        disk space
+openos> run spin &
+Started as pid 1.
+openos> kill 1
+[pid 1] Killed.
+openos> Ab_1!Xy2z~"
+Ab_1!Xy2z~": command not found
+openos> run spin
+^C
+Killed.
+openos> version
+SE OpenOS Alpha 2.5 (generic QEMU kernel, not iPhone firmware)
+openos> off
+Shutting down.

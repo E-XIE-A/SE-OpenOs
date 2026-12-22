@@ -1,0 +1,193 @@
+Could not open option rom 'vgabios-ramfb.bin': No such file or directory
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-2.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 128 MiB, 7985 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+[ok] screen: 1280x800
+[ok] keyboard
+PASS: pages: allocations are distinct and aligned
+PASS: pages: double free is rejected
+PASS: pages: bad address is rejected
+PASS: pages: kernel memory cannot be freed
+PASS: pages: every free page can be used, then alloc reports out of memory
+PASS: pages: pages arrive zeroed, including reused ones
+PASS: pages: thread creation fails cleanly with no memory
+PASS: pages: no page was handed out twice
+PASS: pages: all pages return to the pool
+PASS: memory: MMU is on with 16 KiB pages
+PASS: memory: allowed accesses work
+PASS: memory: writing to code is denied
+PASS: memory: writing to constants is denied
+PASS: memory: running data is denied
+PASS: memory: running constants is denied
+PASS: memory: null pointer access faults
+PASS: memory: the kernel has left the low addresses
+PASS: memory: stack guard pages are unmapped
+PASS: memory: unmap, remap and permission changes take effect at once
+PASS: isolation: the kernel itself cannot touch user memory by accident
+      half a second: 50 ticks, 50 interrupts
+PASS: timer: 100 Hz clock is within 2 percent
+PASS: timer: ticks come from repeated interrupts
+PASS: timer: sleeping 10 ticks wakes on time
+PASS: threads: two that never yield both make progress
+      yielding just before each tick: 240 ms, the other thread: 357 ms
+PASS: threads: yielding just before the tick does not starve others
+PASS: threads: a kill just before a sleep is not lost
+PASS: threads: registers survive preemption
+PASS: threads: registers survive a voluntary yield
+PASS: threads: yielding threads all finish
+PASS: threads: 100 can be created and joined in turn
+PASS: threads: a full thread table is reported, not overrun
+PASS: threads: finished threads give back all their memory
+SKIP: second CPU: machine has one core
+[probe, pid 1] stopped: memory access fault, read at 0xfffffff040200000: permission denied (PC 0x400320)
+[probe, pid 2] stopped: memory access fault, write at 0xfffffff040240000: permission denied (PC 0x400380)
+[probe, pid 3] stopped: instruction fetch fault, execute at 0xfffffff040200000: permission denied (PC 0xfffffff040200000)
+[probe, pid 4] stopped: memory access fault, read at 0x0000000009000000: address is not mapped (PC 0x40041c)
+[probe, pid 5] stopped: memory access fault, write at 0x0000000000400000: permission denied (PC 0x400478)
+[probe, pid 6] stopped: memory access fault, write at 0x0000000000404250: permission denied (PC 0x4004cc)
+[probe, pid 7] stopped: instruction fetch fault, execute at 0x0000000000408000: permission denied (PC 0x408000)
+[probe, pid 8] stopped: instruction fetch fault, execute at 0x0000000fefffff88: permission denied (PC 0xfefffff88)
+[probe, pid 9] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x4005d0)
+[probe, pid 10] stopped: memory access fault, write at 0x0000000feffefe60: address is not mapped (PC 0x40230c)
+[probe, pid 11] stopped: undefined instruction (PC 0x400668)
+[probe, pid 12] stopped: privileged instruction (PC 0x4006b8)
+[probe, pid 13] stopped: undefined instruction (PC 0x400708)
+[probe, pid 14] stopped: undefined instruction (PC 0x400760)
+[probe, pid 15] stopped: undefined instruction (PC 0x4007b0)
+[probe, pid 16] stopped: breakpoint (PC 0x400800)
+[probe, pid 17] stopped: floating point use (not supported yet) (PC 0x400850)
+[probe, pid 18] stopped: privileged instruction (PC 0x4008a0)
+[probe, pid 19] stopped: privileged instruction (PC 0x4008f0)
+[probe, pid 20] stopped: privileged instruction (PC 0x400944)
+[probe, pid 21] stopped: memory access fault, write at 0xfffffff040240000: permission denied (PC 0x4009ac)
+[probe, pid 22] stopped: misaligned program counter (PC 0x400002)
+[probe, pid 23] stopped: memory access fault, read at 0x0000000400000000: address is not mapped (PC 0x400ae0)
+[probe, pid 24] stopped: privileged instruction (PC 0x4009fc)
+PASS: isolation: every hostile program was stopped, the kernel kept running
+PASS: isolation: stopped programs give back all their memory
+PASS: a new program sees no leftover registers or memory
+PASS: bad pointers are refused
+PASS: unknown calls and bad arguments are refused
+PASS: registers survive preemption and system calls
+PASS: memory can be mapped, used and released
+PASS: handles can be closed, and children inherit them
+PASS: a program cannot exceed its memory limit
+[probe, pid 38] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x4005d0)
+PASS: start, wait and kill work on children only
+PASS: a full process table is reported
+PASS: time, memory and call counts are recorded
+PASS: 20,000 random system calls do no harm
+PASS: calls: nothing is left behind, including orphans
+PASS: processes: two copies cannot see each other's memory
+PASS: processes: an endless loop cannot hog the CPU and can be killed
+PASS: processes: a sleeping program can be killed
+PASS: processes: unknown names and pids are reported
+PASS: processes: 200 runs in a row leak nothing
+PASS: processes: pids wrap safely and are never shared
+      start-up survived failure of each of its 11 allocations
+PASS: processes: running out of memory while starting is handled
+PASS: pipes: references are counted and the page is given back once
+PASS: 1 MiB arrives complete and in order
+PASS: partial reads, wrong ends and wrap-around work
+PASS: the end is seen when the last writer or reader has gone
+PASS: small writes from two programs are never mixed
+PASS: a blocked reader and a blocked writer can be killed
+PASS: a full handle table is reported and leaks nothing
+PASS: one program can only create so many pipes
+PASS: a child gets handles 0 and 1 and nothing else
+PASS: four programs work as one pipeline
+PASS: bad pointers are refused and lose no data
+PASS: the process list and the log are correct
+PASS: one family of programs cannot fill the process table
+ab cd   ok
+PASS: input: backspace edits the line and stops at its start
+first
+second
+PASS: input: lines typed ahead are kept apart
+abc
+PASS: input: Ctrl+D sends the line, or ends the input when it is empty
+abcdef
+PASS: input: a short read leaves the rest of the line
+qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+
+hi
+PASS: input: too much typing is dropped without harm
+0123456789012345678
+next
+PASS: input: a line that is too long is cut to fit
+abcdef
+mine
+PASS: input: the rest of a half-read line is not given to the next reader
+mine
+hello
+PASS: jobs: a background reader waits and takes nothing until it is in front
+hello
+hello
+hello
+PASS: jobs: a shell lends the console and gets it back
+PASS: jobs: a background program cannot take the console
+PASS: jobs: Ctrl+D reaches a program as end of file
+^C
+PASS: jobs: Ctrl+C stops a program and all its descendants, and nothing else
+^C
+^\
+PASS: jobs: Ctrl+\ stops even a program that ignores Ctrl+C
+PASS: jobs: nothing is left behind
+^C
+^C
+PASS: limits: the console can start a program during two fork storms
+PASS: limits: a fork storm can be stopped with one key
+PASS: log: messages are formatted and stamped
+PASS: log: old messages make way in order, long ones are cut
+[probe, pid 372] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x4005d0)
+PASS: log: a program fault is recorded
+1 1 6
+PASS: shell: a four-stage pipeline succeeds
+sh: nothing: no such program
+sh: syntax: a program name is missing
+sh: probe: status 7
+PASS: shell: missing programs, bad syntax and exit status are reported
+[init] steady: running, starts 1, failures in a row 0
+[init] one-time: running, starts 1, failures in a row 0
+[init] crash-test: running, starts 1, failures in a row 0
+[init] one-time: finished, starts 1, failures in a row 0
+[service, pid 386] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400374)
+[init] crash-test: will restart, starts 1, failures in a row 1
+[init] crash-test: running, starts 2, failures in a row 1
+[service, pid 387] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400374)
+[init] crash-test: will restart, starts 2, failures in a row 2
+[init] crash-test: running, starts 3, failures in a row 2
+[service, pid 388] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400374)
+[init] crash-test: will restart, starts 3, failures in a row 3
+[init] crash-test: running, starts 4, failures in a row 3
+[service, pid 389] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400374)
+[init] crash-test: will restart, starts 4, failures in a row 4
+[init] crash-test: running, starts 5, failures in a row 4
+[service, pid 390] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400374)
+[init] crash-test: GAVE UP, starts 5, failures in a row 5
+PASS: services: a crashing one is restarted, slowed down and given up
+PASS: shell and services: nothing is left behind
+PASS: disk queue: requests are tracked and descriptors reused
+PASS: disk queue: false ids, lengths and counts from the device are refused
+PASS: files: without a usable disk every call reports an error
+SKIP: files: no usable disk
+PASS: screen: extreme coordinates never draw outside the picture
+PASS: screen: shapes are clipped to exactly the right pixels
+PASS: screen: blending is exact at none, half and full
+PASS: screen: every change reaches the front, then the list is empty
+PASS: terminal: tabs, long lines, backspace and odd bytes behave
+PASS: terminal: history scrolls, holds still and stops at its end
+mirror 42
+a.[2Jb
+PASS: terminal: everything printed is also stored for the screen
+PASS: keyboard: shift, caps lock, control, enter and backspace
+PASS: keyboard: unknown key codes are ignored
+PASS: keyboard: a device that lies about its buffers is refused
+SELFTEST: 102 passed, 0 failed
+RESULT: PASS

@@ -2,7 +2,7 @@
 SE OpenOS generic AArch64 kernel
 Build: alpha-2.5
 This is a generic QEMU kernel, not iPhone firmware.
-[ok] memory: 512 MiB, 32572 pages free
+[ok] memory: 512 MiB, 32561 pages free
 [ok] virtual memory: 16 KiB pages, code read-only, data no-execute
 [ok] scheduler and 100 Hz timer
 [ok] processes: up to 16, 4096 KiB each
@@ -19,7 +19,7 @@ sh> cat
 ^\
 Killed.
 openos> ticks
-57 ticks, 0.57 seconds
+56 ticks, 0.56 seconds
 openos> ps
 PID   PARENT  NAME        STATE     MEM KiB  CPU ms  SYSCALLS
 openos> run cat
@@ -43,7 +43,7 @@ openos> run init
 ^C
 Killed.
 openos> ticks
-216 ticks, 2.16 seconds
+215 ticks, 2.15 seconds
 openos> ps
 PID   PARENT  NAME        STATE     MEM KiB  CPU ms  SYSCALLS
 openos> off

@@ -17,6 +17,8 @@ import threading
 import time
 from pathlib import Path
 
+import screen_qemu
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 import storage_scenarios  # noqa: E402
@@ -86,8 +88,20 @@ SCENARIOS = [
              want=[r"cat\n\^\\\nKilled", r"openos> ps\nPID.*\nopenos> ", r"\[init\] steady: running", r"\[init\] crash-test: will restart, starts 1", r"\^C\nKilled",
                    r"hello\nhello\nFinished with status 0", r"cat +alive", r"\[pid 6\] Killed", r"openos> ps\nPID.*\nopenos> off", "Shutting down"], forbid=CLEAN),
     scenario("console-crash", send=["crash"], want=FAULT + ["write at 0x0000000000000008"]),
-]
+] + screen_qemu.scenarios(SUITE, CLEAN, FAULT)
 SCENARIOS += storage_scenarios.scenarios(scenario, SUITE, CLEAN)
+# Everything at once: typed on the virtual keyboard, shown on the screen, kept on the disk.
+WHOLE = screen_qemu.screen("whole-system", steps=[
+    ("wait", "openos> "), ("keys", "mkdir /home\n"), ("wait", "openos> "), ("keys", "write /home/note it works\n"), ("wait", "openos> "),
+    ("keys", "cat /home/note\n"), ("wait", "it works\nopenos> "), ("keys", "run spin &\n"), ("wait", "Started as pid 1"),
+    ("keys", "run sh\n"), ("wait", "sh> "), ("keys", "echo screen, keyboard, disk | upper\n"), ("wait", "SCREEN, KEYBOARD, DISK\nsh> "),
+    ("keys", "ps\n"), ("wait", r"spin[^#]*sh> "), screen_qemu.shows(r"(?m)^SCREEN, KEYBOARD, DISK$"), screen_qemu.shows(r"(?m)^  1  spin", "side"),
+    ("see", screen_qemu.frame_problem), ("save", ROOT / "TEST-RESULTS" / f"ALPHA-{VERSION}" / "whole-system.png"),
+    ("keys", "exit\n"), ("wait", "status 0"), ("keys", "kill 1\n"), ("wait", "Killed"), ("keys", "off\n")],
+    want=[r"\[ok\] disk", r"\[ok\] keyboard", "Shutting down"], forbid=CLEAN)
+SCENARIOS.append(dict(WHOLE, disk=storage_scenarios.formatted(8)))
+SCENARIOS.append(dict(screen_qemu.screen("whole-selftest", "test=all", want=SUITE + [r"\[ok\] disk", r"\[ok\] keyboard"], forbid=CLEAN),
+                      disk=storage_scenarios.formatted(8)))
 
 
 def find_qemu() -> str | None:
@@ -112,6 +126,13 @@ def command(qemu, cpu="cortex-a76", ram="512M", cpus=4, args="", elf=ELF, machin
 
 
 def run(qemu, s, elf=ELF, timeout=90):
+    if "steps" in s:
+        with tempfile.TemporaryDirectory() as folder:
+            disk = Path(folder) / "test.img" if s.get("disk") else None
+            if disk:
+                s["disk"](disk)
+            base = command(qemu, s["cpu"], s["ram"], s["cpus"], s["args"], elf, s["machine"], s.get("extra", ()), disk)
+            return screen_qemu.run_screen(qemu, s, elf, base, VERSION, timeout)
     if not s["disk"]:
         return boot(qemu, s, elf, timeout)
     with tempfile.TemporaryDirectory() as folder:
@@ -205,9 +226,10 @@ def every_cut(qemu, elf, step) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--interactive", action="store_true", help="open the kernel console")
+    parser.add_argument("--screen", action="store_true", help="open the kernel in a window, with its keyboard")
     parser.add_argument("--elf", type=Path, default=ELF)
-    parser.add_argument("--disk", type=Path, help="disk image for --interactive (default: disk.img, made if missing)")
-    parser.add_argument("--no-disk", action="store_true", help="--interactive without a disk")
+    parser.add_argument("--disk", type=Path, help="disk image for --interactive and --screen (default: disk.img, made if missing)")
+    parser.add_argument("--no-disk", action="store_true", help="start without a disk")
     parser.add_argument("--cuts", type=int, metavar="STEP", help="only cut the power after every STEP-th sector of the workload")
     parser.add_argument("--only", help="run scenarios whose name contains this")
     parser.add_argument("--output", type=Path, default=ROOT / "TEST-RESULTS" / f"ALPHA-{VERSION}" / "kernel")
@@ -216,11 +238,16 @@ def main() -> int:
     if not qemu:
         print("QEMU was not found. Install it from https://www.qemu.org/download/ and try again.")
         return 2
-    if opts.interactive:
+    if opts.screen or opts.interactive:
         disk = None if opts.no_disk else (opts.disk or ROOT / "disk.img").resolve()
         if disk and not disk.exists():
             storage_scenarios.formatted(16)(disk)
             print(f"Made a new 16 MB disk: {disk}")
+    if opts.screen:
+        cmd = command(qemu, elf=opts.elf, disk=disk) + screen_qemu.DEVICES + ["-name", "SE OpenOS"]
+        at = cmd.index("-display")                  # leave it out: QEMU then opens its usual window
+        return subprocess.call(cmd[:at] + cmd[at + 2:])
+    if opts.interactive:
         return subprocess.call(command(qemu, elf=opts.elf, disk=disk))
     if opts.cuts:
         return every_cut(qemu, opts.elf, opts.cuts)

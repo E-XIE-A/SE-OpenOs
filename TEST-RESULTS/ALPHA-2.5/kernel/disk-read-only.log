@@ -2,7 +2,7 @@
 SE OpenOS generic AArch64 kernel
 Build: alpha-2.5
 This is a generic QEMU kernel, not iPhone firmware.
-[ok] memory: 512 MiB, 32572 pages free
+[ok] memory: 512 MiB, 32561 pages free
 [ok] virtual memory: 16 KiB pages, code read-only, data no-execute
 [ok] scheduler and 100 Hz timer
 [ok] processes: up to 16, 4096 KiB each
@@ -184,6 +184,18 @@ PASS: shell and services: nothing is left behind
 PASS: disk queue: requests are tracked and descriptors reused
 PASS: disk queue: false ids, lengths and counts from the device are refused
 SKIP: files: the disk is read-only
-SELFTEST: 92 passed, 0 failed
+PASS: screen: extreme coordinates never draw outside the picture
+PASS: screen: shapes are clipped to exactly the right pixels
+PASS: screen: blending is exact at none, half and full
+PASS: screen: every change reaches the front, then the list is empty
+PASS: terminal: tabs, long lines, backspace and odd bytes behave
+PASS: terminal: history scrolls, holds still and stops at its end
+mirror 42
+a.[2Jb
+PASS: terminal: everything printed is also stored for the screen
+PASS: keyboard: shift, caps lock, control, enter and backspace
+PASS: keyboard: unknown key codes are ignored
+PASS: keyboard: a device that lies about its buffers is refused
+SELFTEST: 102 passed, 0 failed
 openos> off
 Shutting down.

@@ -31,6 +31,7 @@ void kernel_main(void) {
     klog("boot: memory %lu MiB, %lu pages free", info.ram_size >> 20, pmm_free_count());
     klog("boot: scheduler, timer, console input and processes started");
     storage_init();
+    screen_init();
 
     const char *mode = info.bootargs;
     if (streq(mode, "test=all")) {

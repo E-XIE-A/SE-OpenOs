@@ -2,7 +2,7 @@
 
 Needs clang, gcc, lld, make and QEMU. Run: python3 tests/kernel_planted_bugs.py [FILE.c or BUG NAME ...]
 """
-import shutil,subprocess,sys,tempfile
+import os,shutil,subprocess,sys,tempfile
 from pathlib import Path
 SRC=Path(__file__).resolve().parents[1]; W=Path(tempfile.mkdtemp())/'mut'
 VERSION=(SRC/'VERSION').read_text().strip()
@@ -146,8 +146,39 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("device request id unchecked","virtio.c","i >= q->num || !q->chain[i] ||","","selftest-512M"),
 ("device length unchecked","virtio.c"," || n > q->room[i]","","selftest-512M"),
 ("device count unchecked","virtio.c","if (ready > q->num) return VIRTQ_BROKEN;","","selftest-512M"),
-("queue slots never reused","virtio.c","left--, d = q->next[d]) q->busy[d] = false;","left--, d = q->next[d]) { }","selftest-512M")]
+("queue slots never reused","virtio.c","left--, d = q->next[d]) q->busy[d] = false;","left--, d = q->next[d]) { }","selftest-512M"),
+# Alpha 2.5: the screen
+("screen: drawing runs past the right edge","gfx.c","x1 = lo(x + w, (int64_t)limit.x + limit.w)","x1 = x + w","screen","keyboard"),
+("screen: clip area may leave the picture","gfx.c","if (!cut((struct rect){ 0, 0, s->w, s->h }, r.x, r.y, r.w, r.h, &s->clip)) s->clip = (struct rect){ 0, 0, 0, 0 };","s->clip = r;","screen","keyboard"),
+("screen: line pixels unchecked","gfx.c","        if (!inside(s, x, y)) continue;\n","","screen","keyboard"),
+("screen: copy reads outside its source","gfx.c","if (!cut((struct rect){ 0, 0, src->w, src->h }, from.x, from.y, from.w, from.h, &a)) return;","a = from;","screen","keyboard"),
+("screen: blend rounds down","gfx.c","o * alpha + 127) / 255","o * alpha) / 256","screen","keyboard"),
+("screen: fill not reported as changed","gfx.c","p[i] = color;\n    }\n    touch(s, r);","p[i] = color;\n    }","screen","keyboard"),
+("screen: changed-area list overruns","gfx.c"," || d->n == DIRTY_MAX","","screen","keyboard"),
+("screen: changed areas never forgotten","gfx.c","    back->dirty->n = 0;\n","","screen","keyboard"),
+("screen: printing is not mirrored","lib.c","    screen_putc(c);\n","","screen","keyboard"),
+("screen: odd bytes stored as they are","term.c","        if (c < 32 || c > 126) c = '?';\n","","screen","keyboard"),
+("screen: backspace stops at a wrapped edge","term.c","else if (t->line && t->wrapped","else if (0 && t->wrapped","screen","keyboard"),
+("screen: history goes back too far","term.c","(int)above : t->lines - t->rows;","(int)above : t->lines;","screen","keyboard"),
+("screen: view slides while looking back","term.c","    if (t->back) t->back = t->back + 1","    if (0) t->back = t->back + 1","screen","keyboard"),
+("screen: wrong row length sent to the device","fwcfg.c","be32(w * 4)","be32(w * 4 + 4)","screen","keyboard"),
+("screen: console never redrawn","desktop.c","if (v == version && !first) return;","if ((v == version || 1) && !first) return;","screen","keyboard"),
+("screen: memory unit erased","desktop.c",'"MiB used", C_DIM, 1);','"MiB used", C_DIM, 1); gfx_fill(&back, (struct rect){ x + 70, y, 30, 32 }, C_PANEL);',"screen","keyboard"),
+("screen: panic not shown","lib.c","    screen_panic();\n","","screen","keyboard"),
+("screen: panic does not wait for a key","desktop.c","    while (uart_getc() < 0 && !(have_keys && kbd_pressed())) timer_pause();\n","","screen","keyboard"),
+("screen: panic shows a scrolled-back view","desktop.c","    console_term()->back = 0;\n","","screen","keyboard"),
+("keyboard: buffer number unchecked","kbd.c","id >= KBD_QUEUE || ","","screen","keyboard"),
+("keyboard: buffer ownership unchecked","kbd.c"," || !(*owned >> id & 1)","","screen","keyboard"),
+("keyboard: event length unchecked","kbd.c"," || len != sizeof(struct kbd_event)"," || (0 && len)","screen","keyboard"),
+("keyboard: event count unchecked","kbd.c","    if (waiting > KBD_QUEUE) return -2;\n","","screen","keyboard"),
+("keyboard: key code unchecked","kbd.c"," || code >= sizeof plain - 1","","screen","keyboard"),
+("keyboard: caps lock changes digits","kbd.c","(letter ? shift != k->caps : shift)","(shift != k->caps)","screen","keyboard"),
+("keyboard: buffers not given back","kbd.c","    give((unsigned)id);\n    REG(NOTIFY) = 0;\n","","screen","keyboard"),
+("keyboard: typing goes nowhere","kbd.c","            input_push((char)key);\n","","screen","keyboard"),
+("keyboard: a mouse is taken for a keyboard","kbd.c"," || !has_letter_keys()"," || (0 && !has_letter_keys())")]
+if sys.argv[1:]: M=[m for m in M if any(w in m[0] for w in sys.argv[1:])]
 if len(sys.argv)>1: M=[m for m in M if any(w in m[0]+' '+m[1] for w in sys.argv[1:])]     # optional: only names or files containing these
+part,parts=map(int,os.environ.get('PART','1/1').split('/')); M=M[part-1::parts]     # PART=1/2 runs every second bug
 # First prove that the unchanged kernel passes under the same time limit. Without this, a
 # broken tree or a slow machine would make every planted bug look caught.
 M.insert(0,("",'main.c',"kernel_main","kernel_main"))

@@ -20,8 +20,11 @@ static void putc_raw(char c) {
 static void putc(char c) {
     if (c == '\n') putc_raw('\r');
     putc_raw(c);
+    screen_putc(c);
 }
 int uart_getc(void) {
+    int key = input_pop();                  /* typed on the screen's keyboard */
+    if (key >= 0) return key;
     if (UART(0x18) & (1u << 4)) return -1;  /* FR.RXFE */
     return (int)(UART(0x00) & 0xff);
 }
@@ -128,5 +131,6 @@ void panic(const char *fmt, ...) {
     kvprintf(fmt, ap);
     kprintf("\nSystem halted.\n");
     va_end(ap);
+    screen_panic();
     power_off();
 }

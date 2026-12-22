@@ -34,5 +34,11 @@ void irq_handler(struct trapframe *frame) {
     mmio32(GICC_BASE + 0x010) = ack;                                /* done, before any switch */
     sched_tick();
 }
+void timer_pause(void) {
+    if (mmio32(GICD_BASE + 0x300) >> TIMER_IRQ & 1) mmio32(GICC_BASE + 0x010) = TIMER_IRQ;   /* stopped inside the handler */
+    write_sysreg(cntv_cval_el0, read_sysreg(cntvct_el0) + read_sysreg(cntfrq_el0) / 50);
+    isb();
+    __asm__ volatile("wfi");                /* a masked interrupt still ends this */
+}
 uint64_t ticks(void) { return tick_count; }
 uint64_t timer_irqs(void) { return irq_count; }
