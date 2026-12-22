@@ -1,5 +1,5 @@
 /* Kernel self-tests. They run inside the booted kernel, on the real code paths. */
-#include "kernel.h"
+#include "screen.h"
 
 static int passed, failed;
 static void check(bool ok, const char *name) {
@@ -319,6 +319,7 @@ int selftest_run(void) {
     test_process_attacks();
     test_process_calls();
     test_process_control();
+    selftest_gfx(check);
 #ifdef INJECT_TEST_FAILURE
     check(false, "injected failure (proves the runner notices)");
 #endif

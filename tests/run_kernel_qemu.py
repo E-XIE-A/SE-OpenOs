@@ -16,6 +16,8 @@ import threading
 import time
 from pathlib import Path
 
+import screen_qemu
+
 ROOT = Path(__file__).resolve().parents[1]
 ELF = ROOT / "kernel" / "kernel.elf"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
@@ -64,7 +66,7 @@ SCENARIOS = [
                    r"(?s)\d+ ticks, .*\d+ ticks, ", r"0 +main +running", r"1 +idle +ready", "bogus: command not found",
                    "x{63}: command not found", "Shutting down"], forbid=CLEAN),
     scenario("console-crash", send=["crash"], want=FAULT + ["write at 0x0000000000000008"]),
-]
+] + screen_qemu.scenarios(SUITE, CLEAN, FAULT)
 
 
 def find_qemu() -> str | None:
@@ -85,6 +87,9 @@ def command(qemu, cpu="cortex-a76", ram="512M", cpus=4, args="", elf=ELF, machin
 
 
 def run(qemu, s, elf=ELF, timeout=90):
+    if "steps" in s:
+        base = command(qemu, s["cpu"], s["ram"], s["cpus"], s["args"], elf, s["machine"])
+        return screen_qemu.run_screen(qemu, s, elf, base, VERSION, timeout)
     start = time.monotonic()
     proc = subprocess.Popen(command(qemu, s["cpu"], s["ram"], s["cpus"], s["args"], elf, s["machine"]),
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -135,6 +140,7 @@ def run(qemu, s, elf=ELF, timeout=90):
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--interactive", action="store_true", help="open the kernel console")
+    parser.add_argument("--screen", action="store_true", help="open the kernel in a window, with its keyboard")
     parser.add_argument("--elf", type=Path, default=ELF)
     parser.add_argument("--only", help="run scenarios whose name contains this")
     parser.add_argument("--output", type=Path, default=ROOT / "TEST-RESULTS" / f"ALPHA-{VERSION}" / "kernel")
@@ -143,6 +149,10 @@ def main() -> int:
     if not qemu:
         print("QEMU was not found. Install it from https://www.qemu.org/download/ and try again.")
         return 2
+    if opts.screen:
+        cmd = command(qemu, elf=opts.elf) + screen_qemu.DEVICES + ["-name", "SE OpenOS"]
+        at = cmd.index("-display")                  # leave it out: QEMU then opens its usual window
+        return subprocess.call(cmd[:at] + cmd[at + 2:])
     if opts.interactive:
         return subprocess.call(command(qemu, elf=opts.elf))
     chosen = [s for s in SCENARIOS if not opts.only or opts.only in s["name"]]

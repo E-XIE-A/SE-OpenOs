@@ -205,6 +205,17 @@ void proc_list(void) {
         kprintf("  %12s%10s%7lu  %6lu  %8lu\n", p.name, names[p.state], p.pages * PAGE_SIZE / 1024, t.cpu_us / 1000, p.syscalls);
     }
 }
+bool proc_row(int slot, struct proc_row *out) {
+    uint64_t flags = irq_save();
+    const struct process *p = &procs[slot];
+    bool ok = slot >= 0 && slot < MAX_PROCS && p->state != FREE;
+    if (ok) {
+        *out = (struct proc_row){ .pid = p->pid, .pages = p->pages, .tid = p->tid };
+        for (size_t i = 0; i < sizeof out->name - 1 && p->name[i]; i++) out->name[i] = p->name[i];
+    }
+    irq_restore(flags);
+    return ok;
+}
 void proc_programs(void) {
     for (const struct program *p = programs; p->name; p++) kprintf("%s\n", p->name);
 }

@@ -48,7 +48,36 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("user code can read the timer","entry.S","    msr  cntkctl_el1, xzr","    mov  x0, #3\n    msr  cntkctl_el1, x0"),
 ("user code can use cache ops","entry.S",(" | 1 << 26)","=(1 | 1 << 2 "),(" )","=(1 | 1 << 26 | 1 << 2 ")),
 ("floating point left on","entry.S","    msr  cpacr_el1, xzr","    mov  x0, #(3 << 20)\n    msr  cpacr_el1, x0"),
-("kill just before a sleep is slept through","proc.c","    if (!p->killed) thread_sleep(n);","    irq_restore(flags); thread_yield(); thread_sleep(p ? n : 0);")]
+("kill just before a sleep is slept through","proc.c","    if (!p->killed) thread_sleep(n);","    irq_restore(flags); thread_yield(); thread_sleep(p ? n : 0);"),
+# Alpha 2.5: the screen
+("screen: drawing runs past the right edge","gfx.c","x1 = lo(x + w, (int64_t)limit.x + limit.w)","x1 = x + w"),
+("screen: clip area may leave the picture","gfx.c","if (!cut((struct rect){ 0, 0, s->w, s->h }, r.x, r.y, r.w, r.h, &s->clip)) s->clip = (struct rect){ 0, 0, 0, 0 };","s->clip = r;"),
+("screen: line pixels unchecked","gfx.c","        if (!inside(s, x, y)) continue;\n",""),
+("screen: copy reads outside its source","gfx.c","if (!cut((struct rect){ 0, 0, src->w, src->h }, from.x, from.y, from.w, from.h, &a)) return;","a = from;"),
+("screen: blend rounds down","gfx.c","o * alpha + 127) / 255","o * alpha) / 256"),
+("screen: fill not reported as changed","gfx.c","p[i] = color;\n    }\n    touch(s, r);","p[i] = color;\n    }"),
+("screen: changed-area list overruns","gfx.c"," || d->n == DIRTY_MAX",""),
+("screen: changed areas never forgotten","gfx.c","    back->dirty->n = 0;\n",""),
+("screen: printing is not mirrored","lib.c","    screen_putc(c);\n",""),
+("screen: odd bytes stored as they are","term.c","        if (c < 32 || c > 126) c = '?';\n",""),
+("screen: backspace stops at a wrapped edge","term.c","else if (t->line && t->wrapped","else if (0 && t->wrapped"),
+("screen: history goes back too far","term.c","(int)above : t->lines - t->rows;","(int)above : t->lines;"),
+("screen: view slides while looking back","term.c","    if (t->back) t->back = t->back + 1","    if (0) t->back = t->back + 1"),
+("screen: wrong row length sent to the device","fwcfg.c","be32(w * 4)","be32(w * 4 + 4)"),
+("screen: console never redrawn","desktop.c","if (v == version && !first) return;","if ((v == version || 1) && !first) return;"),
+("screen: memory unit erased","desktop.c",'"MiB used", C_DIM, 1);','"MiB used", C_DIM, 1); gfx_fill(&back, (struct rect){ x + 70, y, 30, 32 }, C_PANEL);'),
+("screen: panic not shown","lib.c","    screen_panic();\n",""),
+("screen: panic does not wait for a key","desktop.c","    while (uart_getc() < 0 && !(have_keys && kbd_pressed())) timer_pause();\n",""),
+("screen: panic shows a scrolled-back view","desktop.c","    console_term()->back = 0;\n",""),
+("keyboard: buffer number unchecked","kbd.c","id >= KBD_QUEUE || ",""),
+("keyboard: buffer ownership unchecked","kbd.c"," || !(*owned >> id & 1)",""),
+("keyboard: event length unchecked","kbd.c"," || len != sizeof(struct kbd_event)"," || (0 && len)"),
+("keyboard: event count unchecked","kbd.c","    if (waiting > KBD_QUEUE) return -2;\n",""),
+("keyboard: key code unchecked","kbd.c"," || code >= sizeof plain - 1",""),
+("keyboard: caps lock changes digits","kbd.c","(letter ? shift != k->caps : shift)","(shift != k->caps)"),
+("keyboard: buffers not given back","kbd.c","    give((unsigned)id);\n    REG(NOTIFY) = 0;\n",""),
+("keyboard: typing goes nowhere","kbd.c","            input_push((char)key);\n",""),
+("keyboard: a mouse is taken for a keyboard","kbd.c"," || !has_letter_keys()"," || (0 && !has_letter_keys())")]
 if sys.argv[1:]: M=[m for m in M if any(w in m[0] for w in sys.argv[1:])]
 missed=0
 for name,f,a,b in M:
@@ -61,7 +90,7 @@ for name,f,a,b in M:
     if r.returncode: print("BUILD?",name,r.stderr[-300:]); missed+=1; continue
     src=(W/'tests/run_kernel_qemu.py'); src.write_text(src.read_text().replace('timeout=90','timeout=12'))
     caught=None
-    for only in ('selftest-512M','overflow','fault'):
+    for only in ('selftest-512M','overflow','fault','screen','keyboard'):
         r=subprocess.run([sys.executable,str(src),'--only',only],capture_output=True,text=True)
         if r.returncode:
             caught=[l.strip() for l in r.stdout.splitlines() if l.startswith('FAIL')][0]

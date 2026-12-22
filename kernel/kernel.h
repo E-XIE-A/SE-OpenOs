@@ -113,6 +113,7 @@ void timer_init(void);
 void irq_handler(struct trapframe *frame);
 uint64_t ticks(void);
 uint64_t timer_irqs(void);
+void timer_pause(void);                    /* wait about 20 ms with interrupts masked; panic only */
 
 /* sched.c */
 #define MAX_THREADS 32
@@ -152,8 +153,16 @@ int proc_kill(uint64_t pid, uint64_t parent);                           /* paren
 int proc_count(void);
 void proc_list(void);
 void proc_programs(void);
+struct proc_row { uint64_t pid, pages; int tid; char name[16]; };
+bool proc_row(int slot, struct proc_row *out);          /* false for an unused slot */
 int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3);
 int copy_user_string(char *dst, uint64_t src, size_t max);     /* from the current process; 0 or error */
+
+/* desktop.c, term.c: the rest is in screen.h */
+void screen_init(void);
+void screen_putc(char c);
+void screen_panic(void);
+int input_pop(void);
 
 /* selftest.c / console.c */
 int selftest_run(void);                    /* number of failures */

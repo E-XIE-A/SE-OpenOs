@@ -25,6 +25,8 @@ void kernel_main(void) {
 
     kprintf("[ok] processes: up to %d, %lu KiB each\n", MAX_PROCS, PROC_PAGE_LIMIT * PAGE_SIZE / 1024);
 
+    screen_init();
+
     const char *mode = info.bootargs;
     if (streq(mode, "test=all")) {
         int failures = selftest_run();
