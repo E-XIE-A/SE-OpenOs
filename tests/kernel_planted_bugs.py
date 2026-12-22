@@ -47,7 +47,53 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("address space leaked on exit","proc.c","    uvm_destroy(p->root, asid_of(p));\n    irq_save();","    irq_save();"),
 ("user code can read the timer","entry.S","    msr  cntkctl_el1, xzr","    mov  x0, #3\n    msr  cntkctl_el1, x0"),
 ("user code can use cache ops","entry.S",(" | 1 << 26)","=(1 | 1 << 2 "),(" )","=(1 | 1 << 26 | 1 << 2 ")),
-("floating point left on","entry.S","    msr  cpacr_el1, xzr","    mov  x0, #(3 << 20)\n    msr  cpacr_el1, x0")]
+("floating point left on","entry.S","    msr  cpacr_el1, xzr","    mov  x0, #(3 << 20)\n    msr  cpacr_el1, x0"),
+# Alpha 2.5: pipes, console input, jobs, log, shell and services
+("pipe end of file missed","pipe.c","!p->count && p->writers &&","!p->count &&"),
+("pipe wraps in the wrong place","pipe.c","p->start = (p->start + n) % CAPACITY;","p->start = (p->start + n) % (CAPACITY - 1);"),
+("pipe page leaked","pipe.c","if (unused) {","if (0 && unused) {"),
+("pipe freed while in use","pipe.c","!p->readers && !p->writers;","!p->readers || !p->writers;"),
+("killed pipe reader keeps waiting","pipe.c","p->writers && !process_killed()","p->writers"),
+("killed pipe writer keeps waiting","pipe.c","CAPACITY - p->count < n && !process_killed()","CAPACITY - p->count < n"),
+("write to nobody succeeds","pipe.c","if (!p->readers || CAPACITY","if (CAPACITY"),
+("closing an end wakes nobody","pipe.c","if (!*end) {","if (0) {"),
+("full pipe does not wait","pipe.c","while (p->readers && CAPACITY - p->count < n &&","while (0 &&"),
+("full pipe overwrites data","pipe.c",("CAPACITY - p->count < n && !process_killed()","|| CAPACITY - p->count < n) rc"),("0","|| 0) rc")),
+("reading wakes no writer","pipe.c","if (n) thread_wake(&p->writers);",""),
+("no pipe limit","proc.c","p->pipes >= PIPES_PER_PROCESS","0"),
+("pipe count never goes down","pipe.c","        process_pipes(p->owner, -1);\n        if","        if"),
+("failed pipe call keeps a handle","pipe.c","else handle_close(p, (uint64_t)h[0]);","else (void)0;"),
+("child handle not counted","handle.c","if (to[i].ops && to[i].ops->retain)","if (0)"),
+("spawn takes the wrong end of a pipe","proc.c","!(hin && hin->ops->read)","!hin"),
+("spawn ignores the given handles","handle.c","if (from == ~0UL) from","from"),
+("wait-now waits","proc.c","(options & WAIT_NOW) ?","(options & 128) ?"),
+("no limit per process tree","proc.c"," && tree < PROC_TREE_LIMIT;","; (void)tree;"),
+("no slots kept for the console","proc.c","MAX_PROCS - PROC_RESERVED","MAX_PROCS"),
+("orphans escape the tree limit","proc.c","tree += procs[i].state != FREE &&","tree += procs[i].state != FREE && procs[i].parent != ORPHAN &&"),
+("background program steals input","input.c","if (proc_is_foreground() &&","if ("),
+("child of a shell shares its input","proc.c","p->job = self && !self->shell ?","p->job = self ?"),
+("Ctrl+C misses other jobs below","proc.c","if (hit[k] && procs[k].pid","if (0 && procs[k].pid"),
+("Ctrl+C ignored","input.c","(c == CTRL_C || c","(c"),
+("Ctrl+C stops a shell","proc.c","else if (!shell) kill_job","else kill_job"),
+("console not given back","proc.c","    if (foreground == p->job) set_foreground(p->outer);\n",""),
+("anyone can take the console","proc.c","    if (!job) return E_INVAL;\n",""),
+("later pipeline stages in the background","proc.c","if (!lent) { set_foreground","if (1) { set_foreground"),
+("backspace before the start","input.c","if (length) { length--;","{ length--;"),
+("line longer than its limit","input.c","&& length < limit","&& length < limit + 30"),
+("Ctrl+D is not end of file","input.c","(c == CTRL_D) complete = true;","(c == CTRL_D) complete = length > 0;"),
+("half-read line leaks to the next program","input.c","if (taken) drop_line();","if (0) drop_line();"),
+("log message overruns","log.c","*n < LOG_TEXT - 1","*n < LOG_TEXT"),
+("log returns overwritten messages","log.c","if (from < oldest) from = oldest;","if (!from) from = 1; (void)oldest;"),
+("control characters in the log","log.c","c >= 32 && c < 127 ? c : '.'","c"),
+("faults not logged","proc.c","    user_fault_log(p, f);\n","    if (0) user_fault_log(p, f);\n"),
+("log pointer unchecked","log.c","!uvm_copy_out(root, out, &e, sizeof e) ?","0 && !uvm_copy_out(root, out, &e, sizeof e) ?"),
+("process list hides failures","proc.c","return uvm_copy_out(self->root, out, &e, sizeof e) ? 0 : E_FAULT;","uvm_copy_out(self->root, out, &e, sizeof e); return 0;"),
+("shell keeps a pipe end","user/sh.c","        if (ends[1] >= 0) sys_close(ends[1]);\n",""),
+("shell leaves half a pipeline running","user/sh.c","if (rc < 0) for (int i = 0; i < started; i++) sys_kill(pid[i]);",""),
+("service restarts without waiting","user/init.c","(first_delay << (s->failures - 1))","0 * first_delay"),
+("service is never given up","user/init.c","? GAVE_UP : WAITING","? WAITING : WAITING"),
+("finished service restarted","user/init.c","if (status) { failed(s); return; }","{ failed(s); return; }")]
+if len(sys.argv)>1: M=[m for m in M if sys.argv[1] in m[0]+' '+m[1]]     # optional: only bugs whose name or file contains this
 missed=0
 for name,f,a,b in M:
     shutil.rmtree(W,ignore_errors=True); shutil.copytree(SRC,W,ignore=shutil.ignore_patterns('TEST-RESULTS','native-ios'))
@@ -59,7 +105,7 @@ for name,f,a,b in M:
     if r.returncode: print("BUILD?",name,r.stderr[-300:]); missed+=1; continue
     src=(W/'tests/run_kernel_qemu.py'); src.write_text(src.read_text().replace('timeout=90','timeout=12'))
     caught=None
-    for only in ('selftest-512M','overflow','fault'):
+    for only in ('selftest-512M','overflow','fault','shell'):
         r=subprocess.run([sys.executable,str(src),'--only',only],capture_output=True,text=True)
         if r.returncode:
             caught=[l.strip() for l in r.stdout.splitlines() if l.startswith('FAIL')][0]

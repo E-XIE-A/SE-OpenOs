@@ -6,7 +6,7 @@ static int64_t console_out(void *obj, const char *buf, size_t n) {
     console_write(buf, n);
     return (int64_t)n;
 }
-const struct handle_ops console_ops = { .write = console_out };
+const struct handle_ops console_ops = { .read = console_in, .write = console_out };
 
 struct handle *handle_get(struct process *p, uint64_t h) {
     struct handle *t = process_handles(p);
@@ -29,10 +29,13 @@ int handle_close(struct process *p, uint64_t h) {
 void handle_close_all(struct process *p) {
     for (uint64_t i = 0; i < MAX_HANDLES; i++) handle_close(p, i);
 }
-void handle_inherit(struct process *child, struct process *parent) {
+void handle_inherit(struct process *child, struct process *parent, uint64_t in, uint64_t out) {
     struct handle *to = process_handles(child);
     for (int i = 0; i < 2; i++) {
-        to[i] = parent ? process_handles(parent)[i] : (struct handle){ &console_ops, NULL };
+        uint64_t from = i ? out : in;
+        if (from == ~0UL) from = (uint64_t)i;
+        struct handle *h = parent ? handle_get(parent, from) : NULL;
+        to[i] = h ? *h : parent ? (struct handle){ 0 } : (struct handle){ &console_ops, NULL };
         if (to[i].ops && to[i].ops->retain) to[i].ops->retain(to[i].obj);
     }
 }

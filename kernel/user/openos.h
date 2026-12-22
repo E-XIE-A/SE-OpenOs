@@ -25,7 +25,7 @@ static inline int64_t sys_close(int64_t h) { return syscall(SYS_CLOSE, (uint64_t
 static inline int64_t sys_getpid(void) { return syscall(SYS_GETPID, 0, 0); }
 static inline int64_t sys_sleep(uint64_t ticks) { return syscall(SYS_SLEEP, ticks, 0); }
 static inline int64_t sys_ticks(void) { return syscall(SYS_TICKS, 0, 0); }
-static inline int64_t sys_spawn(const char *name, const char *arg) { return syscall(SYS_SPAWN, (uintptr_t)name, (uintptr_t)arg); }
+static inline int64_t sys_spawn(const char *name, const char *arg) { return syscall4(SYS_SPAWN, (uintptr_t)name, (uintptr_t)arg, ~0UL, ~0UL); }
 static inline int64_t sys_wait(int64_t pid) { return syscall(SYS_WAIT, (uint64_t)pid, 0); }
 static inline int64_t sys_kill(int64_t pid) { return syscall(SYS_KILL, (uint64_t)pid, 0); }
 static inline int64_t sys_map(uint64_t pages) { return syscall(SYS_MAP, pages, 0); }
@@ -46,5 +46,33 @@ static inline void print_number(uint64_t v) {
     int i = 20;
     do buf[--i] = (char)('0' + v % 10); while (v /= 10);
     sys_write(buf + i, (size_t)(20 - i));
+}
+
+/* Pipes, jobs and lists. in and out are handles of ours, or -1 to share handles 0 and 1. */
+static inline int64_t sys_spawn_io(const char *name, const char *arg, int64_t in, int64_t out) {
+    return syscall4(SYS_SPAWN, (uintptr_t)name, (uintptr_t)arg, (uint64_t)in, (uint64_t)out);
+}
+static inline int64_t sys_pipe(int32_t ends[2]) { return syscall(SYS_PIPE, (uintptr_t)ends, 0); }
+static inline int64_t sys_wait_now(int64_t pid) { return syscall(SYS_WAIT, (uint64_t)pid, WAIT_NOW); }
+static inline int64_t sys_procs(uint64_t index, struct proc_entry *e) { return syscall(SYS_PROCS, index, (uintptr_t)e); }
+static inline int64_t sys_log_read(uint64_t number, struct log_entry *e) { return syscall(SYS_LOG_READ, number, (uintptr_t)e); }
+static inline int64_t sys_foreground(int64_t pid) { return syscall(SYS_FOREGROUND, (uint64_t)pid, 0); }
+
+static inline bool write_all(int64_t h, const char *p, size_t n) {
+    while (n) {
+        int64_t done = sys_hwrite(h, p, n);
+        if (done <= 0) return false;
+        p += done;
+        n -= (size_t)done;
+    }
+    return true;
+}
+static inline bool parse_number(const char *s, uint64_t *out) {
+    if (!*s) return false;
+    for (*out = 0; *s; s++) {
+        if (*s < '0' || *s > '9' || *out > 1000000000) return false;
+        *out = *out * 10 + (uint64_t)(*s - '0');
+    }
+    return true;
 }
 #endif

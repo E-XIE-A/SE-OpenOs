@@ -7,9 +7,11 @@ CFLAGS = $(TARGET) -std=gnu11 -ffreestanding -fno-builtin -fno-stack-protector -
   -DOPENOS_VERSION=\"$(VERSION)\"
 ASFLAGS = $(TARGET) -ffreestanding -fno-pic -Wall -Wextra -Werror
 LDFLAGS = -T linker.ld -nostdlib -z max-page-size=16384 -Map=kernel.map
-OBJS = entry.o main.o lib.o fdt.o pmm.o vmm.o trap.o timer.o sched.o elf.o proc.o handle.o programs.o console.o selftest.o
+OBJS = entry.o main.o lib.o fdt.o pmm.o vmm.o trap.o timer.o sched.o elf.o proc.o handle.o programs.o console.o selftest.o \
+  pipe.o input.o log.o selftest_ipc.o
 
-PROGRAMS = hello counter spin probe
+PROGRAMS = hello counter spin probe \
+  sh echo cat upper wc ps sleep log init service ipctest
 USER_ELFS = $(PROGRAMS:%=user/%.elf)
 
 all: kernel.elf

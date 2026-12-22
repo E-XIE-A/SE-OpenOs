@@ -22,5 +22,8 @@ int handle_install(struct process *p, const struct handle_ops *ops, void *obj); 
 struct handle *handle_get(struct process *p, uint64_t h);   /* NULL if not open */
 int handle_close(struct process *p, uint64_t h);
 void handle_close_all(struct process *p);
-void handle_inherit(struct process *child, struct process *parent);     /* parent NULL = console */
+void handle_inherit(struct process *child, struct process *parent, uint64_t in, uint64_t out);  /* parent NULL = console; ~0 = same */
+int64_t console_in(void *obj, char *buf, size_t n);                     /* input.c */
+int pipe_create(uint64_t owner, struct handle ends[2]);                 /* pipe.c: read end, write end */
+int64_t sys_pipe(struct process *p, uint64_t pid, uint64_t root, uint64_t out);
 #endif

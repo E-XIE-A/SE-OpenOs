@@ -21,6 +21,7 @@ ELF = ROOT / "kernel" / "kernel.elf"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 PROMPT = b"openos> "
 CTRL_C = "\x03"
+SHELL_PROMPT = b"sh> "
 FAULT = ["=== KERNEL FAULT ===", r"ELR 0x[0-9a-f]{16}", "Call trace:", "KERNEL PANIC: unrecoverable fault"]
 # Each hostile program must be stopped for the right reason, not by a later accident.
 K, D, N = "0xfffffff040", "permission denied", "address is not mapped"
@@ -35,7 +36,7 @@ ATTACKS = [rf"\[probe, pid {i}\] stopped: {why}" for i, why in enumerate([
     "privileged instruction", f"memory access fault, write at {K}240000: {D}", "misaligned program counter",
     f"memory access fault, read at 0x0000000400000000: {N}"], 1)]
 CLEAN = ["KERNEL PANIC", "KERNEL FAULT", "FAIL", "Unknown probe"]
-SUITE = [f"Build: alpha-{VERSION}", "not iPhone firmware", r"SELFTEST: (\d\d) passed, 0 failed", "RESULT: PASS"] + ATTACKS
+SUITE = [f"Build: alpha-{VERSION}", "not iPhone firmware", r"SELFTEST: (\d{2,}) passed, 0 failed", "RESULT: PASS"] + ATTACKS
 
 
 def scenario(name, args="", ram="512M", cpus=4, cpu="cortex-a76", machine="virt", send=(), want=(), forbid=()):
@@ -63,6 +64,18 @@ SCENARIOS = [
              want=["selftest  run every kernel test", rf"SE OpenOS Alpha {re.escape(VERSION)}", r"total \d+ KiB, free \d+ KiB, page size 16 KiB",
                    r"(?s)\d+ ticks, .*\d+ ticks, ", r"0 +main +running", r"1 +idle +ready", "bogus: command not found",
                    "x{63}: command not found", "Shutting down"], forbid=CLEAN),
+    scenario("shell", send=["run sh", "help", "echo one two | cat | upper | wc", "echo quiet  words | upper", "cat | upper", b"typxed\x08\x08\x08\x08ed line\r", b"\x04",
+                            "spin", CTRL_C, "cat | spin", CTRL_C, "spin &", "sleep 0 &", "sleep 1", "ps", "kill 13", "kill 1", "nothing | wc", "probe null", "spin | nothing",
+                            "echo a | | wc", "ps", b"half a li", CTRL_C, "echo still here", "log", "exit", "ps", "log", "off"],
+             want=["SE OpenOS shell", "Built in: help", r"sh> echo one two .*\n1 2 8\n", r"\nQUIET  WORDS\n", r"\nTYED LINE\n", r"spin\n\^C\nsh: spin: killed\nsh> ",
+                   r"cat \| spin\n\^C\nsh: cat: killed\nsh: spin: killed\nsh> ", r"\[pid 13\] started", r"\[pid 14\] started", r"\[pid 14\] ended", r" 1 +0 +1 +\d+ +\d+  sh\n", r" 13 +1 +13 +\d+ +\d+  spin\n",
+                   r"16 +1 +16 +\d+ +\d+  ps \*", r"\[pid 13\] ended\nsh: background program: killed", "sh: kill: not a program started here", "sh: nothing: no such program",
+                   r"pid \d+\] stopped: memory access fault.*\nsh: probe: stopped by a fault", "syntax: a program name is missing", r"half a li\^C\nsh> ", r"\nstill here\n",
+                   r"(?s)sh> log\n.*\d+  boot: memory 512 MiB.*  kill: spin, pid \d+, by pid 0", "Finished with status 0", r"PID +PARENT.*\nopenos> ", r"\[ +\d+\.\d\d\] boot: SE OpenOS Alpha",
+                   r"\] fault: probe, pid \d+, ESR 0x\w+, address 0x8, PC 0x4", "Shutting down"], forbid=CLEAN),
+    scenario("shell-escape", send=["run sh", "spin &", "sh", "cat", b"\x1c", "ticks", "ps", "run cat", b"hello\r", b"\x04", "run cat &", "ps", "kill 6", "run init", CTRL_C, "ticks", "ps", "off"],
+             want=[r"cat\n\^\\\nKilled", r"openos> ps\nPID.*\nopenos> ", r"\[init\] steady: running", r"\[init\] crash-test: will restart, starts 1", r"\^C\nKilled",
+                   r"hello\nhello\nFinished with status 0", r"cat +alive", r"\[pid 6\] Killed", r"openos> ps\nPID.*\nopenos> off", "Shutting down"], forbid=CLEAN),
     scenario("console-crash", send=["crash"], want=FAULT + ["write at 0x0000000000000008"]),
 ]
 
@@ -91,6 +104,9 @@ def run(qemu, s, elf=ELF, timeout=90):
     out = bytearray()
     ready = threading.Condition()
 
+    def prompts():
+        return out.count(PROMPT) + out.count(SHELL_PROMPT)
+
     def reader():
         while chunk := proc.stdout.read1(4096):
             with ready:
@@ -104,15 +120,15 @@ def run(qemu, s, elf=ELF, timeout=90):
     problems = []
     index = 0
     for line in s["send"]:                          # type only when a prompt is waiting
-        if line == CTRL_C:                          # except Ctrl+C, which interrupts a running program
+        if line == CTRL_C or isinstance(line, bytes):   # except Ctrl+C and bytes, which go to a running program
             time.sleep(0.5)
-            proc.stdin.write(b"\x03")
+            proc.stdin.write(b"\x03" if line == CTRL_C else line)
             proc.stdin.flush()
             continue
         index += 1
         with ready:
-            if not ready.wait_for(lambda: out.count(PROMPT) >= index or proc.poll() is not None, timeout=20) \
-                    or out.count(PROMPT) < index:
+            if not ready.wait_for(lambda: prompts() >= index or proc.poll() is not None, timeout=20) \
+                    or prompts() < index:
                 problems.append(f"no prompt before sending {line[:20]!r}")
                 break
         proc.stdin.write(line.encode() + b"\r")

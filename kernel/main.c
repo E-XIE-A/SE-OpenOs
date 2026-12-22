@@ -19,11 +19,16 @@ void kernel_main(void) {
     kprintf("[ok] virtual memory: 16 KiB pages, code read-only, data no-execute\n");
     sched_init();
     proc_init();
+    input_init();
     timer_init();
     irq_enable();
     kprintf("[ok] scheduler and %u Hz timer\n", TICK_HZ);
 
     kprintf("[ok] processes: up to %d, %lu KiB each\n", MAX_PROCS, PROC_PAGE_LIMIT * PAGE_SIZE / 1024);
+
+    klog("boot: SE OpenOS Alpha " OPENOS_VERSION);
+    klog("boot: memory %lu MiB, %lu pages free", info.ram_size >> 20, pmm_free_count());
+    klog("boot: scheduler, timer, console input and processes started");
 
     const char *mode = info.bootargs;
     if (streq(mode, "test=all")) {

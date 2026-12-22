@@ -33,6 +33,9 @@ At the `openos>` prompt, type `help`. Type `off` to shut down.
 | `sched.c` | Preemptive round-robin threads, each with a stack guard page |
 | `console.c` | Serial diagnostic console |
 | `selftest.c` | Tests that run inside the kernel |
+| `handle.c`, `pipe.c` | Handles and pipes |
+| `input.c` | Console input: line editing and who may read |
+| `log.c` | Kernel log |
 | `lib.c` | Serial port, printing, power off |
 
 ## Programs
@@ -45,6 +48,7 @@ run counter &
 ps
 run spin            (stop it with Ctrl+C)
 run probe read-kernel
+run sh              (then: echo hello | upper)
 ```
 
 The last one attacks the kernel. It is stopped, and the kernel keeps running.
@@ -58,6 +62,7 @@ To add a program, write `kernel/user/NAME.c`, add NAME to `PROGRAMS` in the Make
 | `spawn`, `wait`, `kill` | Start a program, collect its status, stop it (own children only) |
 | `map`, `unmap` | Get and release memory |
 | `info` | Own memory, CPU time and call counts |
+| `pipe`, `procs`, `log_read`, `foreground` | See [pipes, input, shell and services](../documentation/IPC-AND-SHELL.md) |
 
 ## Physical memory
 
@@ -73,4 +78,4 @@ The kernel sees all of this at its physical address plus `0xfffffff000000000`. E
 
 ## Limits
 
-One CPU, first RAM bank only, at most 4 GiB. Up to 16 processes with one thread and 4 MiB each. Programs are built into the kernel and cannot use floating point or read input. There is no storage or network. Cache maintenance has only been exercised in QEMU, which does not model caches.
+One CPU, first RAM bank only, at most 4 GiB. Up to 16 processes with one thread and 4 MiB each. Programs are built into the kernel and cannot use floating point. There is no storage or network. Cache maintenance has only been exercised in QEMU, which does not model caches.

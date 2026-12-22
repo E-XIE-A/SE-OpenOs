@@ -155,7 +155,33 @@ void proc_programs(void);
 int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3);
 int copy_user_string(char *dst, uint64_t src, size_t max);     /* from the current process; 0 or error */
 
+#define PROC_TREE_LIMIT 12                  /* everything descended from one kernel-started process */
+#define PROC_RESERVED   2                   /* slots only the kernel console can use */
+#define PIPES_PER_PROCESS 8                 /* live pipes created by one process, one page each */
+int proc_spawn_io(const char *name, const char *arg, uint64_t parent, uint64_t in, uint64_t out);   /* handles of the caller, ~0 = inherit */
+bool process_killed(void);                  /* the current process must stop waiting and return */
+int process_pipes(uint64_t pid, int by);    /* count a pipe for pid: 0 or E_LIMIT */
+/* Jobs: which processes own the console input. Job 0 is the kernel console. */
+int proc_foreground(uint64_t pid);          /* from the kernel console: a pid it started, or 0 to take the input back */
+bool proc_foreground_active(void);
+bool proc_is_foreground(void);              /* may the current thread read the console? */
+bool proc_interrupt(bool everything);       /* stop the foreground job (or all of them); false if a shell is in front */
+
+/* input.c */
+void input_init(void);
+void input_push(char c);                    /* any driver, any context */
+void input_foreground_changed(void);
+void input_line(char *buf, size_t size);
+
+/* log.c */
+void klog(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+uint64_t log_read(uint64_t from, struct log_entry *out);
+void log_show(void);
+int64_t sys_log_read(uint64_t root, uint64_t from, uint64_t out);
+
 /* selftest.c / console.c */
+void selftest_check(bool ok, const char *name);
+void selftest_ipc(void);                    /* selftest_ipc.c */
 int selftest_run(void);                    /* number of failures */
 void crash_overflow(void);
 void console_run(void) __attribute__((noreturn));

@@ -11,14 +11,19 @@ enum syscall_number {
     SYS_YIELD,      /* yield() */
     SYS_SLEEP,      /* sleep(ticks) */
     SYS_TICKS,      /* ticks(): 100 per second since boot */
-    SYS_SPAWN,      /* spawn(name, arg): new pid */
-    SYS_WAIT,       /* wait(pid): exit status of a child */
+    SYS_SPAWN,      /* spawn(name, arg, in, out): new pid; in and out become its handles 0 and 1, -1 = same as ours */
+    SYS_WAIT,       /* wait(pid, flags): exit status of a child; WAIT_NOW gives E_AGAIN if it still runs */
     SYS_KILL,       /* kill(pid): children only */
     SYS_MAP,        /* map(pages): address of new zeroed memory */
     SYS_UNMAP,      /* unmap(address, pages) */
     SYS_INFO,       /* info(struct proc_info *): own resource use */
     SYS_READ,       /* read(handle, buf, len): bytes read, 0 at the end */
     SYS_CLOSE,      /* close(handle) */
+    SYS_PIPE,       /* pipe(int32_t out[2]): out[0] reads what is written to out[1] */
+    SYS_PROCS,      /* procs(index, struct proc_entry *): E_NOENT = empty slot, E_INVAL = past the last */
+    SYS_LOG_READ,   /* log_read(number, struct log_entry *): number to ask for next, 0 = no more */
+    SYS_FOREGROUND, /* foreground(pid): lend the console to a child, or take it back with our own pid;
+                     * 0 = we are a shell: Ctrl+C does not kill us, every child is a job of its own */
     SYS_COUNT
 };
 enum syscall_error {
@@ -27,7 +32,7 @@ enum syscall_error {
     E_INVAL = -3,   /* bad argument */
     E_NOENT = -4,   /* no such program */
     E_NOMEM = -5,   /* out of memory, or over the process limit */
-    E_AGAIN = -6,   /* process table full */
+    E_AGAIN = -6,   /* process table or process tree full; still running */
     E_CHILD = -7,   /* not a child of the caller */
     E_BADELF = -8,  /* program file rejected */
     E_BADH = -9,    /* handle not open, or cannot do that */
@@ -41,7 +46,9 @@ enum syscall_error {
 #define STATUS_FAULT  256
 #define STATUS_KILLED 257
 
+#define WAIT_NOW  1
 #define IO_MAX    4096
+#define LOG_TEXT  80
 #define NAME_MAX  16
 #define ARG_MAX   64
 #define USER_PAGE 16384UL
@@ -51,4 +58,11 @@ struct proc_info {
     uint64_t pages, peak_pages, limit_pages;    /* 16 KiB pages, including page tables */
     uint64_t cpu_us, syscalls, switches;
 };
+struct proc_entry {
+    uint64_t pid, parent, job;                  /* parent 0 = started by the kernel, or gone */
+    uint64_t pages, cpu_us, syscalls;
+    uint32_t finished, foreground;
+    char name[NAME_MAX];
+};
+struct log_entry { uint64_t number, ticks; char text[LOG_TEXT]; };
 #endif

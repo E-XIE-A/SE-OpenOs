@@ -6,6 +6,7 @@ static void check(bool ok, const char *name) {
     kprintf("%s: %s\n", ok ? "PASS" : "FAIL", name);
     if (ok) passed++; else failed++;
 }
+void selftest_check(bool ok, const char *name) { check(ok, name); }
 #define EC(esr)  ((esr) >> 26 & 0x3f)
 #define FSC(esr) ((esr) >> 2 & 0xf)         /* 1 = not mapped, 3 = permission */
 extern char probe_target[];
@@ -319,6 +320,7 @@ int selftest_run(void) {
     test_process_attacks();
     test_process_calls();
     test_process_control();
+    selftest_ipc();
 #ifdef INJECT_TEST_FAILURE
     check(false, "injected failure (proves the runner notices)");
 #endif
