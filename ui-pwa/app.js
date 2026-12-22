@@ -9,7 +9,7 @@
     ['calculator','🧮','Calculator'],['weather','☀️','Weather'],['contacts','👤','Contacts'],['about','◈','About']
   ];
   const DEFAULT_FILES = {
-    'readme.txt':'Welcome to SE OpenOS Alpha 2.0.\nThis is a virtual file held in memory for this session.',
+    'readme.txt':'Welcome to SE OpenOS Alpha 2.5.\nThis is a virtual file held in memory for this session.',
     'project-plan.txt':'SE OpenOS project plan\n1. Mobile interface\n2. AArch64 kernel scaffold\n3. Bootloader research\n4. QEMU testing\n5. iPhone SE 2020 hardware research'
   };
   // All user-entered demo content is memory-only and disappears when the app closes or reloads.
@@ -28,7 +28,7 @@
     notes:storage.read('notes','Welcome to SE OpenOS!\n\nThis is your personal notes app.\n\nTarget device: iPhone SE (2nd generation), 2020.'),
     files:storage.read('files',DEFAULT_FILES),
     messages:[{text:'Hey! Welcome to your new phone OS 👋',out:false},{text:'Thanks! Checking out OpenOS.',out:true}],
-    notifications:[{title:'Welcome to SE OpenOS',text:'Mobile Edition Alpha 2.0 is ready to explore.',time:'Now'},{title:'Device profile',text:'Configured for iPhone SE (2nd generation), 2020.',time:'Just now'}],
+    notifications:[{title:'Welcome to SE OpenOS',text:'Mobile Edition Alpha 2.5 is ready to explore.',time:'Now'},{title:'Device profile',text:'Configured for iPhone SE (2nd generation), 2020.',time:'Just now'}],
     dial:'',photos:0,musicPlaying:false,calc:{display:'0',first:null,operator:null,reset:false},
     stopwatchElapsed:0,stopwatchStarted:0,editingFile:null
   };
@@ -125,7 +125,7 @@
       case 'store':
         html=commonHeader()+card('<b style="font-size:17px">OpenOS App Catalog</b><p class="muted small" style="margin-top:5px">A local catalog of planned applications. Nothing is downloaded.</p>')+[['🧭','Maps','Coming soon'],['🔐','Security Center','Planned'],['📚','Books','Planned'],['🎙️','Voice Recorder','Planned']].map(([icon,name,status])=>card(`<div class="row"><div><b>${icon} ${name}</b><div class="muted small">${status}</div></div><button class="secondary-button" data-action="catalog-details" data-name="${name}">Details</button></div>`)).join(''); break;
       case 'about':
-        html=commonHeader()+card('<div style="text-align:center;padding:12px"><div style="font-size:34px;color:#168bc8">◈</div><b style="font-size:21px">SE OpenOS</b><div class="muted">Alpha 2.0 · Installable interface</div></div>')+card('<b>Hardware target</b><div class="row"><span class="muted">Device</span><b>iPhone SE 2020</b></div><div class="row"><span class="muted">Processor</span><b>A13 Bionic</b></div><div class="row"><span class="muted">Display</span><b>4.7 inches</b></div><div class="row"><span class="muted">Resolution</span><b>1334 × 750</b></div><div class="row"><span class="muted">Architecture</span><b>ARM64 / arm64e</b></div><div class="row"><span class="muted">Model</span><b>iPhone12,8</b></div>')+card('<b>Project status</b><p class="muted" style="margin-top:7px">This build is a Progressive Web App that can be added to the iPhone Home Screen. It is not a native firmware image, bootable kernel, or SpringBoard replacement. The separate ARM64 kernel folder is an early compile-tested scaffold.</p>'); break;
+        html=commonHeader()+card('<div style="text-align:center;padding:12px"><div style="font-size:34px;color:#168bc8">◈</div><b style="font-size:21px">SE OpenOS</b><div class="muted">Alpha 2.5 · Installable interface</div></div>')+card('<b>Hardware target</b><div class="row"><span class="muted">Device</span><b>iPhone SE 2020</b></div><div class="row"><span class="muted">Processor</span><b>A13 Bionic</b></div><div class="row"><span class="muted">Display</span><b>4.7 inches</b></div><div class="row"><span class="muted">Resolution</span><b>1334 × 750</b></div><div class="row"><span class="muted">Architecture</span><b>ARM64 / arm64e</b></div><div class="row"><span class="muted">Model</span><b>iPhone12,8</b></div>')+card('<b>Project status</b><p class="muted" style="margin-top:7px">This build is a Progressive Web App that can be added to the iPhone Home Screen. It is not a native firmware image, bootable kernel, or SpringBoard replacement. The separate ARM64 kernel folder is an early compile-tested scaffold.</p>'); break;
     }
     body.innerHTML=html;
   }

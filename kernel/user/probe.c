@@ -160,6 +160,7 @@ static int random_calls(void) {
         }
         r ^= r << 13; r ^= r >> 7; r ^= r << 17;
         uint64_t nr = 1 + r % (SYS_COUNT + 2);
+        if (nr == SYS_READ || nr == SYS_CLOSE) arg[0] |= 8;     /* keep our own output open */
         /* Skip long sleeps, console noise, and writes that could land on our own variables. */
         if (nr == SYS_SLEEP || nr == SYS_WRITE) continue;
         if (nr == SYS_INFO) arg[0] |= 1UL << 62;

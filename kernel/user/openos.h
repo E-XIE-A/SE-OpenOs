@@ -8,14 +8,20 @@
 
 int main(const char *arg, uint64_t leftovers);
 
-static inline int64_t syscall(uint64_t nr, uint64_t a, uint64_t b) {
+static inline int64_t syscall4(uint64_t nr, uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
     register uint64_t x0 __asm__("x0") = a;
     register uint64_t x1 __asm__("x1") = b;
+    register uint64_t x2 __asm__("x2") = c;
+    register uint64_t x3 __asm__("x3") = d;
     register uint64_t x8 __asm__("x8") = nr;
-    __asm__ volatile("svc #0" : "+r"(x0) : "r"(x1), "r"(x8) : "memory");
+    __asm__ volatile("svc #0" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x3), "r"(x8) : "memory");
     return (int64_t)x0;
 }
-static inline int64_t sys_write(const void *p, size_t n) { return syscall(SYS_WRITE, (uintptr_t)p, n); }
+static inline int64_t syscall(uint64_t nr, uint64_t a, uint64_t b) { return syscall4(nr, a, b, 0, 0); }
+static inline int64_t sys_hwrite(int64_t h, const void *p, size_t n) { return syscall4(SYS_WRITE, (uint64_t)h, (uintptr_t)p, n, 0); }
+static inline int64_t sys_write(const void *p, size_t n) { return sys_hwrite(1, p, n); }
+static inline int64_t sys_read(int64_t h, void *p, size_t n) { return syscall4(SYS_READ, (uint64_t)h, (uintptr_t)p, n, 0); }
+static inline int64_t sys_close(int64_t h) { return syscall(SYS_CLOSE, (uint64_t)h, 0); }
 static inline int64_t sys_getpid(void) { return syscall(SYS_GETPID, 0, 0); }
 static inline int64_t sys_sleep(uint64_t ticks) { return syscall(SYS_SLEEP, ticks, 0); }
 static inline int64_t sys_ticks(void) { return syscall(SYS_TICKS, 0, 0); }

@@ -1,5 +1,5 @@
 /* User processes: one thread and one private address space each. */
-#include "kernel.h"
+#include "handle.h"
 
 enum proc_state { FREE, LOADING, RUNNING, ZOMBIE };
 #define ORPHAN UINT64_MAX
@@ -11,6 +11,7 @@ struct process {
     int tid, status;
     volatile int killed;                    /* nonzero: status to exit with */
     const char *name;
+    struct handle handles[MAX_HANDLES];
 };
 struct program { const char *name; const uint8_t *start, *end; };
 extern const struct program programs[];     /* programs.S, ends with a null name */
@@ -24,6 +25,8 @@ static struct process *find(uint64_t pid) {
     return NULL;
 }
 static uint64_t asid_of(const struct process *p) { return (uint64_t)(p - procs) + 1; }
+
+struct handle *process_handles(struct process *p) { return p->handles; }
 
 static bool charge(struct process *p, size_t n) {
     if (n > PROC_PAGE_LIMIT - p->pages) return false;
@@ -100,10 +103,12 @@ int proc_spawn(const char *name, const char *arg, uint64_t parent) {
         charge(p, 1 + KERNEL_STACK_PAGES);
         rc = load(p, prog, arg);
         if (!rc) {
+            handle_inherit(p, parent ? current_process() : NULL);
             flags = irq_save();             /* the thread must not run before RUNNING is set */
             p->tid = thread_create_for(p, p->root | asid_of(p) << 48, p->name, user_thread, p);
             if (p->tid < 0) rc = E_NOMEM; else p->state = RUNNING;
             irq_restore(flags);
+            if (rc) handle_close_all(p);
         }
         if (rc) uvm_destroy(p->root, asid_of(p));
     }
@@ -114,6 +119,7 @@ int proc_spawn(const char *name, const char *arg, uint64_t parent) {
 static void proc_exit(int status) __attribute__((noreturn));
 static void proc_exit(int status) {
     struct process *p = current_process();
+    handle_close_all(p);
     thread_drop_user();
     uvm_destroy(p->root, asid_of(p));
     irq_save();
@@ -215,7 +221,7 @@ void user_trap(struct trapframe *f) {
     irq_enable();
     if ((f->esr >> 26 & 0x3f) == 0x15) {
         p->syscalls++;
-        f->x[0] = (uint64_t)syscall_dispatch(f->x[8], f->x[0], f->x[1]);
+        f->x[0] = (uint64_t)syscall_dispatch(f->x[8], f->x[0], f->x[1], f->x[2], f->x[3]);
         return;
     }
     uint64_t flags = irq_save();
@@ -233,17 +239,35 @@ static int copy_string(struct process *p, char *dst, uint64_t src, size_t max) {
     }
     return E_INVAL;
 }
-static int64_t sys_write(struct process *p, uint64_t buf, uint64_t len) {
-    char chunk[128];
+int copy_user_string(char *dst, uint64_t src, size_t max) { return copy_string(current_process(), dst, src, max); }
+static int64_t sys_write(struct process *p, uint64_t h, uint64_t buf, uint64_t len) {
+    char chunk[HANDLE_IO_MAX];
+    struct handle *handle = handle_get(p, h);
+    if (!handle || !handle->ops->write) return E_BADH;
     uint64_t done = 0;
-    if (len > WRITE_MAX) len = WRITE_MAX;
+    if (len > IO_MAX) len = IO_MAX;
     while (done < len) {
         size_t n = len - done < sizeof chunk ? len - done : sizeof chunk;
         if (!uvm_copy_in(p->root, chunk, buf + done, n)) return done ? (int64_t)done : E_FAULT;
-        console_write(chunk, n);
-        done += n;
+        int64_t rc = handle->ops->write(handle->obj, chunk, n);
+        if (rc <= 0) return done ? (int64_t)done : rc;
+        done += (uint64_t)rc;
+        if ((size_t)rc < n) break;
     }
     return (int64_t)done;
+}
+/* One read operation: returns as soon as anything is available. */
+static int64_t sys_read(struct process *p, uint64_t h, uint64_t buf, uint64_t len) {
+    char chunk[HANDLE_IO_MAX];
+    struct handle *handle = handle_get(p, h);
+    if (!handle || !handle->ops->read) return E_BADH;
+    size_t n = len < sizeof chunk ? len : sizeof chunk;
+    uint64_t pa;                            /* refuse a bad buffer before taking any data */
+    for (size_t i = 0; i < n; i++) if ((i == 0 || !((buf + i) & PAGE_MASK)) && !uvm_lookup(p->root, buf + i, true, &pa)) return E_FAULT;
+    if (!n) return 0;
+    int64_t rc = handle->ops->read(handle->obj, chunk, n);
+    if (rc > 0 && !uvm_copy_out(p->root, buf, chunk, (size_t)rc)) return E_FAULT;
+    return rc;
 }
 static int64_t sys_spawn(struct process *p, uint64_t uname, uint64_t uarg) {
     char name[NAME_MAX], arg[ARG_MAX];
@@ -278,11 +302,12 @@ static int64_t sys_info(struct process *p, uint64_t out) {
     return uvm_copy_out(p->root, out, &info, sizeof info) ? 0 : E_FAULT;
 }
 
-int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1) {
+int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3) {
+    (void)a3;
     struct process *p = current_process();
     switch (nr) {
     case SYS_EXIT:   proc_exit((int)(a0 & 0xff));
-    case SYS_WRITE:  return sys_write(p, a0, a1);
+    case SYS_WRITE:  return sys_write(p, a0, a1, a2);
     case SYS_GETPID: return (int64_t)p->pid;
     case SYS_YIELD:  thread_yield(); return 0;
     case SYS_SLEEP:  thread_sleep(a0); return 0;
@@ -293,6 +318,8 @@ int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1) {
     case SYS_MAP:    return sys_map(p, a0);
     case SYS_UNMAP:  return sys_unmap(p, a0, a1);
     case SYS_INFO:   return sys_info(p, a0);
+    case SYS_READ:   return sys_read(p, a0, a1, a2);
+    case SYS_CLOSE:  return handle_close(p, a0);
     default:         return E_NOSYS;
     }
 }

@@ -30,7 +30,7 @@ struct SEOpenOSRootView: View {
     @State private var musicPlaying = false
     @State private var demoPhotos = 0
     @State private var notifications = [
-        "Welcome to SE OpenOS Alpha 2.0.",
+        "Welcome to SE OpenOS Alpha 2.5.",
         "Device profile: iPhone SE (2nd generation), 2020."
     ]
 
@@ -185,7 +185,7 @@ struct SEOpenOSRootView: View {
                         .font(.system(size: 9, weight: .bold)).tracking(0.7)
                     Text("Good to see you")
                         .font(.system(size: 23, weight: .bold, design: .rounded))
-                    Text("SE OpenOS · Alpha 2.0 · A13 profile")
+                    Text("SE OpenOS · Alpha 2.5 · A13 profile")
                         .font(.system(size: 10)).foregroundStyle(.white.opacity(0.76))
                 }
                 Spacer()
@@ -354,7 +354,7 @@ struct SEOpenOSRootView: View {
             VStack(spacing: 14) {
                 Image(systemName: "circle.hexagongrid.fill").font(.system(size: 45)).foregroundStyle(.cyan)
                 Text("SE OpenOS").font(.system(size: 25, weight: .bold, design: .rounded))
-                Text("Alpha 2.0 · Native app shell").foregroundStyle(.secondary)
+                Text("Alpha 2.5 · Native app shell").foregroundStyle(.secondary)
                 GroupBox("Target hardware") {
                     VStack(alignment: .leading, spacing: 7) {
                         detailRow("Device", "iPhone SE 2 (2020)")

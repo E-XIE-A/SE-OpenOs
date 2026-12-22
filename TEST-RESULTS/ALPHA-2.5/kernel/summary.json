@@ -1,0 +1,92 @@
+{
+  "version": "2.5",
+  "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)",
+  "passed": 14,
+  "total": 14,
+  "results": [
+    {
+      "name": "selftest-512M",
+      "passed": true,
+      "problems": [],
+      "seconds": 3.0
+    },
+    {
+      "name": "selftest-128M-1cpu",
+      "passed": true,
+      "problems": [],
+      "seconds": 2.3
+    },
+    {
+      "name": "selftest-2G",
+      "passed": true,
+      "problems": [],
+      "seconds": 4.2
+    },
+    {
+      "name": "fault-bad-write",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "fault-undefined",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "overflow-main",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "overflow-thread",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "panic",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "bad-boot-argument",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "cpu-without-16K-pages",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.1
+    },
+    {
+      "name": "wrong-exception-level",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.1
+    },
+    {
+      "name": "console-programs",
+      "passed": true,
+      "problems": [],
+      "seconds": 1.1
+    },
+    {
+      "name": "console",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.4
+    },
+    {
+      "name": "console-crash",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    }
+  ]
+}

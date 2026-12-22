@@ -152,7 +152,8 @@ int proc_kill(uint64_t pid, uint64_t parent);                           /* paren
 int proc_count(void);
 void proc_list(void);
 void proc_programs(void);
-int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1);
+int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3);
+int copy_user_string(char *dst, uint64_t src, size_t max);     /* from the current process; 0 or error */
 
 /* selftest.c / console.c */
 int selftest_run(void);                    /* number of failures */

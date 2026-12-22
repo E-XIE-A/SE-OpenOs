@@ -1,4 +1,4 @@
-# Generic AArch64 kernel (Alpha 2.0)
+# Generic AArch64 kernel (Alpha 2.5)
 
 This kernel runs on QEMU's generic `virt` machine. It is **not an iPhone boot image** and has no A13 support. Never write `kernel.elf` to a phone.
 

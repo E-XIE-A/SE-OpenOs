@@ -1,0 +1,86 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-2.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 128 MiB, 8037 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+PASS: pages: allocations are distinct and aligned
+PASS: pages: double free is rejected
+PASS: pages: bad address is rejected
+PASS: pages: kernel memory cannot be freed
+PASS: pages: every free page can be used, then alloc reports out of memory
+PASS: pages: pages arrive zeroed, including reused ones
+PASS: pages: thread creation fails cleanly with no memory
+PASS: pages: no page was handed out twice
+PASS: pages: all pages return to the pool
+PASS: memory: MMU is on with 16 KiB pages
+PASS: memory: allowed accesses work
+PASS: memory: writing to code is denied
+PASS: memory: writing to constants is denied
+PASS: memory: running data is denied
+PASS: memory: running constants is denied
+PASS: memory: null pointer access faults
+PASS: memory: the kernel has left the low addresses
+PASS: memory: stack guard pages are unmapped
+PASS: memory: unmap, remap and permission changes take effect at once
+PASS: isolation: the kernel itself cannot touch user memory by accident
+      half a second: 50 ticks, 50 interrupts
+PASS: timer: 100 Hz clock is within 2 percent
+PASS: timer: ticks come from repeated interrupts
+PASS: timer: sleeping 10 ticks wakes on time
+PASS: threads: two that never yield both make progress
+PASS: threads: registers survive preemption
+PASS: threads: registers survive a voluntary yield
+PASS: threads: yielding threads all finish
+PASS: threads: 100 can be created and joined in turn
+PASS: threads: a full thread table is reported, not overrun
+PASS: threads: finished threads give back all their memory
+SKIP: second CPU: machine has one core
+[probe, pid 1] stopped: memory access fault, read at 0xfffffff040200000: permission denied (PC 0x400320)
+[probe, pid 2] stopped: memory access fault, write at 0xfffffff040240000: permission denied (PC 0x400380)
+[probe, pid 3] stopped: instruction fetch fault, execute at 0xfffffff040200000: permission denied (PC 0xfffffff040200000)
+[probe, pid 4] stopped: memory access fault, read at 0x0000000009000000: address is not mapped (PC 0x40041c)
+[probe, pid 5] stopped: memory access fault, write at 0x0000000000400000: permission denied (PC 0x400478)
+[probe, pid 6] stopped: memory access fault, write at 0x0000000000404218: permission denied (PC 0x4004cc)
+[probe, pid 7] stopped: instruction fetch fault, execute at 0x0000000000408000: permission denied (PC 0x408000)
+[probe, pid 8] stopped: instruction fetch fault, execute at 0x0000000fefffff88: permission denied (PC 0xfefffff88)
+[probe, pid 9] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x4005d0)
+[probe, pid 10] stopped: memory access fault, write at 0x0000000feffefe60: address is not mapped (PC 0x401e64)
+[probe, pid 11] stopped: undefined instruction (PC 0x400668)
+[probe, pid 12] stopped: privileged instruction (PC 0x4006b8)
+[probe, pid 13] stopped: undefined instruction (PC 0x400708)
+[probe, pid 14] stopped: undefined instruction (PC 0x400760)
+[probe, pid 15] stopped: undefined instruction (PC 0x4007b0)
+[probe, pid 16] stopped: breakpoint (PC 0x400800)
+[probe, pid 17] stopped: floating point use (not supported yet) (PC 0x400850)
+[probe, pid 18] stopped: privileged instruction (PC 0x4008a0)
+[probe, pid 19] stopped: privileged instruction (PC 0x4008f0)
+[probe, pid 20] stopped: privileged instruction (PC 0x400944)
+[probe, pid 21] stopped: memory access fault, write at 0xfffffff040240000: permission denied (PC 0x4009ac)
+[probe, pid 22] stopped: misaligned program counter (PC 0x400002)
+[probe, pid 23] stopped: memory access fault, read at 0x0000000400000000: address is not mapped (PC 0x400a90)
+PASS: isolation: every hostile program was stopped, the kernel kept running
+PASS: isolation: stopped programs give back all their memory
+PASS: a new program sees no leftover registers or memory
+PASS: bad pointers are refused
+PASS: unknown calls and bad arguments are refused
+PASS: registers survive preemption and system calls
+PASS: memory can be mapped, used and released
+PASS: a program cannot exceed its memory limit
+[probe, pid 33] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x4005d0)
+PASS: start, wait and kill work on children only
+PASS: a full process table is reported
+PASS: time, memory and call counts are recorded
+PASS: 20,000 random system calls do no harm
+PASS: calls: nothing is left behind, including orphans
+PASS: processes: two copies cannot see each other's memory
+PASS: processes: an endless loop cannot hog the CPU and can be killed
+PASS: processes: a sleeping program can be killed
+PASS: processes: unknown names and pids are reported
+PASS: processes: 200 runs in a row leak nothing
+      start-up survived failure of each of its 11 allocations
+PASS: processes: running out of memory while starting is handled
+SELFTEST: 49 passed, 0 failed
+RESULT: PASS

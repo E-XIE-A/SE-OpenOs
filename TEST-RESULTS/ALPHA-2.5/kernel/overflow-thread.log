@@ -1,0 +1,30 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-2.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32613 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+
+=== KERNEL FAULT ===
+Cause:   memory access fault, write at 0xfffffff0402cbfa0: address is not mapped (PC 0xfffffff0402065cc)
+Vector:  4 (sync)
+Reason:  STACK OVERFLOW in thread 'deep'
+Thread:  deep
+ELR 0xfffffff0402065cc  SP  0xfffffff0402cbfa0  SPSR 0x400345  ESR 0x96000047
+x00 0xfffffff0402cc0c0  x01 0xfffffff0402d3fa0  x02 0x000000000000c000
+x03 0x0000000000000010  x04 0x000fffffffffffff  x05 0x0000000000000000
+x06 0x0000000000000090  x07 0x0000000000000090  x08 0x0000000000000072
+x09 0xfffffff0402c7f40  x10 0x00000000000023b6  x11 0x0000000000000003
+x12 0x0000000000ec6ce8  x13 0x00000000000023b6  x14 0x0000000000000000
+x15 0x0000000000000001  x16 0x00000000000000b5  x17 0x00000000000000b2
+x18 0x0000000000000000  x19 0xfffffff04020189c  x20 0x0000000000000000
+x21 0x0000000000000000  x22 0x0000000000000000  x23 0x0000000000000000
+x24 0x0000000000000000  x25 0x0000000000000000  x26 0x0000000000000000
+x27 0x0000000000000000  x28 0x0000000000000000  x29 0xfffffff0402cc0a0
+x30 0xfffffff0402065e4
+Call trace: 0xfffffff0402065cc 0xfffffff0402065e4 0xfffffff0402065e4 0xfffffff0402065e4 0xfffffff0402065e4 0xfffffff0402065e4 0xfffffff0402065e4 0xfffffff0402065e4 0xfffffff0402065e4
+
+KERNEL PANIC: unrecoverable fault
+System halted.
