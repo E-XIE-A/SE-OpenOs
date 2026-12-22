@@ -39,6 +39,7 @@ static int attack(const char *a) {
     if (same(a, "cache-op")) __asm__ volatile("dc civac, %0" :: "r"(&local));
     /* Aim the stack at the kernel, make a system call (which must still work), then push. */
     if (same(a, "kernel-stack-pointer")) __asm__ volatile("mov sp, %0\n mov x8, #2\n svc #0\n cbz x0, 1f\n str x0, [sp]\n1:" :: "r"(KERNEL + 0x40000) : "x0", "x8");
+    if (same(a, "debug-channel")) __asm__ volatile("mrs %0, mdccsr_el0" : "=r"(v));
     if (same(a, "misaligned-jump")) __asm__ volatile("br %0" :: "r"((uintptr_t)_start + 2));
     if (same(a, "use-after-unmap")) {
         int64_t p = sys_map(1);
@@ -95,6 +96,26 @@ static int heap(void) {
     int64_t q = sys_map(8);                                     /* likely the same physical pages */
     STEP(5, q > 0);
     for (size_t i = 0; i < words; i++) STEP(6, ((volatile uint64_t *)q)[i] == 0);
+    /* Releasing memory must also release its addresses and page tables. */
+    struct proc_info before, after;
+    sys_info(&before);
+    for (int i = 0; i < 20; i++) STEP(7, sys_map(256) == E_NOMEM);
+    for (int i = 0; i < 3000; i++) { p = sys_map(1); STEP(8, p > 0 && sys_unmap(p, 1) == 0); }
+    sys_info(&after);
+    STEP(9, after.pages == before.pages);
+    /* A block unmapped in two halves still leaves a gap before the next block. */
+    p = sys_map(2);
+    STEP(10, sys_unmap(p + (int64_t)USER_PAGE, 1) == 0 && sys_map(1) > p + (int64_t)USER_PAGE);
+    STEP(11, *(volatile uint64_t *)p == 0);
+    return 0;
+}
+static int handles(void) {
+    char c;
+    STEP(1, sys_close(0) == 0 && sys_read(0, &c, 1) == E_BADH && sys_read(8, &c, 1) == E_BADH && sys_hwrite(-1, "x", 1) == E_BADH);
+    STEP(2, sys_close(8) == E_BADH && sys_close(-1) == E_BADH && sys_close(7) == E_BADH);
+    STEP(3, sys_wait(sys_spawn("probe", "output-closed")) == 1);    /* open in a normal child */
+    STEP(4, sys_close(1) == 0 && sys_write("x", 1) == E_BADH && sys_close(1) == E_BADH);
+    STEP(5, sys_wait(sys_spawn("probe", "output-closed")) == 0);    /* a closed handle stays closed in a child */
     return 0;
 }
 static int memory_limit(void) {
@@ -113,11 +134,11 @@ static int children(void) {
     int64_t a = sys_spawn("probe", "exit-7"), b = sys_spawn("spin", "");
     STEP(1, a > 0 && b > a);
     STEP(2, sys_wait(a) == 7 && sys_wait(a) == E_CHILD);        /* a status is collected once */
-    STEP(3, sys_kill(b) == 0 && sys_wait(b) == STATUS_KILLED);
+    int64_t p = sys_spawn("probe", "exit-if-stranger");         /* a child may not touch b, its living sibling */
+    STEP(3, sys_wait(p) == 0);
+    STEP(4, sys_kill(b) == 0 && sys_wait(b) == STATUS_KILLED);
     int64_t c = sys_spawn("probe", "null");
-    STEP(4, sys_wait(c) == STATUS_FAULT);
-    int64_t p = sys_spawn("probe", "exit-if-stranger");         /* a child may not touch its siblings */
-    STEP(5, sys_wait(p) == 0);
+    STEP(5, sys_wait(c) == STATUS_FAULT);
     STEP(6, sys_spawn("probe", "orphan-maker") > 0);            /* left running on purpose */
     return 0;
 }
@@ -186,6 +207,9 @@ int main(const char *arg, uint64_t leftovers) {
         return 0;
     }
     if (same(arg, "heap")) return heap();
+    if (same(arg, "handles")) return handles();
+    if (same(arg, "output-closed")) return sys_write("", 0) == E_BADH ? 0 : 1;
+    if (same(arg, "escape")) { print("escape:\x1b[31m\x9b\n"); return 0; }
     if (same(arg, "memory-limit")) return memory_limit();
     if (same(arg, "children")) return children();
     if (same(arg, "process-limit")) return process_limit();

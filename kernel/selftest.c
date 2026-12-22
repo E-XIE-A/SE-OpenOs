@@ -138,6 +138,19 @@ static void stepper(void *arg) {
 }
 static void quick(void *arg) { (*(volatile uint64_t *)arg)++; }
 
+/* Always yields just before the tick, to stay out of reach of preemption. */
+static void greedy(void *arg) {
+    uint64_t most = read_sysreg(cntfrq_el0) / TICK_HZ * 8 / 10;
+    (void)arg;
+    while (!stop) {
+        uint64_t start = read_sysreg(cntvct_el0), tick = ticks();
+        while (read_sysreg(cntvct_el0) - start < most && ticks() == tick) { }
+        if (ticks() == tick) thread_yield();    /* otherwise it was preempted: line up again */
+    }
+}
+static volatile bool woke;
+static void late_sleeper(void *arg) { (void)arg; thread_sleep(UINT64_MAX); woke = true; }
+
 static void test_sched(void) {
     size_t before = pmm_free_count();
     stop = false;
@@ -153,6 +166,29 @@ static void test_sched(void) {
     thread_join(a);
     thread_join(b);
     check(s0 && s1 && ia.switches >= 3 && ib.switches >= 3, "threads: two that never yield both make progress");
+
+    stop = false;
+    a = thread_create("greedy", greedy, NULL);
+    b = thread_create("victim", spinner, (void *)&spins[1]);
+    thread_sleep(60);
+    sched_info(a, &ia);
+    sched_info(b, &ib);
+    stop = true;
+    thread_join(a);
+    thread_join(b);
+    kprintf("      yielding just before each tick: %lu ms, the other thread: %lu ms\n", ia.cpu_us / 1000, ib.cpu_us / 1000);
+    check(ib.cpu_us * 2 > ia.cpu_us, "threads: yielding just before the tick does not starve others");
+
+    /* Interrupted after it starts its call but before it is asleep: it must not sleep. */
+    woke = false;
+    uint64_t masked = irq_save();
+    a = thread_create("late", late_sleeper, NULL);
+    thread_interrupt(a);
+    irq_restore(masked);
+    thread_sleep(5);
+    check(woke, "threads: a kill just before a sleep is not lost");
+    thread_interrupt(a);                    /* lets the join finish if the check failed */
+    thread_join(a);
 
     bad_regs = reg_rounds = 0;
     a = thread_create("regs-a", reg_worker, (void *)0x1111111100000000UL);
@@ -226,7 +262,7 @@ static void test_process_attacks(void) {
         "read-kernel", "write-kernel", "jump-kernel", "read-device", "write-code", "write-constant", "run-data",
         "run-stack", "null", "stack-overflow", "privileged-read", "mask-interrupts", "change-tables", "hypervisor-call",
         "undefined", "breakpoint", "floating-point", "read-timer", "wait-instruction", "cache-op", "kernel-stack-pointer",
-        "misaligned-jump", "use-after-unmap",
+        "misaligned-jump", "use-after-unmap", "debug-channel",
     };
     size_t before = pmm_free_count();
     int stopped = 0, total = (int)(sizeof attacks / sizeof *attacks);
@@ -245,6 +281,7 @@ static void test_process_calls(void) {
         {"bad-calls", "unknown calls and bad arguments are refused"},
         {"registers", "registers survive preemption and system calls"},
         {"heap", "memory can be mapped, used and released"},
+        {"handles", "handles can be closed, and children inherit them"},
         {"memory-limit", "a program cannot exceed its memory limit"},
         {"children", "start, wait and kill work on children only"},
         {"process-limit", "a full process table is reported"},
@@ -283,6 +320,22 @@ static void test_process_control(void) {
     bool ok = true;
     for (int i = 0; i < 200 && ok; i++) ok = run("probe", "exit-7") == 7;
     check(ok && pmm_free_count() == before, "processes: 200 runs in a row leak nothing");
+
+    /* Pids must stay positive and unique when they run out. */
+    uint64_t saved = proc_next_pid;
+    a = proc_spawn("probe", "sleep-forever", 0);
+    proc_next_pid = INT32_MAX;
+    b = proc_spawn("probe", "exit-7", 0);
+    proc_next_pid = (uint64_t)a;            /* as if every pid below a had been used again */
+    int c = proc_spawn("probe", "exit-7", 0);
+    ok = a > 0 && b == INT32_MAX && c > 0 && c != a && proc_wait((uint64_t)b, 0) == 7 && proc_wait((uint64_t)c, 0) == 7;
+    proc_next_pid = 1UL + INT32_MAX;
+    b = proc_spawn("probe", "exit-7", 0);
+    ok = ok && b > 0 && proc_wait((uint64_t)b, 0) == 7;
+    proc_kill((uint64_t)a, 0);
+    ok = ok && proc_wait((uint64_t)a, 0) == STATUS_KILLED;
+    proc_next_pid = saved + 10;
+    check(ok && pmm_free_count() == before, "processes: pids wrap safely and are never shared");
 
     /* Fail each allocation of a start-up in turn; every failure must clean up fully. */
     int n = 0, pid = 0;

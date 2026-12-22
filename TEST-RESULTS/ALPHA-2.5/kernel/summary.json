@@ -1,26 +1,32 @@
 {
   "version": "2.5",
   "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)",
-  "passed": 14,
-  "total": 14,
+  "passed": 17,
+  "total": 17,
   "results": [
     {
       "name": "selftest-512M",
       "passed": true,
       "problems": [],
-      "seconds": 3.0
+      "seconds": 5.8
     },
     {
       "name": "selftest-128M-1cpu",
       "passed": true,
       "problems": [],
-      "seconds": 2.3
+      "seconds": 4.5
     },
     {
       "name": "selftest-2G",
       "passed": true,
       "problems": [],
-      "seconds": 4.2
+      "seconds": 7.2
+    },
+    {
+      "name": "selftest-exact-timing",
+      "passed": true,
+      "problems": [],
+      "seconds": 8.5
     },
     {
       "name": "fault-bad-write",
@@ -44,7 +50,7 @@
       "name": "overflow-thread",
       "passed": true,
       "problems": [],
-      "seconds": 0.3
+      "seconds": 0.2
     },
     {
       "name": "panic",
@@ -80,7 +86,19 @@
       "name": "console",
       "passed": true,
       "problems": [],
-      "seconds": 0.4
+      "seconds": 0.3
+    },
+    {
+      "name": "shell",
+      "passed": true,
+      "problems": [],
+      "seconds": 4.5
+    },
+    {
+      "name": "shell-escape",
+      "passed": true,
+      "problems": [],
+      "seconds": 2.5
     },
     {
       "name": "console-crash",

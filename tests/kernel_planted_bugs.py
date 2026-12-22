@@ -92,8 +92,26 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("shell leaves half a pipeline running","user/sh.c","if (rc < 0) for (int i = 0; i < started; i++) sys_kill(pid[i]);",""),
 ("service restarts without waiting","user/init.c","(first_delay << (s->failures - 1))","0 * first_delay"),
 ("service is never given up","user/init.c","? GAVE_UP : WAITING","? WAITING : WAITING"),
-("finished service restarted","user/init.c","if (status) { failed(s); return; }","{ failed(s); return; }")]
-if len(sys.argv)>1: M=[m for m in M if sys.argv[1] in m[0]+' '+m[1]]     # optional: only bugs whose name or file contains this
+("finished service restarted","user/init.c","if (status) { failed(s); return; }","{ failed(s); return; }"),
+# Independent review of 2.0
+("kill just before a sleep is lost","sched.c","if (!threads[current].interrupted) threads[current].state","threads[current].state"),
+# Caught only by exact timing: normal QEMU delivers ticks too unevenly.
+("yielding before the tick starves others","sched.c","/ TICK_HZ / 2) return;","/ TICK_HZ / 2) (void)0;"),
+("released heap addresses never reused","proc.c","p->heap_next = va;\n","(void)0;\n"),
+("heap reuse loses the gap","proc.c","&& !uvm_lookup(p->root, va - PAGE_SIZE, false, &below)","&& ((void)below, 1)"),
+("user code can use the debug channel","entry.S","    msr  mdscr_el1, x0","    msr  mdscr_el1, xzr"),
+("pids go negative","proc.c","if (proc_next_pid > INT32_MAX) proc_next_pid = 1;","if (0) proc_next_pid = 1;"),
+("pid of a live process reused","proc.c","while (find(proc_next_pid++));","while (find(proc_next_pid++) && 0);"),
+("siblings can kill each other","proc.c","(!parent || p->parent == parent)","(!parent || p->parent == parent || (find(parent)->parent && find(parent)->parent == p->parent))"),
+("close does nothing","handle.c","    *slot = (struct handle){ 0 };\n",""),
+("children ignore a closed handle","handle.c","struct handle *h = parent ? handle_get(parent, from) : NULL;\n        to[i] = h ? *h : parent ?","struct handle *h = parent ? handle_get(parent, from) : NULL;\n        to[i] = h ? *h : 0 ?"),
+("selftest runs beside other programs","console.c","if (proc_count()) kprintf","if (0) kprintf"),
+("read takes data before checking the buffer","proc.c","!uvm_lookup(p->root, buf + i, true, &pa)) return E_FAULT;","!uvm_lookup(p->root, buf + i, true, &pa)) (void)0;"),
+("programs can send terminal codes","lib.c","(c >= 32 && c < 127) ||","1 ||")]
+if len(sys.argv)>1: M=[m for m in M if sys.argv[1] in m[0]+' '+m[1]]     # optional: only names containing this
+# First prove that the unchanged kernel passes under the same time limit. Without this, a
+# broken tree or a slow machine would make every planted bug look caught.
+M.insert(0,("",'main.c',"kernel_main","kernel_main"))
 missed=0
 for name,f,a,b in M:
     shutil.rmtree(W,ignore_errors=True); shutil.copytree(SRC,W,ignore=shutil.ignore_patterns('TEST-RESULTS','native-ios'))
@@ -103,16 +121,19 @@ for name,f,a,b in M:
     p.write_text(s)
     r=subprocess.run(['make','-C',str(W/'kernel'),'all'],capture_output=True,text=True)
     if r.returncode: print("BUILD?",name,r.stderr[-300:]); missed+=1; continue
-    src=(W/'tests/run_kernel_qemu.py'); src.write_text(src.read_text().replace('timeout=90','timeout=12'))
+    src=(W/'tests/run_kernel_qemu.py'); src.write_text(src.read_text().replace('timeout=90','timeout=40'))
     caught=None
-    for only in ('selftest-512M','overflow','fault','shell'):
+    for only in ('selftest-512M','selftest-exact','overflow','fault','console-programs','shell'):
         r=subprocess.run([sys.executable,str(src),'--only',only],capture_output=True,text=True)
         if r.returncode:
             caught=[l.strip() for l in r.stdout.splitlines() if l.startswith('FAIL')][0]
-            log=W/f'TEST-RESULTS/ALPHA-{VERSION}/kernel/selftest-512M.log'
+            log=W/f'TEST-RESULTS/ALPHA-{VERSION}/kernel'/(caught.split()[1]+'.log')
             why=[l for l in log.read_text().splitlines() if l.startswith(('FAIL','KERNEL PANIC','Cause'))] if only.startswith('self') else []
             caught+=' | '+(why[0] if why else 'hang or missing output'); break
+    if not name:
+        if caught: raise SystemExit('the unchanged kernel fails, so nothing below would mean anything: '+caught)
+        continue
     print(('CAUGHT ' if caught else 'MISSED ')+name+(' -> '+caught if caught else ''),flush=True); missed+=not caught
-print('missed',missed,'of',len(M))
+print('missed',missed,'of',len(M)-1)
 shutil.rmtree(W.parent,ignore_errors=True)
 raise SystemExit(bool(missed))

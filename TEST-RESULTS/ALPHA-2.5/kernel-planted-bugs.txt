@@ -1,0 +1,54 @@
+CAUGHT injected failing test -> FAIL: selftest-512M (5.9s) | FAIL: injected failure (proves the runner notices)
+CAUGHT no preemption -> FAIL: selftest-512M (40.0s) | hang or missing output
+CAUGHT allocator reuses a live page -> FAIL: selftest-512M (0.9s) | FAIL: pages: all pages return to the pool
+CAUGHT pages not zeroed -> FAIL: selftest-512M (2.5s) | FAIL: pages: pages arrive zeroed, including reused ones
+CAUGHT double free accepted -> FAIL: selftest-512M (5.7s) | FAIL: pages: double free is rejected
+CAUGHT data executable -> FAIL: selftest-512M (5.6s) | FAIL: memory: running data is denied
+CAUGHT constants writable -> FAIL: selftest-512M (5.8s) | FAIL: memory: writing to constants is denied
+CAUGHT TLB not flushed on unmap -> FAIL: selftest-512M (5.7s) | FAIL: memory: unmap, remap and permission changes take effect at once
+CAUGHT no thread stack guard -> FAIL: overflow-thread (0.3s) | hang or missing output
+CAUGHT no boot stack guard -> FAIL: selftest-512M (6.3s) | FAIL: memory: stack guard pages are unmapped
+CAUGHT switch loses x25/x26 -> FAIL: selftest-512M (2.7s) | Cause:   memory access fault, read at 0x111111110000001a: address is not mapped (PC 0xfffffff040201bd8)
+CAUGHT interrupt loses x10/x11 -> FAIL: selftest-512M (2.7s) | FAIL: pages: pages arrive zeroed, including reused ones
+CAUGHT clock 10% slow -> FAIL: selftest-512M (5.4s) | FAIL: timer: 100 Hz clock is within 2 percent
+CAUGHT thread stacks leaked -> FAIL: selftest-512M (5.1s) | FAIL: threads: finished threads give back all their memory
+CAUGHT second CPU not parked -> FAIL: selftest-512M (2.8s) | KERNEL PANIC: second fault while reporting a fault (ELR 0xfffffff0402019f0 FAR 0xfffffff009000018)
+CAUGHT faults not reported -> FAIL: overflow-main (0.3s) | hang or missing output
+CAUGHT user pages not tagged per process -> FAIL: selftest-512M (5.7s) | FAIL: isolation: the kernel itself cannot touch user memory by accident
+CAUGHT address space not switched -> FAIL: selftest-512M (2.9s) | FAIL: a new program sees no leftover registers or memory
+CAUGHT kernel code open to user mode -> FAIL: selftest-512M (5.1s) | FAIL: memory: allowed accesses work
+CAUGHT user code writable -> FAIL: selftest-512M (2.8s) | FAIL: a new program sees no leftover registers or memory
+CAUGHT user data executable -> FAIL: selftest-512M (5.5s) | FAIL: attack 'run-data' ended with status 98
+CAUGHT user pointer permission ignored -> FAIL: selftest-512M (4.8s) | FAIL: bad pointers are refused
+CAUGHT copy ignores the page end -> FAIL: selftest-512M (0.6s) | KERNEL PANIC: user page freed twice
+CAUGHT kernel protection from user pages off -> FAIL: selftest-512M (4.9s) | FAIL: isolation: the kernel itself cannot touch user memory by accident
+CAUGHT user register lost on system call -> FAIL: selftest-512M (4.8s) | FAIL: registers survive preemption and system calls
+CAUGHT registers leak into new programs -> FAIL: selftest-512M (4.9s) | FAIL: a new program sees no leftover registers or memory
+CAUGHT user thread register shared -> FAIL: selftest-512M (5.0s) | FAIL: processes: two copies cannot see each other's memory
+CAUGHT memory limit off by many -> FAIL: selftest-512M (4.5s) | FAIL: memory can be mapped, used and released
+CAUGHT failed map keeps its pages -> FAIL: selftest-512M (4.2s) | FAIL: memory can be mapped, used and released
+CAUGHT unmap keeps the page -> FAIL: selftest-512M (5.0s) | FAIL: isolation: stopped programs give back all their memory
+CAUGHT unmap range unchecked -> FAIL: selftest-512M (4.8s) | FAIL: unknown calls and bad arguments are refused
+CAUGHT anyone can kill anyone -> FAIL: selftest-512M (28.4s) | FAIL: unknown calls and bad arguments are refused
+CAUGHT anyone can wait for anyone -> FAIL: selftest-512M (40.0s) | hang or missing output
+CAUGHT kill does not wake a sleeper -> FAIL: selftest-512M (40.0s) | hang or missing output
+CAUGHT killed flag never checked -> FAIL: selftest-512M (40.0s) | hang or missing output
+CAUGHT orphans never collected -> FAIL: selftest-512M (5.2s) | FAIL: calls: nothing is left behind, including orphans
+CAUGHT failed start leaks memory -> FAIL: selftest-512M (4.5s) | FAIL: processes: running out of memory while starting is handled
+CAUGHT address space leaked on exit -> FAIL: selftest-512M (4.4s) | FAIL: isolation: stopped programs give back all their memory
+CAUGHT user code can read the timer -> FAIL: selftest-512M (4.8s) | FAIL: attack 'read-timer' ended with status 98
+CAUGHT user code can use cache ops -> FAIL: selftest-512M (4.4s) | FAIL: attack 'cache-op' ended with status 98
+CAUGHT floating point left on -> FAIL: selftest-512M (4.8s) | FAIL: attack 'floating-point' ended with status 98
+CAUGHT kill just before a sleep is lost -> FAIL: selftest-512M (4.8s) | FAIL: threads: a kill just before a sleep is not lost
+CAUGHT yielding before the tick starves others -> FAIL: selftest-exact-timing (11.6s) | FAIL: threads: yielding just before the tick does not starve others
+CAUGHT released heap addresses never reused -> FAIL: selftest-512M (4.8s) | FAIL: memory can be mapped, used and released
+CAUGHT heap reuse loses the gap -> FAIL: selftest-512M (4.9s) | FAIL: memory can be mapped, used and released
+CAUGHT user code can use the debug channel -> FAIL: selftest-512M (4.9s) | FAIL: attack 'debug-channel' ended with status 98
+CAUGHT pids go negative -> FAIL: selftest-512M (4.8s) | FAIL: processes: pids wrap safely and are never shared
+CAUGHT pid of a live process reused -> FAIL: selftest-512M (5.0s) | FAIL: processes: pids wrap safely and are never shared
+CAUGHT siblings can kill each other -> FAIL: selftest-512M (4.7s) | FAIL: start, wait and kill work on children only
+CAUGHT close does nothing -> FAIL: selftest-512M (4.5s) | FAIL: handles can be closed, and children inherit them
+CAUGHT children ignore a closed handle -> FAIL: selftest-512M (5.0s) | FAIL: handles can be closed, and children inherit them
+CAUGHT selftest runs beside other programs -> FAIL: console-programs (25.8s) | hang or missing output
+CAUGHT programs can send terminal codes -> FAIL: console-programs (0.9s) | hang or missing output
+missed 0 of 53

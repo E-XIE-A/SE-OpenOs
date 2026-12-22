@@ -92,7 +92,8 @@ void console_run(void) {
         } else if (streq(line, "log")) {
             log_show();
         } else if (streq(line, "selftest")) {
-            selftest_run();
+            if (proc_count()) kprintf("Stop the running programs first ('ps', 'kill'): the tests count memory and processes.\n");
+            else selftest_run();
         } else if (streq(line, "crash")) {
             *(volatile uint64_t *)8 = 1;
         } else if (streq(line, "off")) {

@@ -97,7 +97,7 @@ uint64_t uvm_none(void);                            /* TTBR0 value with nothing 
 void sync_icache(uint64_t va, size_t n);
 
 /* trap.c */
-struct trapframe { uint64_t x[31], sp, elr, spsr, esr, far, kind, pad; };
+struct trapframe { uint64_t x[31], sp, elr, spsr, esr, far, kind, pad; } __attribute__((aligned(16)));   /* becomes SP */
 _Static_assert(sizeof(struct trapframe) == 304, "must match FRAME_SIZE in entry.S");
 void trap_init(void);
 void panic(const char *fmt, ...) __attribute__((noreturn, format(printf, 1, 2)));
@@ -125,9 +125,9 @@ void thread_yield(void);
 void thread_sleep(uint64_t n);
 void thread_exit(void) __attribute__((noreturn));
 void thread_join(int id);
-void thread_block(const void *channel);    /* call with interrupts masked; recheck the condition after */
+void thread_block(const void *channel);    /* call with interrupts masked; recheck the condition and the kill flag before and after */
 void thread_wake(const void *channel);
-void thread_interrupt(int id);             /* end a sleep or block early */
+void thread_interrupt(int id);             /* end a sleep or block early, and refuse all later sleeps */
 void thread_drop_user(void);               /* stop using the current user address space */
 void sched_tick(void);
 bool sched_info(int id, struct thread_info *out);
@@ -150,6 +150,7 @@ int proc_wait(uint64_t pid, uint64_t parent);                           /* statu
 bool proc_finished(uint64_t pid);
 int proc_kill(uint64_t pid, uint64_t parent);                           /* parent 0 = the kernel: any pid */
 int proc_count(void);
+extern uint64_t proc_next_pid;             /* changed only by tests */
 void proc_list(void);
 void proc_programs(void);
 int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3);
