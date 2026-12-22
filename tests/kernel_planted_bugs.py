@@ -1,11 +1,12 @@
-"""Plant one bug at a time in a temporary copy of the kernel; the QEMU tests must catch each one.
+"""Plant one bug at a time in a temporary copy of the kernel; the QEMU or host tests must catch each one.
 
-Needs clang, lld, make and QEMU. Run: python3 tests/kernel_planted_bugs.py
+Needs clang, gcc, lld, make and QEMU. Run: python3 tests/kernel_planted_bugs.py [FILE.c or BUG NAME ...]
 """
 import shutil,subprocess,sys,tempfile
 from pathlib import Path
 SRC=Path(__file__).resolve().parents[1]; W=Path(tempfile.mkdtemp())/'mut'
 VERSION=(SRC/'VERSION').read_text().strip()
+HOST='host'
 M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("no preemption","sched.c","if (started) schedule();","(void)started;"),
 ("allocator reuses a live page","pmm.c","for (size_t j = start; j <= i; j++) set_used(j, true);","for (size_t j = start; j <= i; j++) if (j % 97) set_used(j, true);"),
@@ -107,13 +108,51 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("children ignore a closed handle","handle.c","struct handle *h = parent ? handle_get(parent, from) : NULL;\n        to[i] = h ? *h : parent ?","struct handle *h = parent ? handle_get(parent, from) : NULL;\n        to[i] = h ? *h : 0 ?"),
 ("selftest runs beside other programs","console.c","if (proc_count()) kprintf","if (0) kprintf"),
 ("read takes data before checking the buffer","proc.c","!uvm_lookup(p->root, buf + i, true, &pa)) return E_FAULT;","!uvm_lookup(p->root, buf + i, true, &pa)) (void)0;"),
-("programs can send terminal codes","lib.c","(c >= 32 && c < 127) ||","1 ||")]
-if len(sys.argv)>1: M=[m for m in M if sys.argv[1] in m[0]+' '+m[1]]     # optional: only names containing this
+("programs can send terminal codes","lib.c","(c >= 32 && c < 127) ||","1 ||"),
+# Storage. The last item says which test must notice: a disk scenario, or HOST for tests/test_storage.py.
+("contents not flushed before the size","fs.c","if (data_waiting && blk_flush()) return offline();","",HOST),
+("journal not flushed","fs.c","j, 1) || blk_flush()) return offline();","j, 1)) return offline();",HOST),
+("journal cleared too early","fs.c","if (blk_flush() || clear_journal()) return offline();","if (clear_journal()) return offline();",HOST),
+("journal checksum ignored","fs.c","if (crc != want) return 0;","(void)want;",HOST),
+("journal never replayed","fs.c","int rc = replay();","(void)replay; int rc = 0;",HOST),
+("journal never replayed (in QEMU)","fs.c","int rc = replay();","(void)replay; int rc = 0;","disk-cut-"),
+("changes written without a journal","fs.c","if (blk_write((uint64_t)sb.journal * SECTORS, j, 1) ||","if (",HOST),
+("rename in two steps","fs.c","if (!rc && !replace) rc = add_entry","if (!rc) rc = commit();\n    if (!rc && !replace) rc = add_entry",HOST),
+("failed change half kept","fs.c","if (!rc) return commit();","if (1) { commit(); return rc; }","selftest-disk"),
+("changed block evicted","fs.c","if (buffers[i].dirty) continue;\n            if (!b","if (!b",HOST),
+("close does not commit","fs.c","int rc = read_only ? 0 : commit();","int rc = 0;",HOST),
+("old contents show through","fs.c","first = fresh ? 0 : at / SECTOR, last = fresh ? SECTORS - 1 : ","first = at / SECTOR, last = ",HOST),
+("deleted open files never freed","fs.c","if (n.links || read_only) continue;","continue;",HOST),
+("block numbers unchecked","fs.c","if (p < sb.data || p >= sb.blocks) return E_IO;\n    int rc","int rc",HOST),
+("bitmap bit not checked","fs.c",">> p % 32 & 1 ? 0 : E_IO;",">> p % 32 & 1 ? 0 : 0;",HOST),
+("directory entries unchecked in lookups","fs.c","if (!entry_ok(e)) { damaged = true; continue; }","",HOST),
+("directory entries unchecked","fs.c","if (!entry_ok(&e) ||","if (",HOST),
+("inode checksum ignored","fs.c","n->crc != inode_crc(n) || ","",HOST),
+("block handed out twice","fs.c","b->u.word[w] |= 1u << p % 32;","if (p % 50) b->u.word[w] |= 1u << p % 32;","selftest-disk"),
+("deleting leaks blocks","fs.c","int rc = free_contents(n);","int rc = 0;","selftest-disk"),
+("open file deleted at once","fs.c","if (!opens[ino]) return destroy","if (1) return destroy","selftest-disk"),
+("dot-dot accepted","fs.c","if (s[0] == '.' &&","if (0 &&","selftest-disk"),
+("directory moved into itself","fs.c","if (!from[i] && to[i] == '/') return E_INVAL;","","selftest-disk"),
+("bitmap damage not found by the runner's check","fs.c","b->u.word[p % BITS_PER_BLOCK / 32] &= ~(1u << p % 32);","","disk-persist"),
+("storage lock does not lock","file.c","while (locked && (must","while (0 && (must","selftest-disk"),
+("closing gives up when killed","file.c","storage_lock(true);                     /* also","storage_lock(false);                     /* also","selftest-disk"),
+("shared handle not counted","file.c","((struct file *)obj)->refs++;","(void)obj;","selftest-disk"),
+("append ignored","file.c","if (out && (f->flags & OPEN_APPEND)) {","if (0) {","selftest-disk"),
+("read-only handle can write","file.c","return f->flags & OPEN_WRITE ?","return 1 ?","selftest-disk"),
+("file leaked when handles run out","file.c","if (rc < 0) file_release(f);","","selftest-disk"),
+("disk request too long","blk.c","count <= BLK_MAX_SECTORS && ","","selftest-disk"),
+("disk errors ignored","blk.c","return status == 0 ? 0 : E_IO;","return 0;","disk-read-error"),
+("flush never sent","blk.c","return can_flush ? request(T_FLUSH, 0, 0) : 0;","return 0 * (int)can_flush;","disk-flush-error"),
+("device request id unchecked","virtio.c","i >= q->num || !q->chain[i] ||","","selftest-512M"),
+("device length unchecked","virtio.c"," || n > q->room[i]","","selftest-512M"),
+("device count unchecked","virtio.c","if (ready > q->num) return VIRTQ_BROKEN;","","selftest-512M"),
+("queue slots never reused","virtio.c","left--, d = q->next[d]) q->busy[d] = false;","left--, d = q->next[d]) { }","selftest-512M")]
+if len(sys.argv)>1: M=[m for m in M if any(w in m[0]+' '+m[1] for w in sys.argv[1:])]     # optional: only names or files containing these
 # First prove that the unchanged kernel passes under the same time limit. Without this, a
 # broken tree or a slow machine would make every planted bug look caught.
 M.insert(0,("",'main.c',"kernel_main","kernel_main"))
 missed=0
-for name,f,a,b in M:
+for name,f,a,b,*how in M:
     shutil.rmtree(W,ignore_errors=True); shutil.copytree(SRC,W,ignore=shutil.ignore_patterns('TEST-RESULTS','native-ios'))
     p=W/'kernel'/f; s=p.read_text()
     for x,y in zip(*( (a,b) if isinstance(a,tuple) else ((a,),(b,)) )):
@@ -123,12 +162,19 @@ for name,f,a,b in M:
     if r.returncode: print("BUILD?",name,r.stderr[-300:]); missed+=1; continue
     src=(W/'tests/run_kernel_qemu.py'); src.write_text(src.read_text().replace('timeout=90','timeout=40'))
     caught=None
-    for only in ('selftest-512M','selftest-exact','overflow','fault','console-programs','shell'):
+    if how==[HOST]:
+        r=subprocess.run([sys.executable,'-m','pytest','-xq',str(W/'tests/test_storage.py')],capture_output=True,text=True,cwd=W)
+        assert 'skipped' not in r.stdout,'the host tests need gcc on Linux'
+        if r.returncode: caught='host: '+([l for l in r.stdout.splitlines() if l.startswith('E  ')] or ['?'])[0][4:150].strip()
+    for only in how or ('selftest-512M','selftest-exact','overflow','fault','console-programs','shell'):
+        if only==HOST: continue
         r=subprocess.run([sys.executable,str(src),'--only',only],capture_output=True,text=True)
         if r.returncode:
             caught=[l.strip() for l in r.stdout.splitlines() if l.startswith('FAIL')][0]
-            log=W/f'TEST-RESULTS/ALPHA-{VERSION}/kernel'/(caught.split()[1]+'.log')
-            why=[l for l in log.read_text().splitlines() if l.startswith(('FAIL','KERNEL PANIC','Cause'))] if only.startswith('self') else []
+            name_=caught.split()[1]
+            log=W/f'TEST-RESULTS/ALPHA-{VERSION}/kernel/{name_}.log'
+            why=[l for l in log.read_text().splitlines() if l.startswith(('FAIL','KERNEL PANIC','Cause'))] if name_.startswith('self') else []
+            why=why or [l.strip() for l in r.stdout.splitlines() if l.startswith('      ')]
             caught+=' | '+(why[0] if why else 'hang or missing output'); break
     if not name:
         if caught: raise SystemExit('the unchanged kernel fails, so nothing below would mean anything: '+caught)

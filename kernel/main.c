@@ -1,5 +1,6 @@
 /* SE OpenOS generic AArch64 QEMU-virt kernel. NOT an iPhone kernel: never flash it. */
 #include "kernel.h"
+#include "file.h"
 
 static struct boot_info info;
 
@@ -29,6 +30,7 @@ void kernel_main(void) {
     klog("boot: SE OpenOS Alpha " OPENOS_VERSION);
     klog("boot: memory %lu MiB, %lu pages free", info.ram_size >> 20, pmm_free_count());
     klog("boot: scheduler, timer, console input and processes started");
+    storage_init();
 
     const char *mode = info.bootargs;
     if (streq(mode, "test=all")) {
@@ -45,6 +47,8 @@ void kernel_main(void) {
         thread_join(thread_create("deep", overflow_thread, NULL));
     } else if (streq(mode, "test=panic")) {
         panic("requested by the test runner");
+    } else if (storage_boot_test(mode)) {
+        power_off();
     } else if (mode[0]) {
         panic("unknown boot argument '%s'", mode);
     }

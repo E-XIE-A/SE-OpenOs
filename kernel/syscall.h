@@ -24,13 +24,19 @@ enum syscall_number {
     SYS_LOG_READ,   /* log_read(number, struct log_entry *): number to ask for next, 0 = no more */
     SYS_FOREGROUND, /* foreground(pid): lend the console to a child, or take it back with our own pid;
                      * 0 = we are a shell: Ctrl+C does not kill us, every child is a job of its own */
+    SYS_OPEN,       /* open(path, OPEN_ flags): handle */
+    SYS_LIST,       /* list(path, index, struct dirent *): 1, or 0 past the last entry */
+    SYS_REMOVE,     /* remove(path): a file or an empty directory */
+    SYS_MKDIR,      /* mkdir(path) */
+    SYS_RENAME,     /* rename(old, new): replaces an existing file in one step */
+    SYS_STAT,       /* stat(path, struct file_stat *) */
     SYS_COUNT
 };
 enum syscall_error {
     E_NOSYS = -1,   /* no such system call */
     E_FAULT = -2,   /* bad pointer */
     E_INVAL = -3,   /* bad argument */
-    E_NOENT = -4,   /* no such program */
+    E_NOENT = -4,   /* no such program or file */
     E_NOMEM = -5,   /* out of memory, or over the process limit */
     E_AGAIN = -6,   /* process table or process tree full; still running */
     E_CHILD = -7,   /* not a child of the caller */
@@ -47,6 +53,21 @@ enum syscall_error {
 #define STATUS_KILLED 257
 
 #define WAIT_NOW  1
+
+/* Files. Paths start with '/', have no empty, "." or ".." parts, and only printable ASCII. */
+#define FILE_NAME_MAX 32                    /* including the end marker */
+#define PATH_MAX      256
+#define OPEN_READ     1u
+#define OPEN_WRITE    2u
+#define OPEN_CREATE   4u                    /* these three need OPEN_WRITE */
+#define OPEN_TRUNCATE 8u
+#define OPEN_APPEND   16u                   /* every write goes to the current end */
+#define OPEN_ALL      31u
+#define FILE_REGULAR   1u
+#define FILE_DIRECTORY 2u
+struct dirent { char name[FILE_NAME_MAX]; uint64_t size; uint32_t type, reserved; };
+struct file_stat { uint64_t size; uint32_t type, id; };
+
 #define IO_MAX    4096
 #define LOG_TEXT  80
 #define NAME_MAX  16

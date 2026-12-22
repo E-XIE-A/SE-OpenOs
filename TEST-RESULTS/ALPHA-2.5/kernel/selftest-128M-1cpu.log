@@ -2,10 +2,11 @@
 SE OpenOS generic AArch64 kernel
 Build: alpha-2.5
 This is a generic QEMU kernel, not iPhone firmware.
-[ok] memory: 128 MiB, 8013 pages free
+[ok] memory: 128 MiB, 7996 pages free
 [ok] virtual memory: 16 KiB pages, code read-only, data no-execute
 [ok] scheduler and 100 Hz timer
 [ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
 PASS: pages: allocations are distinct and aligned
 PASS: pages: double free is rejected
 PASS: pages: bad address is rejected
@@ -31,7 +32,7 @@ PASS: timer: 100 Hz clock is within 2 percent
 PASS: timer: ticks come from repeated interrupts
 PASS: timer: sleeping 10 ticks wakes on time
 PASS: threads: two that never yield both make progress
-      yielding just before each tick: 251 ms, the other thread: 358 ms
+      yielding just before each tick: 240 ms, the other thread: 358 ms
 PASS: threads: yielding just before the tick does not starve others
 PASS: threads: a kill just before a sleep is not lost
 PASS: threads: registers survive preemption
@@ -50,7 +51,7 @@ SKIP: second CPU: machine has one core
 [probe, pid 7] stopped: instruction fetch fault, execute at 0x0000000000408000: permission denied (PC 0x408000)
 [probe, pid 8] stopped: instruction fetch fault, execute at 0x0000000fefffff88: permission denied (PC 0xfefffff88)
 [probe, pid 9] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x4005d0)
-[probe, pid 10] stopped: memory access fault, write at 0x0000000feffefe60: address is not mapped (PC 0x402304)
+[probe, pid 10] stopped: memory access fault, write at 0x0000000feffefe60: address is not mapped (PC 0x40230c)
 [probe, pid 11] stopped: undefined instruction (PC 0x400668)
 [probe, pid 12] stopped: privileged instruction (PC 0x4006b8)
 [probe, pid 13] stopped: undefined instruction (PC 0x400708)
@@ -169,5 +170,9 @@ PASS: shell: missing programs, bad syntax and exit status are reported
 [init] crash-test: GAVE UP, starts 5, failures in a row 5
 PASS: services: a crashing one is restarted, slowed down and given up
 PASS: shell and services: nothing is left behind
-SELFTEST: 89 passed, 0 failed
+PASS: disk queue: requests are tracked and descriptors reused
+PASS: disk queue: false ids, lengths and counts from the device are refused
+PASS: files: without a usable disk every call reports an error
+SKIP: files: no usable disk
+SELFTEST: 92 passed, 0 failed
 RESULT: PASS

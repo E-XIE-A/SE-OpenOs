@@ -1,0 +1,20 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-2.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32572 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 1024 KiB, 888 KiB free
+
+Type 'help' for commands.
+openos> cat /note
+/note: damaged or read-only disk
+openos> cat /fine
+ok
+openos> write /more x
+openos> cat /more
+x
+openos> off
+Shutting down.

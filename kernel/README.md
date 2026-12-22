@@ -32,6 +32,10 @@ At the `openos>` prompt, type `help`. Type `off` to shut down.
 | `timer.c` | GICv2 interrupt controller, 100 Hz timer |
 | `sched.c` | Preemptive round-robin threads, each with a stack guard page |
 | `console.c` | Serial diagnostic console |
+| `virtio.c`, `blk.c` | Virtio devices and the disk |
+| `fs.c`, `fs.h` | The SEFS filesystem; its on-disk format is described in `fs.h` |
+| `file.c`, `filecmd.c` | Open files, file system calls, console file commands |
+| `selftest_fs.c` | Storage tests that run inside the kernel |
 | `selftest.c` | Tests that run inside the kernel |
 | `handle.c`, `pipe.c` | Handles and pipes |
 | `input.c` | Console input: line editing and who may read |
@@ -63,6 +67,31 @@ To add a program, write `kernel/user/NAME.c`, add NAME to `PROGRAMS` in the Make
 | `map`, `unmap` | Get and release memory |
 | `info` | Own memory, CPU time and call counts |
 | `pipe`, `procs`, `log_read`, `foreground` | See [pipes, input, shell and services](../documentation/IPC-AND-SHELL.md) |
+| `read`, `close` | Use an open file; `write` works on files too |
+| `open`, `stat`, `list`, `mkdir`, `rename`, `remove` | Files and directories |
+
+## Files
+
+`--interactive` creates a 16 MB disk, `disk.img`, in the project folder and keeps it between runs. The kernel also works without one (`--no-disk`).
+
+```
+mkdir /home
+write /home/note remember this
+cat /home/note
+ls /home
+```
+
+Also: `rm`, `df`. Copy files in and out while the kernel is not running:
+
+```sh
+python3 tools/sefs.py put disk.img photo.jpg /photo.jpg
+python3 tools/sefs.py get disk.img /home/note note.txt
+python3 tools/sefs.py check disk.img
+```
+
+Names have up to 31 printable characters, files up to 4 MiB, disks up to 1 GiB. A power cut never breaks the filesystem, but what a program wrote since it last closed the file may be missing. To replace a file safely, write a new one and rename it over the old.
+
+Storage tests: `python3 -m pytest tests/test_storage.py` on the host, `python3 tests/run_kernel_qemu.py --only disk` in QEMU, and `--cuts 1` to cut the power after every sector (several minutes).
 
 ## Physical memory
 
@@ -70,6 +99,7 @@ To add a program, write `kernel/user/NAME.c`, add NAME to `PROGRAMS` in the Make
 | --- | --- |
 | `0x08000000` | Interrupt controller |
 | `0x09000000` | PL011 serial port |
+| `0x0a000000` | Virtio devices, including the disk |
 | `0x40000000` | Start of RAM; QEMU puts the device tree here (mapped read-only) |
 | `0x40200000` | Kernel: code (read-only), constants (read-only), data (no-execute) |
 | after the kernel | Free pages |
@@ -78,4 +108,4 @@ The kernel sees all of this at its physical address plus `0xfffffff000000000`. E
 
 ## Limits
 
-One CPU, first RAM bank only, at most 4 GiB. Up to 16 processes with one thread and 4 MiB each. Programs are built into the kernel and cannot use floating point. There is no storage or network. Cache maintenance has only been exercised in QEMU, which does not model caches.
+One CPU, first RAM bank only, at most 4 GiB. Up to 16 processes with one thread and 4 MiB each. Programs are built into the kernel and cannot use floating point. There is no network, no file permissions or dates, and one disk. Programs cannot be started from the disk. Cache maintenance has only been exercised in QEMU, which does not model caches.

@@ -1,5 +1,6 @@
 /* User processes: one thread and one private address space each. */
 #include "handle.h"
+#include "file.h"
 
 enum proc_state { FREE, LOADING, RUNNING, ZOMBIE };
 #define ORPHAN UINT64_MAX
@@ -37,6 +38,7 @@ static uint64_t new_pid(void) {
 }
 static uint64_t asid_of(const struct process *p) { return (uint64_t)(p - procs) + 1; }
 
+uint64_t process_root(struct process *p) { return p->root; }
 struct handle *process_handles(struct process *p) { return p->handles; }
 
 static bool charge(struct process *p, size_t n) {
@@ -483,6 +485,8 @@ int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2, uin
     case SYS_PROCS:  return sys_procs(p, a0, a1);
     case SYS_LOG_READ:   return sys_log_read(p->root, a0, a1);
     case SYS_FOREGROUND: return sys_foreground(p, a0);
+    case SYS_OPEN: case SYS_LIST: case SYS_REMOVE: case SYS_MKDIR: case SYS_RENAME: case SYS_STAT:
+                     return file_syscall(nr, a0, a1, a2);
     default:         return E_NOSYS;
     }
 }

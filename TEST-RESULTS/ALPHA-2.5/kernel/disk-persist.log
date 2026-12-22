@@ -1,0 +1,52 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-2.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32572 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 1024 KiB, 892 KiB free
+
+Type 'help' for commands.
+openos> ls
+      20  from-host
+openos> cat /from-host
+hello from the host
+openos> mkdir /home
+openos> write /home/note remember me
+openos> cat /home/note
+remember me
+openos> ls /home
+      12  note
+openos> df
+900 KiB, 884 KiB free, room for 123 more files
+openos> off
+Shutting down.
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-2.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32572 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 1024 KiB, 884 KiB free
+
+Type 'help' for commands.
+openos> cat /home/note
+remember me
+openos> rm /home
+/home: already exists, or the directory is not empty
+openos> rm /home/note
+openos> rm /home
+openos> cat /home/note
+/home/note: not found
+openos> ls /home
+/home: not found
+openos> rm /
+/: bad path, or the wrong kind of file
+openos> write x y
+x: bad path, or the wrong kind of file
+openos> off
+Shutting down.

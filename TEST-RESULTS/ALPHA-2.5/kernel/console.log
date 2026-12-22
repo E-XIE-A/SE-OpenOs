@@ -2,10 +2,11 @@
 SE OpenOS generic AArch64 kernel
 Build: alpha-2.5
 This is a generic QEMU kernel, not iPhone firmware.
-[ok] memory: 512 MiB, 32589 pages free
+[ok] memory: 512 MiB, 32572 pages free
 [ok] virtual memory: 16 KiB pages, code read-only, data no-execute
 [ok] scheduler and 100 Hz timer
 [ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
 
 Type 'help' for commands.
 openos> help
@@ -18,10 +19,16 @@ selftest  run every kernel test
 log       kernel messages
 crash     cause a real fault to see the report
 off       shut down
+ls [DIR]  list files
+cat FILE  show a file
+write FILE TEXT
+rm PATH   delete a file or an empty directory
+mkdir DIR
+df        disk space
 openos> version
 SE OpenOS Alpha 2.5 (generic QEMU kernel, not iPhone firmware)
 openos> mem
-total 524288 KiB, free 521008 KiB, page size 16 KiB
+total 524288 KiB, free 520720 KiB, page size 16 KiB
 openos> ticks
 4 ticks, 0.04 seconds
 openos> threads
@@ -35,6 +42,6 @@ bogus: command not found
 openos> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: command not found
 openos> tickz s
-11 ticks, 0.11 seconds
+19 ticks, 0.19 seconds
 openos> off
 Shutting down.

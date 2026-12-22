@@ -12,11 +12,14 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tests"))
+import storage_scenarios  # noqa: E402
 ELF = ROOT / "kernel" / "kernel.elf"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 PROMPT = b"openos> "
@@ -39,8 +42,12 @@ CLEAN = ["KERNEL PANIC", "KERNEL FAULT", "FAIL", "Unknown probe"]
 SUITE = [f"Build: alpha-{VERSION}", "not iPhone firmware", r"SELFTEST: (\d{2,}) passed, 0 failed", "RESULT: PASS"] + ATTACKS
 
 
-def scenario(name, args="", ram="512M", cpus=4, cpu="cortex-a76", machine="virt", extra=(), send=(), want=(), forbid=()):
-    return dict(name=name, args=args, ram=ram, cpus=cpus, cpu=cpu, machine=machine, extra=extra, send=send, want=want, forbid=forbid)
+def scenario(name, args="", ram="512M", cpus=4, cpu="cortex-a76", machine="virt", extra=(), send=(), want=(), forbid=(),
+             disk=None, read_only=False, legacy=False, errors=None, after=None, then=None):
+    """disk(path) makes an image; after(path) returns problems found on it; then is a second start with the same disk;
+    errors is a QEMU blkdebug configuration that makes chosen requests fail."""
+    return dict(name=name, args=args, ram=ram, cpus=cpus, cpu=cpu, machine=machine, extra=extra, send=send, want=want, forbid=forbid,
+                disk=disk, read_only=read_only, legacy=legacy, errors=errors, after=after, then=then)
 
 
 SCENARIOS = [
@@ -80,6 +87,7 @@ SCENARIOS = [
                    r"hello\nhello\nFinished with status 0", r"cat +alive", r"\[pid 6\] Killed", r"openos> ps\nPID.*\nopenos> off", "Shutting down"], forbid=CLEAN),
     scenario("console-crash", send=["crash"], want=FAULT + ["write at 0x0000000000000008"]),
 ]
+SCENARIOS += storage_scenarios.scenarios(scenario, SUITE, CLEAN)
 
 
 def find_qemu() -> str | None:
@@ -93,15 +101,39 @@ def find_qemu() -> str | None:
     return None
 
 
-def command(qemu, cpu="cortex-a76", ram="512M", cpus=4, args="", elf=ELF, machine="virt", extra=()):
+def command(qemu, cpu="cortex-a76", ram="512M", cpus=4, args="", elf=ELF, machine="virt", extra=(), disk=None, read_only=False, legacy=False):
     cmd = [qemu, "-M", machine, "-cpu", cpu, "-smp", str(cpus), "-m", ram, "-display", "none",
            "-monitor", "none", "-serial", "stdio", "-nic", "none", "-no-reboot", "-kernel", str(elf), *extra]
+    if disk:
+        cmd += ["-global", f"virtio-mmio.force-legacy={'true' if legacy else 'false'}", "-drive",
+                f"if=none,id=disk,format=raw,file={str(disk).replace(',', ',,')}" + (",readonly=on" if read_only else ""),
+                "-device", "virtio-blk-device,drive=disk"]
     return cmd + (["-append", args] if args else [])
 
 
 def run(qemu, s, elf=ELF, timeout=90):
+    if not s["disk"]:
+        return boot(qemu, s, elf, timeout)
+    with tempfile.TemporaryDirectory() as folder:
+        disk = Path(folder) / "test.img"
+        s["disk"](disk)
+        if s["errors"]:
+            (Path(folder) / "errors").write_text(s["errors"], encoding="ascii")
+        result, text = boot(qemu, s, elf, timeout, disk)
+        if s["then"]:
+            second, more = boot(qemu, s["then"], elf, timeout, disk)
+            result["passed"] &= second["passed"]
+            result["problems"] += [f"{second['name']}: {p}" for p in second["problems"]]
+            result["seconds"] = round(result["seconds"] + second["seconds"], 1)
+            text += more
+        return result, text
+
+
+def boot(qemu, s, elf, timeout, disk=None):
     start = time.monotonic()
-    proc = subprocess.Popen(command(qemu, s["cpu"], s["ram"], s["cpus"], s["args"], elf, s["machine"], s["extra"]),
+    drive = f"blkdebug:{disk.parent / 'errors'}:{disk}" if s["errors"] else disk
+    proc = subprocess.Popen(command(qemu, s["cpu"], s["ram"], s["cpus"], s["args"], elf, s["machine"], s["extra"],
+                                    drive, s["read_only"], s["legacy"]),
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     out = bytearray()
     ready = threading.Condition()
@@ -147,13 +179,36 @@ def run(qemu, s, elf=ELF, timeout=90):
     text = out.decode("utf-8", "replace").replace("\r", "")
     problems += [f"missing: {p}" for p in s["want"] if not re.search(p, text)]
     problems += [f"should not appear: {p}" for p in s["forbid"] if re.search(p, text)]
+    if s["after"]:
+        problems += s["after"](disk)
     return dict(name=s["name"], passed=not problems, problems=problems, seconds=round(time.monotonic() - start, 1)), text
+
+
+def every_cut(qemu, elf, step) -> int:
+    whole = scenario("cut-all", "test=cut-100000000", "128M", 1, disk=storage_scenarios.formatted(1), after=storage_scenarios.clean,
+                     want=[r"CUT-WORK: status 0, \d+ sectors"])
+    result, text = run(qemu, whole, elf)
+    if not result["passed"]:
+        print("FAIL: the workload does not finish:", result["problems"])
+        return 1
+    total, bad = int(re.search(r"CUT-WORK: status 0, (\d+)", text)[1]), 0
+    points = range(0, total, step)
+    for n in points:
+        result, _ = run(qemu, storage_scenarios.cut(scenario, n), elf)
+        if not result["passed"]:
+            bad += 1
+            print(f"FAIL: cut after sector {n}: {result['problems']}", flush=True)
+    print(f"POWER CUTS: {len(points) - bad}/{len(points)} passed ({total} sectors in the workload)")
+    return 1 if bad else 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--interactive", action="store_true", help="open the kernel console")
     parser.add_argument("--elf", type=Path, default=ELF)
+    parser.add_argument("--disk", type=Path, help="disk image for --interactive (default: disk.img, made if missing)")
+    parser.add_argument("--no-disk", action="store_true", help="--interactive without a disk")
+    parser.add_argument("--cuts", type=int, metavar="STEP", help="only cut the power after every STEP-th sector of the workload")
     parser.add_argument("--only", help="run scenarios whose name contains this")
     parser.add_argument("--output", type=Path, default=ROOT / "TEST-RESULTS" / f"ALPHA-{VERSION}" / "kernel")
     opts = parser.parse_args()
@@ -162,7 +217,13 @@ def main() -> int:
         print("QEMU was not found. Install it from https://www.qemu.org/download/ and try again.")
         return 2
     if opts.interactive:
-        return subprocess.call(command(qemu, elf=opts.elf))
+        disk = None if opts.no_disk else (opts.disk or ROOT / "disk.img").resolve()
+        if disk and not disk.exists():
+            storage_scenarios.formatted(16)(disk)
+            print(f"Made a new 16 MB disk: {disk}")
+        return subprocess.call(command(qemu, elf=opts.elf, disk=disk))
+    if opts.cuts:
+        return every_cut(qemu, opts.elf, opts.cuts)
     chosen = [s for s in SCENARIOS if not opts.only or opts.only in s["name"]]
     if not chosen:
         print("No matching scenario.")

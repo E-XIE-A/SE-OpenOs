@@ -179,6 +179,7 @@ void klog(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 uint64_t log_read(uint64_t from, struct log_entry *out);
 void log_show(void);
 int64_t sys_log_read(uint64_t root, uint64_t from, uint64_t out);
+uint64_t process_root(struct process *p);
 
 /* selftest.c / console.c */
 void selftest_check(bool ok, const char *name);

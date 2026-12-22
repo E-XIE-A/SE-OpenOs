@@ -28,5 +28,6 @@ PROGRAM log
 PROGRAM init
 PROGRAM service
 PROGRAM ipctest
+PROGRAM fstest
 .section .rodata.table, "a"
     .quad 0, 0, 0
