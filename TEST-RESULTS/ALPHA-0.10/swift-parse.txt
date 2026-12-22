@@ -1,0 +1,1 @@
+Swift parser: passed; full Xcode build unavailable here.

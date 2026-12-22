@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Boot kernel/kernel.elf in QEMU and check what it prints. Works on Windows and Linux.
+
+A scenario passes only if QEMU exits by itself, every expected line appears and no
+forbidden line does. A hang, a crash or missing output is a failure.
+"""
+from __future__ import annotations
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ELF = ROOT / "kernel" / "kernel.elf"
+VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+PROMPT = b"openos> "
+CTRL_C = "\x03"
+FAULT = ["=== KERNEL FAULT ===", r"ELR 0x[0-9a-f]{16}", "Call trace:", "KERNEL PANIC: unrecoverable fault"]
+# Each hostile program must be stopped for the right reason, not by a later accident.
+K, D, N = "0xfffffff040", "permission denied", "address is not mapped"
+ATTACKS = [rf"\[probe, pid {i}\] stopped: {why}" for i, why in enumerate([
+    f"memory access fault, read at {K}200000: {D}", f"memory access fault, write at {K}240000: {D}",
+    f"instruction fetch fault, execute at {K}200000: {D}", f"memory access fault, read at 0x0000000009000000: {N}",
+    f"memory access fault, write at 0x0000000000400000: {D}", rf"memory access fault, write at 0x0000000000\w+: {D}",
+    rf"instruction fetch fault, execute at 0x0000000000\w+: {D}", rf"instruction fetch fault, execute at 0x0000000fef\w+: {D}",
+    f"memory access fault, write at 0x0000000000000008: {N}", rf"memory access fault, write at 0x0000000fefe\w+: {N}|memory access fault, write at 0x0000000feffe\w+: {N}",
+    "(undefined|privileged) instruction", "privileged instruction", "(undefined|privileged) instruction", "undefined instruction",
+    "undefined instruction", "breakpoint", "floating point use", "privileged instruction", "privileged instruction",
+    "privileged instruction", f"memory access fault, write at {K}240000: {D}", "misaligned program counter",
+    f"memory access fault, read at 0x0000000400000000: {N}"], 1)]
+CLEAN = ["KERNEL PANIC", "KERNEL FAULT", "FAIL", "Unknown probe"]
+SUITE = [f"Build: alpha-{VERSION}", "not iPhone firmware", r"SELFTEST: (\d\d) passed, 0 failed", "RESULT: PASS"] + ATTACKS
+
+
+def scenario(name, args="", ram="512M", cpus=4, cpu="cortex-a76", machine="virt", send=(), want=(), forbid=()):
+    return dict(name=name, args=args, ram=ram, cpus=cpus, cpu=cpu, machine=machine, send=send, want=want, forbid=forbid)
+
+
+SCENARIOS = [
+    scenario("selftest-512M", "test=all", want=SUITE + ["memory: 512 MiB"], forbid=CLEAN),
+    scenario("selftest-128M-1cpu", "test=all", "128M", 1, want=SUITE + ["memory: 128 MiB", "SKIP: second CPU"], forbid=CLEAN),
+    scenario("selftest-2G", "test=all", "2G", want=SUITE + ["memory: 2048 MiB"], forbid=CLEAN),
+    scenario("fault-bad-write", "test=fault", want=FAULT + ["write at 0x00000000dead0000: address is not mapped"]),
+    scenario("fault-undefined", "test=undefined", want=FAULT + ["undefined instruction"]),
+    scenario("overflow-main", "test=overflow", want=FAULT + ["STACK OVERFLOW in thread 'main'"]),
+    scenario("overflow-thread", "test=thread-overflow", want=FAULT + ["STACK OVERFLOW in thread 'deep'"]),
+    scenario("panic", "test=panic", want=["KERNEL PANIC: requested by the test runner", "System halted"]),
+    scenario("bad-boot-argument", "test=nonsense", want=["KERNEL PANIC: unknown boot argument"]),
+    scenario("cpu-without-16K-pages", "test=all", cpu="cortex-a53", want=["KERNEL PANIC: CPU has no 16K page support"]),
+    scenario("wrong-exception-level", "test=all", machine="virt,virtualization=on", want=["KERNEL PANIC: expected to start at EL1"]),
+    scenario("console-programs", send=["programs", "run hello world", "run counter &", "run nothing", "run spin", CTRL_C, "run spin &", "ps",
+                                       "kill 4", "kill 99", "run probe read-kernel", "kill 2", "ps", "version", "off"],
+             want=["hello\ncounter\nspin\nprobe", "Hello from a protected program. pid 1, argument: world", r"Using \d+ KiB of 4096 KiB allowed",
+                   "Started as pid 2", "No program called 'nothing'", "Killed", "Started as pid 4", r"\[counter\] 1", r" 2 +0 +counter +alive", r" 4 +0 +spin +alive",
+                   r"\[pid 4\] Killed", "No such pid", r"pid 5\] stopped: memory access fault", "The kernel is still running", r"\[pid 2\] Killed", "SE OpenOS Alpha", "Shutting down"], forbid=CLEAN),
+    scenario("console", send=["help", "version", "mem", "ticks", "threads", "bogus", "x" * 200, "tickz\bs", "off"],
+             want=["selftest  run every kernel test", rf"SE OpenOS Alpha {re.escape(VERSION)}", r"total \d+ KiB, free \d+ KiB, page size 16 KiB",
+                   r"(?s)\d+ ticks, .*\d+ ticks, ", r"0 +main +running", r"1 +idle +ready", "bogus: command not found",
+                   "x{63}: command not found", "Shutting down"], forbid=CLEAN),
+    scenario("console-crash", send=["crash"], want=FAULT + ["write at 0x0000000000000008"]),
+]
+
+
+def find_qemu() -> str | None:
+    found = shutil.which("qemu-system-aarch64")
+    if found:
+        return found
+    for base in filter(None, (os.environ.get("ProgramFiles"), os.environ.get("ProgramW6432"))):
+        path = Path(base) / "qemu" / "qemu-system-aarch64.exe"
+        if path.is_file():
+            return str(path)
+    return None
+
+
+def command(qemu, cpu="cortex-a76", ram="512M", cpus=4, args="", elf=ELF, machine="virt"):
+    cmd = [qemu, "-M", machine, "-cpu", cpu, "-smp", str(cpus), "-m", ram, "-display", "none",
+           "-monitor", "none", "-serial", "stdio", "-nic", "none", "-no-reboot", "-kernel", str(elf)]
+    return cmd + (["-append", args] if args else [])
+
+
+def run(qemu, s, elf=ELF, timeout=90):
+    start = time.monotonic()
+    proc = subprocess.Popen(command(qemu, s["cpu"], s["ram"], s["cpus"], s["args"], elf, s["machine"]),
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    out = bytearray()
+    ready = threading.Condition()
+
+    def reader():
+        while chunk := proc.stdout.read1(4096):
+            with ready:
+                out.extend(chunk)
+                ready.notify_all()
+        with ready:
+            ready.notify_all()
+
+    thread = threading.Thread(target=reader, daemon=True)
+    thread.start()
+    problems = []
+    index = 0
+    for line in s["send"]:                          # type only when a prompt is waiting
+        if line == CTRL_C:                          # except Ctrl+C, which interrupts a running program
+            time.sleep(0.5)
+            proc.stdin.write(b"\x03")
+            proc.stdin.flush()
+            continue
+        index += 1
+        with ready:
+            if not ready.wait_for(lambda: out.count(PROMPT) >= index or proc.poll() is not None, timeout=20) \
+                    or out.count(PROMPT) < index:
+                problems.append(f"no prompt before sending {line[:20]!r}")
+                break
+        proc.stdin.write(line.encode() + b"\r")
+        proc.stdin.flush()
+    try:
+        code = proc.wait(timeout=5 if problems else timeout)
+        if code:
+            problems.append(f"QEMU exited with status {code}")
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+        problems.append(f"still running after {timeout}s (hang)")
+    thread.join(5)
+    text = out.decode("utf-8", "replace").replace("\r", "")
+    problems += [f"missing: {p}" for p in s["want"] if not re.search(p, text)]
+    problems += [f"should not appear: {p}" for p in s["forbid"] if re.search(p, text)]
+    return dict(name=s["name"], passed=not problems, problems=problems, seconds=round(time.monotonic() - start, 1)), text
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--interactive", action="store_true", help="open the kernel console")
+    parser.add_argument("--elf", type=Path, default=ELF)
+    parser.add_argument("--only", help="run scenarios whose name contains this")
+    parser.add_argument("--output", type=Path, default=ROOT / "TEST-RESULTS" / f"ALPHA-{VERSION}" / "kernel")
+    opts = parser.parse_args()
+    qemu = find_qemu()
+    if not qemu:
+        print("QEMU was not found. Install it from https://www.qemu.org/download/ and try again.")
+        return 2
+    if opts.interactive:
+        return subprocess.call(command(qemu, elf=opts.elf))
+    chosen = [s for s in SCENARIOS if not opts.only or opts.only in s["name"]]
+    if not chosen:
+        print("No matching scenario.")
+        return 2
+    opts.output.mkdir(parents=True, exist_ok=True)
+    results = []
+    for s in chosen:
+        result, text = run(qemu, s, opts.elf)
+        (opts.output / f"{s['name']}.log").write_text(text, encoding="utf-8")
+        results.append(result)
+        print(f"{'PASS' if result['passed'] else 'FAIL'}: {s['name']} ({result['seconds']}s)", flush=True)
+        for problem in result["problems"]:
+            print(f"      {problem}")
+    good = sum(r["passed"] for r in results)
+    qemu_version = subprocess.run([qemu, "--version"], capture_output=True, text=True).stdout.splitlines()[0]
+    (opts.output / "summary.json").write_text(json.dumps(
+        dict(version=VERSION, qemu=qemu_version, passed=good, total=len(results), results=results), indent=2) + "\n", encoding="utf-8")
+    print(f"KERNEL QEMU: {good}/{len(results)} scenarios passed")
+    return 0 if good == len(results) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

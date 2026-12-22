@@ -1,0 +1,30 @@
+{
+  "iterations": 10000,
+  "seed": 20261392,
+  "invariant_violations": 0,
+  "violations_sample": [],
+  "codes": {
+    "CRITICAL_FEATURE_CHECK_FAILED": 314,
+    "USB_DISCONNECTED": 804,
+    "ARTIFACT_INTEGRITY_FAILED": 1626,
+    "DEVICE_IDENTITY_MISMATCH": 825,
+    "DEVICE_FIRMWARE_MISSING": 852,
+    "TOUCH_FEATURE_UNVERIFIED": 813,
+    "VIRTUAL_ROOT_PARTITION_FAILED": 319,
+    "POWER_LOSS": 848,
+    "DEVICE_FIRMWARE_PREP_FAILED": 292,
+    "VIRTUAL_BOOT_PARTITION_FAILED": 316,
+    "RECOVERY_BOOT_FAILED": 302,
+    "BOOT_FILES_INCOMPLETE": 299,
+    "STALE_OR_INVALID_STORAGE_PLAN": 349,
+    "ARTIFACT_ACQUISITION_FAILED": 334,
+    "STALE_STORAGE_PLAN": 833,
+    "FIRST_BOOT_FAILED": 286,
+    "STORAGE_INSPECTION_FAILED": 306,
+    "ROOTFS_CHECKSUM_OR_EXTRACT_FAILED": 282
+  },
+  "real_device_writes": 0,
+  "personal_data_reads": 0,
+  "backups_created": 0,
+  "simulation_only": true
+}

@@ -1,0 +1,91 @@
+{
+  "readiness": {
+    "ready": false,
+    "status": "BLOCKED",
+    "blockers": [
+      "D79_INSTALL_UNTESTED",
+      "BACKUP_REQUIRED_BY_UPSTREAM_GUIDE",
+      "STORAGE_CHANGE_NOT_AUTHORIZED",
+      "HOST_NOT_IN_UPSTREAM_INSTALL_GUIDE",
+      "A13_BOOT_TRANSPORT_NOT_PROVISIONED",
+      "WINDOWS_USB_PASSTHROUGH_UNVERIFIED"
+    ],
+    "cautions": [
+      "PHONE_FEATURE_NOT_READY:touch",
+      "PHONE_FEATURE_NOT_READY:screen power/backlight",
+      "PHONE_FEATURE_NOT_READY:cellular",
+      "PHONE_FEATURE_NOT_READY:battery/charging",
+      "PHONE_FEATURE_NOT_READY:audio output",
+      "PHONE_FEATURE_NOT_READY:microphone",
+      "PHONE_FEATURE_NOT_READY:camera",
+      "ORCHARD_D79_PAGE_SAYS_NOBODY_HAS_TESTED_THIS_MODEL",
+      "ORCHARD_INSTALL_IS_DUAL_BOOT_AND_TETHERED_NOT_A_WIPE_AND_REPLACE"
+    ],
+    "daily_phone_blockers": [
+      "touch",
+      "screen power/backlight",
+      "cellular",
+      "battery/charging",
+      "audio output",
+      "microphone",
+      "camera"
+    ],
+    "device": {
+      "product": "iPhone12,8",
+      "board": "d79",
+      "chip": "A13 T8030",
+      "architecture": "arm64e",
+      "ios": "16.5",
+      "boot_entry": "usbliter8",
+      "method": "custom-dfu-recovery",
+      "device_tree": "t8030-d79",
+      "boot_json_build": "22G100"
+    },
+    "host": {
+      "platform": "Windows 11",
+      "wsl2": false,
+      "rp2350_transport": false,
+      "usb_passthrough_verified": false
+    },
+    "features": {
+      "display": "limited-framebuffer",
+      "screen_power": "no",
+      "backlight": "no",
+      "gpu": "no",
+      "touch": "unknown",
+      "buttons": "unknown",
+      "wifi": "unknown",
+      "bluetooth_input": "unknown",
+      "bluetooth_audio": "no",
+      "cellular": "no",
+      "battery": "unknown",
+      "charging": "no",
+      "suspend_resume": "unknown",
+      "speakers": "no",
+      "microphone": "no",
+      "camera": "no",
+      "touch_id": "no",
+      "rotation": "no"
+    },
+    "real_device_actions": false
+  },
+  "default_transaction": {
+    "ok": false,
+    "stage": "BLOCKED",
+    "code": "REAL_INSTALL_BLOCKED",
+    "message": "D79_INSTALL_UNTESTED; BACKUP_REQUIRED_BY_UPSTREAM_GUIDE; STORAGE_CHANGE_NOT_AUTHORIZED; HOST_NOT_IN_UPSTREAM_INSTALL_GUIDE; A13_BOOT_TRANSPORT_NOT_PROVISIONED; WINDOWS_USB_PASSTHROUGH_UNVERIFIED",
+    "events": [
+      "SIMULATION ONLY: no physical USB, phone, disk, partition or firmware APIs exist.",
+      "SAFE STOP REAL_INSTALL_BLOCKED: D79_INSTALL_UNTESTED; BACKUP_REQUIRED_BY_UPSTREAM_GUIDE; STORAGE_CHANGE_NOT_AUTHORIZED; HOST_NOT_IN_UPSTREAM_INSTALL_GUIDE; A13_BOOT_TRANSPORT_NOT_PROVISIONED; WINDOWS_USB_PASSTHROUGH_UNVERIFIED"
+    ],
+    "virtual_disk": {
+      "ios_apfs": "unchanged",
+      "boot": "absent",
+      "linux_root": "absent"
+    },
+    "virtual_rollback": false,
+    "real_device_writes": 0,
+    "personal_data_reads": 0,
+    "backups_created": 0
+  }
+}

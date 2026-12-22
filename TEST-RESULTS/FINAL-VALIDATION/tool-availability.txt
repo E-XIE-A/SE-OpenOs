@@ -1,0 +1,11 @@
+qemu-system-aarch64: not installed
+xcodebuild: not installed
+simctl: not installed
+pwsh: not installed
+chromium: /usr/bin/chromium
+node: /opt/nvm/versions/node/v22.16.0/bin/node
+swiftc: /usr/local/swift/usr/bin/swiftc
+clang: /usr/local/swift/usr/bin/clang
+ld.lld: /usr/local/swift/usr/bin/ld.lld
+make: /usr/bin/make
+readelf: /usr/bin/readelf

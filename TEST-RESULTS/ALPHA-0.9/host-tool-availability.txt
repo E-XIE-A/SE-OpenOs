@@ -1,0 +1,4 @@
+qemu-system-aarch64: NOT_INSTALLED
+xcodebuild: NOT_INSTALLED
+xcrun: NOT_INSTALLED
+swiftc: /usr/local/swift/usr/bin/swiftc

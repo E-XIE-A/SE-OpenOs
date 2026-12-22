@@ -1,0 +1,21 @@
+/* User programs are complete ELF files stored inside the kernel until there is a filesystem. */
+.macro PROGRAM name
+.section .rodata.programs, "a"
+.balign 16
+image_\name: .incbin "user/\name\().elf"
+end_\name:
+.section .rodata.names, "a"
+name_\name: .asciz "\name"
+.section .rodata.table, "a"
+    .quad name_\name, image_\name, end_\name
+.endm
+.section .rodata.table, "a"
+.balign 8
+.global programs
+programs:
+PROGRAM hello
+PROGRAM counter
+PROGRAM spin
+PROGRAM probe
+.section .rodata.table, "a"
+    .quad 0, 0, 0

@@ -1,0 +1,16 @@
+{
+  "release": "SE OpenOS Alpha 0.9",
+  "target": "iPhone SE 2 (2020), iPhone12,8, A13 Bionic, iOS 16.5",
+  "python_regression": {"runs": 5, "tests_passed_per_run": 99, "parameterized_subtests_passed_per_run": 69, "all_runs_passed": true},
+  "chromium_pwa": {"final_run_passed": 50, "final_run_total": 50, "repeat_count": 1, "all_passed": true},
+  "fault_campaigns": {"main_model_cases": 500000, "main_model_invariant_violations": 0, "orchard_model_cases": 50000, "orchard_model_invariant_violations": 0, "orchard_real_device_writes": 0, "orchard_personal_data_reads": 0, "orchard_backups_created": 0},
+  "swift_calculator": {"named_scenarios": 10, "deterministic_arithmetic_cases": 2000, "passed": true},
+  "swift_source_parse": "passed",
+  "javascript_syntax": "passed",
+  "workflow_yaml_parse": "passed",
+  "kernel_build_and_elf_structure": "passed",
+  "qemu_runtime_boot": "pending - qemu-system-aarch64 not installed in workspace",
+  "xcode_native_build_and_ui_tests": "pending - Xcode unavailable on Linux workspace",
+  "pwa_service_worker_offline_integration": "pending - localhost browser navigation blocked by administrator policy; test wired into CI",
+  "physical_phone_operations": "none"
+}

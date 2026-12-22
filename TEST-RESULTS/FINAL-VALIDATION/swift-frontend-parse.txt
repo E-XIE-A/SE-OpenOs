@@ -1,0 +1,1 @@
+Swift frontend syntax parse: PASS (no Xcode/SwiftUI type-check performed)

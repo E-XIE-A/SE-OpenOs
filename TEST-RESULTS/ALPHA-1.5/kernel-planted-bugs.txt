@@ -1,0 +1,17 @@
+CAUGHT injected failing test -> FAIL: selftest-512M (2.8s) | FAIL: injected failure (proves the runner notices)
+CAUGHT no preemption -> FAIL: selftest-512M (12.0s) | hang or missing output
+CAUGHT allocator reuses a live page -> FAIL: selftest-512M (1.3s) | FAIL: pages: all pages return to the pool
+CAUGHT pages not zeroed -> FAIL: selftest-512M (2.8s) | FAIL: pages: pages arrive zeroed, including reused ones
+CAUGHT double free accepted -> FAIL: selftest-512M (2.9s) | FAIL: pages: double free is rejected
+CAUGHT data executable -> FAIL: selftest-512M (2.9s) | FAIL: memory: running data is denied
+CAUGHT constants writable -> FAIL: selftest-512M (2.8s) | FAIL: memory: writing to constants is denied
+CAUGHT TLB not flushed on unmap -> FAIL: selftest-512M (2.8s) | FAIL: memory: unmap, remap and permission changes take effect at once
+CAUGHT no thread stack guard -> FAIL: overflow-thread (0.2s) | hang or missing output
+CAUGHT no boot stack guard -> FAIL: selftest-512M (2.9s) | FAIL: memory: stack guard pages are unmapped
+CAUGHT switch loses x25/x26 -> FAIL: selftest-512M (2.8s) | FAIL: threads: registers survive a voluntary yield
+CAUGHT interrupt loses x10/x11 -> FAIL: selftest-512M (2.3s) | FAIL: timer: 100 Hz clock is within 2 percent
+CAUGHT clock 10% slow -> FAIL: selftest-512M (3.0s) | FAIL: timer: 100 Hz clock is within 2 percent
+CAUGHT thread stacks leaked -> FAIL: selftest-512M (2.8s) | FAIL: threads: finished threads give back all their memory
+CAUGHT second CPU not parked -> FAIL: selftest-512M (3.1s) | KERNEL PANIC: [ok] virtual memory: 16 KiB psecond fault while reporting a fault (ELR 0xag40201888 FAR 0x9000018)es, code read-onl
+CAUGHT faults not reported -> FAIL: overflow-main (0.2s) | hang or missing output
+missed 0 of 16

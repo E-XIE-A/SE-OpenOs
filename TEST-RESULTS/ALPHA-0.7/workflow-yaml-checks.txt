@@ -1,0 +1,2 @@
+.github/workflows/build-ios-app.yml valid YAML; jobs: build-and-test
+.github/workflows/offline-validation.yml valid YAML; jobs: offline-validation

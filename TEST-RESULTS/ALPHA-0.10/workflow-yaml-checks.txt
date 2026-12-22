@@ -1,0 +1,3 @@
+PASS: .github/workflows/offline-validation.yml parsed with YAML BaseLoader.
+PASS: .github/workflows/build-ios-app.yml parsed with YAML BaseLoader.
+Note: YAML parsing does not execute GitHub Actions or validate remote runner behavior.

@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+*.pyc
+kernel/*.o
+kernel/kernel.map
+TEST-RESULTS/LOCAL-WINDOWS/
+kernel/user/*.o
+kernel/user/*.elf

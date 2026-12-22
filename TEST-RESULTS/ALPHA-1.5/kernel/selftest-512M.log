@@ -1,0 +1,39 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-1.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32625 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[ok] scheduler and 100 Hz timer
+PASS: pages: allocations are distinct and aligned
+PASS: pages: double free is rejected
+PASS: pages: bad address is rejected
+PASS: pages: kernel memory cannot be freed
+PASS: pages: every free page can be used, then alloc reports out of memory
+PASS: pages: pages arrive zeroed, including reused ones
+PASS: pages: thread creation fails cleanly with no memory
+PASS: pages: no page was handed out twice
+PASS: pages: all pages return to the pool
+PASS: memory: MMU is on with 16 KiB pages
+PASS: memory: allowed accesses work
+PASS: memory: writing to code is denied
+PASS: memory: writing to constants is denied
+PASS: memory: running data is denied
+PASS: memory: running constants is denied
+PASS: memory: null pointer access faults
+PASS: memory: stack guard pages are unmapped
+PASS: memory: unmap, remap and permission changes take effect at once
+      half a second: 50 ticks, 50 interrupts
+PASS: timer: 100 Hz clock is within 2 percent
+PASS: timer: ticks come from repeated interrupts
+PASS: timer: sleeping 10 ticks wakes on time
+PASS: threads: two that never yield both make progress
+PASS: threads: registers survive preemption
+PASS: threads: registers survive a voluntary yield
+PASS: threads: yielding threads all finish
+PASS: threads: 100 can be created and joined in turn
+PASS: threads: a full thread table is reported, not overrun
+PASS: threads: finished threads give back all their memory
+PASS: second CPU: starts, parks and leaves kernel memory alone
+SELFTEST: 29 passed, 0 failed
+RESULT: PASS

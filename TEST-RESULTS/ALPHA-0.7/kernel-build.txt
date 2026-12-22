@@ -1,0 +1,9 @@
+make: Entering directory '/mnt/data/SE-OpenOS-Engineering-Lab-0.7/kernel'
+rm -f start.o kernel.o kernel.elf
+make: Leaving directory '/mnt/data/SE-OpenOS-Engineering-Lab-0.7/kernel'
+make: Entering directory '/mnt/data/SE-OpenOS-Engineering-Lab-0.7/kernel'
+clang --target=aarch64-none-elf -ffreestanding -fno-pic -c start.S -o start.o
+clang --target=aarch64-none-elf -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -mgeneral-regs-only -O2 -Wall -Wextra -Werror -c kernel.c -o kernel.o
+ld.lld -T linker.ld -nostdlib start.o kernel.o -o kernel.elf
+make: Leaving directory '/mnt/data/SE-OpenOS-Engineering-Lab-0.7/kernel'
+kernel/kernel.elf: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, not stripped

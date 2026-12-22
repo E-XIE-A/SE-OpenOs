@@ -1,0 +1,45 @@
+name: SEOpenOS
+options:
+  bundleIdPrefix: org.seopenos
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  SEOpenOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources/SEOpenOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.seopenos.mobile
+        PRODUCT_NAME: SEOpenOS
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: SE OpenOS
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+  SEOpenOSUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Tests/SEOpenOSUITests
+    dependencies:
+      - target: SEOpenOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.seopenos.mobile.uitests
+        PRODUCT_NAME: SEOpenOSUITests
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  SEOpenOS:
+    build:
+      targets:
+        SEOpenOS: all
+    test:
+      config: Debug
+      targets:
+        - SEOpenOSUITests

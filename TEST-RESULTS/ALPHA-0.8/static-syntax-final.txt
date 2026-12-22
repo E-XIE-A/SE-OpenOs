@@ -1,0 +1,1 @@
+PASS: JS and shell syntax

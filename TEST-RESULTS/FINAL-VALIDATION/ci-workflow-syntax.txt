@@ -1,0 +1,2 @@
+.github/workflows/offline-validation.yml: YAML parsed; 7 embedded shell scripts passed bash -n
+.github/workflows/build-ios-app.yml: YAML parsed; 8 embedded shell scripts passed bash -n

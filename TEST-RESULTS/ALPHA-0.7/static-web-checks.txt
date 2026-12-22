@@ -1,0 +1,3 @@
+ui-pwa/manifest.webmanifest: valid manifest
+install-site/manifest.webmanifest: valid manifest
+Install site matches tested PWA source.

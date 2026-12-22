@@ -1,0 +1,132 @@
+name: Build and test SE OpenOS native iOS app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    # macOS 26 currently includes Xcode 26.6 and iOS 26.2/26.4/26.5 runtimes.
+    # The selected simulator is a general iOS test target, not an A13/SE2 emulator.
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Select and report the runner's default Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEVELOPER_DIR="$(xcode-select -p)"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      - name: Run platform-independent native calculator tests
+        working-directory: .
+        run: bash native-ios/run-calculator-smoke.sh
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: native-ios
+        run: xcodegen generate --spec project.yml
+
+      - name: Select an installed iPhone simulator
+        id: simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PYCODE' >> "$GITHUB_OUTPUT"
+          import json, subprocess, sys
+          listing = json.loads(subprocess.check_output(
+              ["xcrun", "simctl", "list", "devices", "available", "--json"], text=True
+          ))
+          devices = []
+          for runtime, entries in listing.get("devices", {}).items():
+              if not runtime.startswith("com.apple.CoreSimulator.SimRuntime.iOS-"):
+                  continue
+              for device in entries:
+                  if device.get("isAvailable") and device.get("name", "").startswith("iPhone"):
+                      devices.append((device["name"], runtime, device["udid"]))
+          preference = {"iPhone 16e": 0, "iPhone 17": 1, "iPhone 17 Pro": 2}
+          devices.sort(key=lambda item: (preference.get(item[0], 99), item[1]))
+          if not devices:
+              print("No available iPhone simulator was found", file=sys.stderr)
+              sys.exit(1)
+          name, runtime, udid = devices[0]
+          print(f"udid={udid}")
+          print(f"name={name}")
+          print(f"runtime={runtime}")
+          print(f"Selected {name} ({runtime}). This validates a generic iOS runtime only; it is not an iPhone SE 2/A13/iOS 16.5 emulator.")
+          PYCODE
+
+      - name: Boot simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEVICE_ID="${{ steps.simulator.outputs.udid }}"
+          xcrun simctl boot "$DEVICE_ID" 2>/dev/null || true
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+
+      - name: Run native UI tests
+        working-directory: native-ios
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build-test
+          xcodebuild test \
+            -project SEOpenOS.xcodeproj \
+            -scheme SEOpenOS \
+            -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}" \
+            -parallel-testing-enabled NO \
+            -resultBundlePath build-test/SEOpenOS.xcresult \
+            -derivedDataPath build-test/DerivedData
+
+      - name: Build unsigned iOS device app (build only; not installable as-is)
+        working-directory: native-ios
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project SEOpenOS.xcodeproj \
+            -scheme SEOpenOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build-device \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package clearly labeled unsigned development artifact
+        working-directory: native-ios
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_PATH="build-device/Build/Products/Release-iphoneos/SEOpenOS.app"
+          test -d "$APP_PATH"
+          mkdir -p package/Payload
+          cp -R "$APP_PATH" package/Payload/SEOpenOS.app
+          (cd package && /usr/bin/zip -qry ../SEOpenOS-unsigned-DEVELOPMENT-ONLY.ipa Payload)
+          shasum -a 256 SEOpenOS-unsigned-DEVELOPMENT-ONLY.ipa > SEOpenOS-unsigned-DEVELOPMENT-ONLY.ipa.sha256
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP_PATH/Info.plist"
+
+      - name: Upload app and test result bundles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SEOpenOS-native-validation
+          path: |
+            native-ios/SEOpenOS-unsigned-DEVELOPMENT-ONLY.ipa
+            native-ios/SEOpenOS-unsigned-DEVELOPMENT-ONLY.ipa.sha256
+            native-ios/build-test/SEOpenOS.xcresult
+          if-no-files-found: warn

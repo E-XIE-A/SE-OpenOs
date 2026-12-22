@@ -1,0 +1,8 @@
+safety-lab.html: 1 inline script(s) syntax PASS
+device-readiness.html: 1 inline script(s) syntax PASS
+ui-pwa/app.js: syntax PASS
+ui-pwa/sw.js: syntax PASS
+ui-pwa/manifest.webmanifest: JSON parse PASS
+.github/workflows/build-ios-app.yml: YAML parse PASS
+.github/workflows/offline-validation.yml: YAML parse PASS
+native-ios/project.yml: YAML parse PASS

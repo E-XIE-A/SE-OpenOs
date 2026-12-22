@@ -1,0 +1,3 @@
+Missing tool: qemu-system-aarch64. See kernel/install-qemu-deps-ubuntu.sh
+QEMU runner exit status: 2
+qemu-system-aarch64 is not installed in this workspace; runtime boot is pending Ubuntu/GitHub runner.

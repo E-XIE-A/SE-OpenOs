@@ -1,0 +1,26 @@
+{
+  "ok": false,
+  "stage": "SAFE_STOP",
+  "code": "NATIVE_OPENOS_PACKAGE_NOT_BUILT",
+  "message": "No verified native SE OpenOS IPA or rootless package exists yet. The PWA is not a native system interface.",
+  "events": [
+    "Simulation started. All device, USB and installer state is synthetic.",
+    "Privacy policy verified: no backup, user-data read/export, erase, restore, flash, or real USB.",
+    "Virtual USB presence simulated. No physical USB bus was queried.",
+    "Mock identity: iPhone12,8; A13 Bionic; arm64e; iOS 16.5.",
+    "Target identity gate passed: iPhone12,8 / A13 Bionic / arm64e.",
+    "Compatibility gate passed for the documented iOS 16.5 TrollInstallerX \u2192 TrollStore \u2192 Dopamine route. Current broad Dopamine version support is not a promise of this TrollStore route beyond 16.6.1.",
+    "Preflight gate passed. Battery/storage limits are project heuristics, not vendor requirements.",
+    "Jailbreak state modeled only. No exploit code was run.",
+    "SAFE STOP: NATIVE_OPENOS_PACKAGE_NOT_BUILT \u2014 No verified native SE OpenOS IPA or rootless package exists yet. The PWA is not a native system interface."
+  ],
+  "simulated_state": [
+    "privacy policy locked",
+    "virtual USB present",
+    "target identity verified",
+    "jailbreak route compatible (research model)",
+    "preflight passed",
+    "Dopamine jailbreak state modeled (not executed)"
+  ],
+  "real_device_changes": []
+}

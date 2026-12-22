@@ -1,0 +1,18 @@
+.............................................F.. [ 48%]
+..................................................                                                  [100%]
+=================================== FAILURES ===================================
+______ test_offline_ci_runs_repeated_regressions_campaigns_and_qemu_boot _______
+
+    def test_offline_ci_runs_repeated_regressions_campaigns_and_qemu_boot():
+        workflow = (ROOT / ".github/workflows/offline-validation.yml").read_text()
+        assert "runs-on: ubuntu-latest" in workflow
+        assert "for run in 1 2 3 4 5" in workflow
+        assert "simulator.py campaign 100000" in workflow
+        assert "orchard_simulator.py --campaign 10000" in workflow
+>       assert "qemu-system-aarch64" in workflow
+E       AssertionError: assert 'qemu-system-aarch64' in 'name: SE OpenOS offline regression and AArch64 boot validation\n\non:\n  workflow_dispatch:\n  push:\n    branches: [... path: |\n            TEST-RESULTS/GITHUB-ACTIONS/\n            kernel/kernel.elf\n          if-no-files-found: warn\n'
+
+tests/test_release_artifacts.py:85: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_release_artifacts.py::test_offline_ci_runs_repeated_regressions_campaigns_and_qemu_boot - AssertionError: assert 'qemu-system-aarch64' in 'name: SE OpenOS offline regression and AArch64 boot validation\n\non:\n  workflow_dispatch:\n  push:\n    branches: [... path: |\n            TEST-RESULTS/GITHUB-ACTIONS/\n            kernel/kernel.elf\n          if-no-files-found: warn\n'
+1 failed, 97 passed, 69 subtests passed in 1.46s

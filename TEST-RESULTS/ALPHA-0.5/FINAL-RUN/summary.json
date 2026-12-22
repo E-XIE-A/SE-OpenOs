@@ -1,0 +1,82 @@
+{
+  "release": "SE OpenOS Engineering Lab 0.5",
+  "device_target": {
+    "model": "iPhone SE (2nd generation, 2020)",
+    "product_type": "iPhone12,8",
+    "chip": "A13 Bionic",
+    "ios_target": "16.5"
+  },
+  "pytest": {
+    "runs": 5,
+    "per_run": "86 passed, 69 subtests passed",
+    "all_runs_passed": true,
+    "log_files": [
+      "pytest-final-1.txt",
+      "pytest-final-2.txt",
+      "pytest-final-3.txt",
+      "pytest-final-4.txt",
+      "pytest-final-5.txt"
+    ]
+  },
+  "pwa_browser": {
+    "repeats": 5,
+    "passed": 235,
+    "total": 235,
+    "all_passed": true,
+    "checks_per_repeat": 47,
+    "runtime_errors": 0,
+    "external_requests": 0,
+    "tested_viewports": [
+      320,
+      375,
+      390,
+      430
+    ]
+  },
+  "main_fault_campaign": {
+    "iterations": 500000,
+    "seeds": [
+      20261271,
+      20261272,
+      20261273,
+      20261274,
+      20261275
+    ],
+    "invariant_violations": 0
+  },
+  "orchard_fault_campaign": {
+    "iterations": 50000,
+    "seeds": [
+      20261391,
+      20261392,
+      20261393,
+      20261394,
+      20261395
+    ],
+    "invariant_violations": 0,
+    "real_device_writes": 0,
+    "personal_data_reads": 0,
+    "backups_created": 0
+  },
+  "kernel": {
+    "build": "PASS",
+    "elf": "ELF64 little-endian AArch64 ET_EXEC",
+    "entry": "0x40080000",
+    "segments": "executable .text, read-only .rodata, zero-fill .bss",
+    "qemu_boot": "NOT RUN: qemu-system-aarch64 unavailable in this environment"
+  },
+  "native_ios": {
+    "swift_syntax_parse": "PASS",
+    "ui_test_source_cases": 9,
+    "xcode_build": "NOT RUN: xcodebuild/iOS SDK unavailable in this environment",
+    "simulator_ui_tests": "NOT RUN: requires macOS Xcode runner"
+  },
+  "device_safety": {
+    "physical_device_connected": false,
+    "real_device_writes": 0,
+    "personal_data_reads": 0,
+    "backups_created": 0,
+    "physical_install": "BLOCKED"
+  },
+  "scope": "Local source, browser and synthetic fault-model tests only. Does not validate an A13 boot, iPhone firmware, exploit behavior, real USB, physical device recovery, or a no-brick guarantee."
+}

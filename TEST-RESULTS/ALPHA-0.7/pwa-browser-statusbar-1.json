@@ -1,0 +1,319 @@
+{
+  "suite": "SE OpenOS PWA Chromium interaction smoke suite",
+  "repeat_count": 1,
+  "passed": 50,
+  "total": 50,
+  "all_passed": true,
+  "runs": [
+    {
+      "run": 1,
+      "passed": 50,
+      "total": 50,
+      "checks": [
+        {
+          "name": "document title",
+          "passed": true,
+          "detail": "SE OpenOS"
+        },
+        {
+          "name": "lock screen appears on launch",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "installed layout fills viewport",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "no fake physical home button is drawn",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "no fake home indicator is drawn",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "unlock opens home screen",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "launch app phone",
+          "passed": true,
+          "detail": "SE OPENOS \u00b7 MOBILE EDITION\nEnter number\nDial pad\n1\n2\n3\n4\n5\n6\n7\n8\n9\n*\n0\n#\n\u260e\n\u232b\nFav"
+        },
+        {
+          "name": "launch app messages",
+          "passed": true,
+          "detail": "SE OPENOS \u00b7 MOBILE EDITION\nMessages \u00b7 Demo chat\nHey! Welcome to your new phone O"
+        },
+        {
+          "name": "launch app browser",
+          "passed": true,
+          "detail": "SE OPENOS \u00b7 MOBILE EDITION\nSE Search\n\nOpenOS local browser demo\n\nGo\nWelcome to t"
+        },
+        {
+          "name": "launch app music",
+          "passed": true,
+          "detail": "SE OPENOS \u00b7 MOBILE EDITION\n\u266b\nOpenOS Radio\n\nDemo player \u00b7 no audio stream\n\n\u25b6 Play"
+        },
+        {
+          "name": "launch app photos",
+          "passed": true,
+          "detail": "SE OPENOS \u00b7 MOBILE EDITION\nPhotos\n4 items\n\ud83c\udfde\ufe0f\n\ud83c\udf05\n\ud83c\udf3f\n\ud83c\udf0c\nOpen camera\n\nSample gallery. "
+        },
+        {
+          "name": "launch app camera",
+          "passed": true,
+          "detail": "SE OPENOS \u00b7 MOBILE EDITION\n\u25c9\nCamera preview\nCamera hardware is not connected\n\u25cf\nT"
+        },
+        {
+          "name": "launch app settings",
+          "passed": true,
+          "detail": "SE OPENOS \u00b7 MOBILE EDITION\nDevice profile\niPhone SE (2nd generation) \u00b7 2020\nA13 "
+        },
+        {
+          "name": "launch app files",
+          "passed": true,
+          "detail": "SE OPENOS \u00b7 MOBILE EDITION\nFiles\n\uff0b New file\n\ud83d\udcc4 readme.txt\nOpen\n\ud83d\udcc4 project-plan.txt"
+        },
+        {
+          "name": "launch app notes",
+          "passed": true,
+          "detail": "SE OPENOS \u00b7 MOBILE EDITION\nNotes\nSave note\n\nHeld in memory for this session only"
+        },
+        {
+          "name": "launch app calendar",
+          "passed": true,
+          "detail": "SE OPENOS \u00b7 MOBILE EDITION\nDecember 2026\nS\nM\nT\nW\nT\nF\nS\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n1"
+        },
+        {
+          "name": "launch app clock",
+          "passed": true,
+          "detail": "SE OPENOS \u00b7 MOBILE EDITION\nCURRENT TIME\n02:07:09 AM\nMonday, December 21\nStopwatc"
+        },
+        {
+          "name": "launch app store",
+          "passed": true,
+          "detail": "SE OPENOS \u00b7 MOBILE EDITION\nOpenOS App Catalog\n\nA local catalog of planned applic"
+        },
+        {
+          "name": "launch app calculator",
+          "passed": true,
+          "detail": "SE OPENOS \u00b7 MOBILE EDITION\nCALCULATOR\n0\nC\n\u00f7\n\u00d7\n\u232b\n7\n8\n9\n\u2212\n4\n5\n6\n+\n1\n2\n3\n=\n0\n.\n\u00b1"
+        },
+        {
+          "name": "launch app weather",
+          "passed": true,
+          "detail": "SE OPENOS \u00b7 MOBILE EDITION\n\u2600\ufe0f\n72\u00b0\nDemo forecast\n\nWeather data is illustrative, n"
+        },
+        {
+          "name": "launch app contacts",
+          "passed": true,
+          "detail": "SE OPENOS \u00b7 MOBILE EDITION\nContacts\n2 demo entries\n\ud83d\udc64 Alex Morgan\n555-0101\nCall\n\ud83d\udc64"
+        },
+        {
+          "name": "launch app about",
+          "passed": true,
+          "detail": "SE OPENOS \u00b7 MOBILE EDITION\n\u25c8\nSE OpenOS\nAlpha 0.7 \u00b7 Installable interface\nHardwar"
+        },
+        {
+          "name": "home search entry point exists",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "search overlay opens",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "search filters to calculator",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "search result launches app",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "notes save reports success",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "notes do not persist after fresh load",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "calculator 2 + 3",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "calculator handles divide by zero",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "create virtual file",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "save virtual file",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "control center opens",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "Bluetooth toggle is simulated",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "notification center opens",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "clear notifications",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "phone app does not place calls",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "browser demo does not send queries",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "camera creates demo-only photo",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "wallpaper switch",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "clear session content",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "power-off screen appears",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "power-on returns to lock screen",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "no persistent localStorage API",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "no persistent sessionStorage API",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "no IndexedDB API",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "no personal-data APIs",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "no external network requests",
+          "passed": true,
+          "detail": "[]"
+        },
+        {
+          "name": "no browser runtime errors",
+          "passed": true,
+          "detail": "[]"
+        },
+        {
+          "name": "responsive layout has no horizontal overflow",
+          "passed": true,
+          "detail": "[{\"width\": 320, \"height\": 568, \"passed\": true, \"metrics\": {\"bodyClient\": 320, \"bodyScroll\": 320, \"screenClient\": 320, \"screenScroll\": 320, \"deviceWidth\": 320}}, {\"width\": 375, \"height\": 667, \"passed\": true, \"metrics\": {\"bodyClient\": 375, \"bodyScroll\": 375, \"screenClient\": 375, \"screenScroll\": 375, \"deviceWidth\": 375}}, {\"width\": 390, \"height\": 844, \"passed\": true, \"metrics\": {\"bodyClient\": 390, \"bodyScroll\": 390, \"screenClient\": 390, \"screenScroll\": 390, \"deviceWidth\": 390}}, {\"width\": 430, \"height\": 932, \"passed\": true, \"metrics\": {\"bodyClient\": 430, \"bodyScroll\": 430, \"screenClient\": 430, \"screenScroll\": 430, \"deviceWidth\": 430}}]"
+        }
+      ],
+      "errors": [],
+      "external_requests": [],
+      "layout": [
+        {
+          "width": 320,
+          "height": 568,
+          "passed": true,
+          "metrics": {
+            "bodyClient": 320,
+            "bodyScroll": 320,
+            "screenClient": 320,
+            "screenScroll": 320,
+            "deviceWidth": 320
+          }
+        },
+        {
+          "width": 375,
+          "height": 667,
+          "passed": true,
+          "metrics": {
+            "bodyClient": 375,
+            "bodyScroll": 375,
+            "screenClient": 375,
+            "screenScroll": 375,
+            "deviceWidth": 375
+          }
+        },
+        {
+          "width": 390,
+          "height": 844,
+          "passed": true,
+          "metrics": {
+            "bodyClient": 390,
+            "bodyScroll": 390,
+            "screenClient": 390,
+            "screenScroll": 390,
+            "deviceWidth": 390
+          }
+        },
+        {
+          "width": 430,
+          "height": 932,
+          "passed": true,
+          "metrics": {
+            "bodyClient": 430,
+            "bodyScroll": 430,
+            "screenClient": 430,
+            "screenScroll": 430,
+            "deviceWidth": 430
+          }
+        }
+      ]
+    }
+  ],
+  "scope": "Browser UI simulation only. No external network, USB, personal data, or physical phone access."
+}

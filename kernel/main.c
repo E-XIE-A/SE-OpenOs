@@ -1,0 +1,47 @@
+/* SE OpenOS generic AArch64 QEMU-virt kernel. NOT an iPhone kernel: never flash it. */
+#include "kernel.h"
+
+static struct boot_info info;
+
+static void overflow_thread(void *arg) { (void)arg; crash_overflow(); }
+
+void kernel_main(void) {
+    uart_init();
+    trap_init();
+    kprintf("\nSE OpenOS generic AArch64 kernel\nBuild: alpha-" OPENOS_VERSION "\n");
+    kprintf("This is a generic QEMU kernel, not iPhone firmware.\n");
+    if (!fdt_read(P2V(RAM_BASE), &info)) panic("no valid device tree at 0x%lx", RAM_BASE);
+    if (info.ram_base != RAM_BASE) panic("unexpected RAM base 0x%lx", info.ram_base);
+
+    pmm_init(info.ram_base, info.ram_size, V2P((uintptr_t)__kernel_end));
+    kprintf("[ok] memory: %lu MiB, %lu pages free\n", info.ram_size >> 20, pmm_free_count());
+    vmm_init(info.ram_base, pmm_total() * PAGE_SIZE);
+    kprintf("[ok] virtual memory: 16 KiB pages, code read-only, data no-execute\n");
+    sched_init();
+    proc_init();
+    timer_init();
+    irq_enable();
+    kprintf("[ok] scheduler and %u Hz timer\n", TICK_HZ);
+
+    kprintf("[ok] processes: up to %d, %lu KiB each\n", MAX_PROCS, PROC_PAGE_LIMIT * PAGE_SIZE / 1024);
+
+    const char *mode = info.bootargs;
+    if (streq(mode, "test=all")) {
+        int failures = selftest_run();
+        kprintf("RESULT: %s\n", failures ? "FAIL" : "PASS");
+        power_off();
+    } else if (streq(mode, "test=fault")) {
+        *(volatile uint64_t *)0xdead0000UL = 1;
+    } else if (streq(mode, "test=undefined")) {
+        __asm__ volatile("udf #0");
+    } else if (streq(mode, "test=overflow")) {
+        crash_overflow();
+    } else if (streq(mode, "test=thread-overflow")) {
+        thread_join(thread_create("deep", overflow_thread, NULL));
+    } else if (streq(mode, "test=panic")) {
+        panic("requested by the test runner");
+    } else if (mode[0]) {
+        panic("unknown boot argument '%s'", mode);
+    }
+    console_run();
+}

@@ -1,0 +1,18 @@
+{
+  "invariant_violations": 0,
+  "iterations_completed": 1000,
+  "iterations_requested": 1000,
+  "outcome_codes": {
+    "BATTERY_POLICY_GATE": 4,
+    "HARDWARE_MISMATCH": 180,
+    "INVALID_IOS_VERSION": 4,
+    "NATIVE_OPENOS_PACKAGE_NOT_BUILT": 2,
+    "SIMULATED_DISCONNECT": 166,
+    "TROLLINSTALLERX_VERSION_UNSUPPORTED": 1,
+    "VIRTUAL_DEVICE_NOT_PRESENT": 89,
+    "WRONG_DEVICE": 554
+  },
+  "scope": "synthetic model only; not physical iPhone, USB, exploit, or firmware testing",
+  "seed": 20261220,
+  "violation_examples": []
+}

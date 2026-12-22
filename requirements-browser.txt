@@ -1,0 +1,2 @@
+# Optional browser test dependency; install separately from the Windows Python suite.
+playwright>=1.48,<2
