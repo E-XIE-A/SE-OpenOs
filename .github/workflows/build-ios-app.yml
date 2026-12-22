@@ -66,7 +66,7 @@ jobs:
           print(f"udid={udid}")
           print(f"name={name}")
           print(f"runtime={runtime}")
-          print(f"Selected {name} ({runtime}). This validates a generic iOS runtime only; it is not an iPhone SE 2/A13/iOS 16.5 emulator.")
+          print(f"Selected {name} ({runtime}). This validates a generic iOS runtime only; it is not an iPhone SE 2/A13/iOS 16.5 emulator.", file=sys.stderr)
           PYCODE
 
       - name: Boot simulator
