@@ -1,6 +1,6 @@
 """Plant one bug at a time in a temporary copy of the kernel; the QEMU tests must catch each one.
 
-Needs clang, lld, make and QEMU. Run: python3 tests/kernel_planted_bugs.py
+Needs clang, lld, make and QEMU. Run: python3 tests/kernel_planted_bugs.py [words in a name...]
 """
 import shutil,subprocess,sys,tempfile
 from pathlib import Path
@@ -47,7 +47,9 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("address space leaked on exit","proc.c","    uvm_destroy(p->root, asid_of(p));\n    irq_save();","    irq_save();"),
 ("user code can read the timer","entry.S","    msr  cntkctl_el1, xzr","    mov  x0, #3\n    msr  cntkctl_el1, x0"),
 ("user code can use cache ops","entry.S",(" | 1 << 26)","=(1 | 1 << 2 "),(" )","=(1 | 1 << 26 | 1 << 2 ")),
-("floating point left on","entry.S","    msr  cpacr_el1, xzr","    mov  x0, #(3 << 20)\n    msr  cpacr_el1, x0")]
+("floating point left on","entry.S","    msr  cpacr_el1, xzr","    mov  x0, #(3 << 20)\n    msr  cpacr_el1, x0"),
+("kill just before a sleep is slept through","proc.c","    if (!p->killed) thread_sleep(n);","    irq_restore(flags); thread_yield(); thread_sleep(p ? n : 0);")]
+if sys.argv[1:]: M=[m for m in M if any(w in m[0] for w in sys.argv[1:])]
 missed=0
 for name,f,a,b in M:
     shutil.rmtree(W,ignore_errors=True); shutil.copytree(SRC,W,ignore=shutil.ignore_patterns('TEST-RESULTS','native-ios'))

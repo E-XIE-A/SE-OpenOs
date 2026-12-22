@@ -301,6 +301,12 @@ static int64_t sys_info(struct process *p, uint64_t out) {
                               t.cpu_us, p->syscalls, t.switches };
     return uvm_copy_out(p->root, out, &info, sizeof info) ? 0 : E_FAULT;
 }
+static int64_t sys_sleep(struct process *p, uint64_t n) {
+    uint64_t flags = irq_save();            /* a kill that arrived just before this must not be slept through */
+    if (!p->killed) thread_sleep(n);
+    irq_restore(flags);
+    return 0;
+}
 
 int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3) {
     (void)a3;
@@ -310,7 +316,7 @@ int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2, uin
     case SYS_WRITE:  return sys_write(p, a0, a1, a2);
     case SYS_GETPID: return (int64_t)p->pid;
     case SYS_YIELD:  thread_yield(); return 0;
-    case SYS_SLEEP:  thread_sleep(a0); return 0;
+    case SYS_SLEEP:  return sys_sleep(p, a0);
     case SYS_TICKS:  return (int64_t)ticks();
     case SYS_SPAWN:  return sys_spawn(p, a0, a1);
     case SYS_WAIT:   return proc_wait(a0, p->pid);
