@@ -2,6 +2,7 @@
 #include "kernel.h"
 #include "file.h"
 #include "screen.h"
+#include "net.h"
 
 static int passed, failed;
 static void check(bool ok, const char *name) {
@@ -378,6 +379,7 @@ int selftest_run(void) {
     selftest_ipc();
     test_storage(check);
     selftest_gfx(check);
+    selftest_net(check);
 #ifdef INJECT_TEST_FAILURE
     check(false, "injected failure (proves the runner notices)");
 #endif

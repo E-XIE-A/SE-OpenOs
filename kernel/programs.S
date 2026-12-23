@@ -29,5 +29,10 @@ PROGRAM init
 PROGRAM service
 PROGRAM ipctest
 PROGRAM fstest
+PROGRAM ping
+PROGRAM fetch
+PROGRAM serve
+PROGRAM netstat
+PROGRAM nettest
 .section .rodata.table, "a"
     .quad 0, 0, 0

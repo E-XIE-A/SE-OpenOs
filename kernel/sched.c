@@ -23,7 +23,7 @@ extern char thread_trampoline[];
 static void schedule(void) {
     uint64_t now = ticks();
     for (int i = 0; i < MAX_THREADS; i++)
-        if (threads[i].state == SLEEPING && now >= threads[i].wake) threads[i].state = READY;
+        if ((threads[i].state == SLEEPING || (threads[i].state == BLOCKED && threads[i].wake)) && now >= threads[i].wake) threads[i].state = READY;
     int next = -1;
     for (int n = 1; n <= MAX_THREADS; n++) {
         int i = (current + n) % MAX_THREADS;
@@ -116,8 +116,10 @@ void thread_join(int id) {
     for (unsigned i = 0; i <= STACK_PAGES; i++)
         if (pmm_free(V2P(region) + i * PAGE_SIZE) != PMM_OK) panic("thread stack freed twice");
 }
-void thread_block(const void *channel) {
+void thread_block(const void *channel) { thread_block_until(channel, 0); }
+void thread_block_until(const void *channel, uint64_t tick) {
     threads[current].channel = channel;
+    threads[current].wake = tick;
     threads[current].state = BLOCKED;
     schedule();
     threads[current].channel = NULL;

@@ -37,4 +37,9 @@ void virtq_notify(struct virtq *q);
 /* DONE: request id has finished and its descriptors are free again; len is never more than the
  * device was allowed to write. BROKEN: the device broke the rules; reset it. */
 enum virtq_result virtq_poll(struct virtq *q, uint32_t *id, uint32_t *len);
+/* Interrupts are off unless asked for. After switching them on, poll once more. */
+void virtq_interrupts(struct virtq *q, bool on);
+bool virtq_waiting(struct virtq *q);         /* would virtq_poll find something? */
+uint32_t virtio_irq(const struct virtio_dev *d);            /* number for irq_attach */
+void virtio_quiet(struct virtio_dev *d);    /* the interrupt has been noticed */
 #endif

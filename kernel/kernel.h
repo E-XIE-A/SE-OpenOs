@@ -111,6 +111,7 @@ void enter_user(struct trapframe *frame) __attribute__((noreturn));
 /* timer.c */
 void timer_init(void);
 void irq_handler(struct trapframe *frame);
+void irq_attach(uint32_t id, void (*handler)(void));    /* for a device; the handler must quiet it */
 uint64_t ticks(void);
 uint64_t timer_irqs(void);
 void timer_pause(void);                    /* wait about 20 ms with interrupts masked; panic only */
@@ -127,6 +128,7 @@ void thread_sleep(uint64_t n);
 void thread_exit(void) __attribute__((noreturn));
 void thread_join(int id);
 void thread_block(const void *channel);    /* call with interrupts masked; recheck the condition and the kill flag before and after */
+void thread_block_until(const void *channel, uint64_t tick);   /* the same, but at the latest until that tick; 0 = no limit */
 void thread_wake(const void *channel);
 void thread_interrupt(int id);             /* end a sleep or block early, and refuse all later sleeps */
 void thread_drop_user(void);               /* stop using the current user address space */

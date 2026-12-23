@@ -166,7 +166,7 @@ static bool start(void) {
     return true;
 }
 bool kbd_init(void) {
-    vmm_map(SLOTS, VM_DEVICE);
+    if (!vmm_mapped(SLOTS)) vmm_map(SLOTS, VM_DEVICE);     /* mapping again would briefly take it from other drivers */
     for (int i = 0; i < SLOT_N; i++) {
         base = SLOT(i);
         if (REG(MAGIC) != 0x74726976 || REG(VERSION) != 2 || REG(DEVICE) != 18 || !has_letter_keys()) continue;

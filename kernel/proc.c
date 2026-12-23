@@ -1,6 +1,7 @@
 /* User processes: one thread and one private address space each. */
 #include "handle.h"
 #include "file.h"
+#include "net.h"
 
 enum proc_state { FREE, LOADING, RUNNING, ZOMBIE };
 #define ORPHAN UINT64_MAX
@@ -498,6 +499,6 @@ int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2, uin
     case SYS_FOREGROUND: return sys_foreground(p, a0);
     case SYS_OPEN: case SYS_LIST: case SYS_REMOVE: case SYS_MKDIR: case SYS_RENAME: case SYS_STAT:
                      return file_syscall(nr, a0, a1, a2);
-    default:         return E_NOSYS;
+    default:         return nr >= SYS_NET_CONNECT && nr <= SYS_NET_LIST ? net_syscall(p, p->pid, nr, a0, a1, a2, a3) : E_NOSYS;
     }
 }
