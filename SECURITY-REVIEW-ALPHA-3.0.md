@@ -17,6 +17,7 @@ This is a self-review by Claude, who also wrote the code. The independent review
 | Only the monitor that is part of the kernel may stop other programs | A file on the disk with the same name was refused |
 | Messages show the sender the kernel knows, are limited in number and cannot contain control characters | Each tried |
 | A damaged settings file does no harm | Random bytes and wrong values |
+| On Windows the app keeps the disk locked while QEMU runs, because QEMU does not | On real Windows |
 | Names from the disk cannot become shell commands when the launcher or file manager opens them | A file called `a b;c 'd` |
 | The library for commands notices damage to its memory | Eight kinds of damage |
 | The Windows app checks its files, refuses a damaged disk and keeps a backup before it replaces one | Each tried, also with odd names and folders, and with a full disk |
