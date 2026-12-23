@@ -11,6 +11,9 @@ import threading
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).parent))
+from screen_qemu import type_into  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "TEST-RESULTS" / "WINDOWS"
 
@@ -35,8 +38,7 @@ class Launcher:
 
     def type(self, line: str, expect: str, seconds: float = 30) -> None:
         start = len(self.text)
-        self.process.stdin.write(line.encode() + b"\n")      # QEMU drops a piped carriage return
-        self.process.stdin.flush()
+        type_into(self.process.stdin, line.encode() + b"\r")
         self.wait_for(expect, seconds, start)
 
     def close(self) -> None:

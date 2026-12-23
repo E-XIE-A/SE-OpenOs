@@ -177,7 +177,7 @@ def boot(qemu, s, elf, timeout, disk=None):
     for line in s["send"]:                          # type only when a prompt is waiting
         if line == CTRL_C or isinstance(line, bytes):   # except Ctrl+C and bytes, which go to a running program
             time.sleep(0.5)
-            proc.stdin.write(b"\x03" if line == CTRL_C else screen_qemu.typed(line))
+            screen_qemu.type_into(proc.stdin, b"\x03" if line == CTRL_C else line)
             proc.stdin.flush()
             continue
         index += 1
@@ -186,7 +186,7 @@ def boot(qemu, s, elf, timeout, disk=None):
                     or prompts() < index:
                 problems.append(f"no prompt before sending {line[:20]!r}")
                 break
-        proc.stdin.write(screen_qemu.typed(line.encode() + b"\r"))
+        screen_qemu.type_into(proc.stdin, line.encode() + b"\r")
         proc.stdin.flush()
     try:
         code = proc.wait(timeout=5 if problems else timeout)
