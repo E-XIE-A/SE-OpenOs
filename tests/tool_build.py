@@ -6,7 +6,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,10 +22,12 @@ def names(root=ROOT):
 
 
 class Programs:
-    def __init__(self, folder: Path, only=None):
-        self.folder = folder
-        gcc = shutil.which("gcc")
-        source = folder / "source"
+    """Each program is built when it is first used."""
+
+    def __init__(self, folder: Path):
+        self.folder, self.built = folder, set()
+        self.gcc = shutil.which("gcc")
+        source, real = folder / "source", folder / "source-real-heap"
         shutil.copytree(ROOT / "kernel" / "user", source / "user", ignore=shutil.ignore_patterns("*.o", "*.elf"))
         for header in (ROOT / "kernel").glob("*.h"):
             shutil.copy(header, source)
@@ -35,24 +36,27 @@ class Programs:
                                 r"int64_t host_syscall(\1);\n#define syscall4 host_syscall\n", api.read_text())
         assert changed == 1, "openos.h has a new shape: look at tests/tool_build.py"
         api.write_text(text)
-        real_heap = (source / "user" / "lib" / "tool_heap.h").read_text()
-        host = folder / "host.o"
-        subprocess.run([gcc, "-O1", "-g", "-w", "-fsanitize=address,undefined", "-include", "string.h", "-c", str(ROOT / "tests" / "tool_host.c"), "-o", str(host)], check=True)
+        shutil.copytree(source, real)
+        shutil.copy(ROOT / "tests" / "tool_host_heap.h", source / "user" / "lib" / "tool_heap.h")
+        self.compile("-w", "-include", "string.h", "-c", ROOT / "tests" / "tool_host.c", "-o", folder / "host.o")
 
-        def build(name):
-            where = source / "user" / (f"{name}.c" if name in BUILT_IN else f"bin/{name}.c")
-            subprocess.run([gcc, *FLAGS, "-Dmain=program_main", str(where), str(host), "-o", str(folder / name)], check=True)
-        chosen = [n for n in list(BUILT_IN) + names() if not only or n in only]
-        if "tooltest" in chosen:                        # the only one with the real heap
-            build("tooltest")
-            chosen.remove("tooltest")
-        (source / "user" / "lib" / "tool_heap.h").write_text((ROOT / "tests" / "tool_host_heap.h").read_text())
-        with ThreadPoolExecutor(2) as pool:
-            list(pool.map(build, chosen))
-        (source / "user" / "lib" / "tool_heap.h").write_text(real_heap)
+    def compile(self, *arguments):
+        result = subprocess.run([self.gcc, *FLAGS, *map(str, arguments)], capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr
+
+    def build(self, name):
+        test = ROOT / "tests" / f"{name}.c"             # tests that are written in C come from there
+        real_heap = name in ("tooltest", "tool_fuzz")
+        user = self.folder / ("source-real-heap" if real_heap else "source") / "user"
+        source = test if test.is_file() else user / (f"{name}.c" if name in BUILT_IN else f"bin/{name}.c")
+        rename = [] if test.is_file() else ["-Dmain=program_main"]
+        self.compile(*rename, "-I", user, "-include", "errno.h", source, self.folder / "host.o", "-o", self.folder / name)
+        self.built.add(name)
 
     def run(self, name, arg="", stdin=b"", image=None, timeout=60, **env):
         """(status, standard output, standard error). Fails if a memory check or the harness complains."""
+        if name not in self.built:
+            self.build(name)
         if isinstance(stdin, str):
             stdin = stdin.encode()
         r = subprocess.run([str(self.folder / name), str(image or "/none"), arg], input=stdin, capture_output=True, timeout=timeout,
@@ -94,5 +98,6 @@ class Disk:
 
 if __name__ == "__main__":                              # tool_build.py PROGRAM IMAGE [ARGUMENT]: try one by hand
     with tempfile.TemporaryDirectory() as folder:
-        programs = Programs(Path(folder), [sys.argv[1]])
+        programs = Programs(Path(folder))
+        programs.build(sys.argv[1])
         raise SystemExit(subprocess.call([str(programs.folder / sys.argv[1]), sys.argv[2], " ".join(sys.argv[3:])]))

@@ -4,7 +4,6 @@ import random
 import re
 import shlex
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -30,20 +29,12 @@ def text(result):
 
 
 # ---- the library ----
-def build_extra(programs, name):
-    target = programs.folder / name
-    subprocess.run(["gcc", *tool_build.FLAGS, "-I", str(programs.folder / "source" / "user"), "-include", "errno.h", str(ROOT / "tests" / f"{name}.c"),
-                    str(programs.folder / "host.o"), "-o", str(target)], check=True)
-
-
 def test_library_against_the_c_library(programs):
-    build_extra(programs, "tool_fuzz")
     for seed in range(1, 5):
         assert text(programs.run("tool_fuzz", f"{seed} 4000", timeout=300)) == (0, "fuzz: passed\n")
 
 
 def test_library_when_memory_runs_out(programs):
-    build_extra(programs, "tool_fuzz")
     for n in range(0, 60, 3):                           # one failed map must never damage anything
         assert text(programs.run("tool_fuzz", "7 300", FAIL=f"{n}:{E_NOMEM}")) == (0, "fuzz: passed\n")
 
@@ -58,7 +49,6 @@ def test_heap_notices_every_kind_of_damage(programs):
 
 
 def test_every_game_can_be_won(programs):
-    build_extra(programs, "tool_games")
     status, out = text(programs.run("tool_games", timeout=300))
     assert (status, out[-14:]) == (0, "games: passed\n"), out[-300:]
 
@@ -352,8 +342,6 @@ def test_calc(programs):
             answer = "division by zero"
         except ValueError:
             answer = "negative power|a shift must be"
-        if answer == "too large" and "9223372036854775807" not in t and False:
-            continue
         sums.append(t)
         want.append(answer)
     out = programs.run("calc", "", "\n".join(sums) + "\n")[1].decode().splitlines()

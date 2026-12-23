@@ -27,8 +27,8 @@ def test_system_call_reference_is_up_to_date():
 
 
 def test_system_call_reference_has_the_numbers_of_the_compiler(tmp_path):
-    if not (gcc := shutil.which("gcc")):
-        pytest.skip("needs gcc")
+    if not (gcc := shutil.which("gcc")) or not sys.platform.startswith("linux"):
+        pytest.skip("needs gcc on Linux")
     names = [name for name, _ in make_syscalls.calls(make_syscalls.header(ROOT / "kernel" / "syscall.h"))]
     source = tmp_path / "numbers.c"
     source.write_text('#include <stdio.h>\n#include "syscall.h"\nint main(void) {' + "".join(f'printf("%d ", SYS_{n});' for n in names) + 'printf("%d", SYS_COUNT); }')
@@ -66,8 +66,8 @@ def test_every_program_is_in_the_folder_and_in_the_table():
 
 
 def test_the_kernel_accepts_the_program_files(tmp_path):
-    if not (gcc := shutil.which("gcc")) or not has_llvm():
-        pytest.skip("needs gcc, clang and lld")
+    if not (gcc := shutil.which("gcc")) or not has_llvm() or not sys.platform.startswith("linux"):
+        pytest.skip("needs gcc, clang and lld on Linux")
     subprocess.run([*BUILD, str(ROOT / "sdk" / "template" / "hello.c"), "-o", str(tmp_path / "hello")], check=True)
     check = tmp_path / "check.c"
     check.write_text('''#include <stdio.h>
