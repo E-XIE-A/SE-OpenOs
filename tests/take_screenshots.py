@@ -49,6 +49,9 @@ def pictures() -> dict:
             ready, *app.launch("terminal"), app.tabs("1 console 2 terminal"), ("keys", "echo from one program to the next | upper | wc\n"), ("keys", "date\n"),
             ("keys", "spin &\n"), ("keys", "ps\n"), ("pause", 1), ("keys", "apptest die\n"), ("pause", 0.5), *app.launch("monitor"),
             app.tabs("1 console 2 terminal 3 monitor"), *keys(5, "alt", "right"), *keys(5, "alt", "down"), app.move(1100, 560), ("pause", 2)],
+        "network": [
+            ready, *app.launch("terminal"), app.tabs("1 console 2 terminal"), ("keys", "serve 8080 &\n"), ("pause", 0.5), ("keys", "\n"),
+            ("keys", "fetch http://127.0.0.1:8080/\n"), ("pause", 1), ("keys", "cp /bin/rm /bin/ls\n"), ("keys", "ping 127.0.0.1\n"), ("pause", 4), app.move(1100, 700), ("pause", 1)],
         "panic": [
             ready, *app.launch("files"), *app.launch("terminal"), app.tabs("1 console 2 files 3 terminal"), ("serial", "crash\r"), ("wait", "System halted"),
             ("see", screen_qemu.panic_problem)],
@@ -66,7 +69,7 @@ def main(names) -> int:
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "disk.img"
             new_disk.image(16, FILES).save(path)
-            base = runner.command(qemu, extra=("-rtc", "base=2026-12-23T17:47:00"), disk=path)
+            base = runner.command(qemu, extra=("-rtc", "base=2026-12-23T17:47:00", *runner.perm_scenarios.RNG), disk=path, net=runner.net_scenarios.USER_NETWORK)
             result, _ = screen_qemu.run_screen(qemu, s, runner.ELF, base, runner.VERSION)
         print(("saved " if result["passed"] else "FAILED ") + name, *result["problems"])
         bad += not result["passed"]

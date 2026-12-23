@@ -2,6 +2,8 @@
 
 Every program now gets only the rights it needs, the kernel checks where a program comes from before it starts it, and there is a network. It runs only in QEMU. It is not iPhone firmware, and no phone was connected or changed.
 
+![A web page from a program next door, and a command that may not change the system](documentation/screenshots/alpha-3.5-network.png)
+
 ## New
 
 - **Permissions.** One list says what each program may do: read files, change files, start programs, use windows, the console or the network. `grep` can read files and nothing else. `fetch` has the network but no files. A program can never give another one more than it holds. `perms` shows the list.
