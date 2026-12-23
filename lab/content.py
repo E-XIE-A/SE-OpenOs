@@ -11,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+import new_disk as disks  # noqa: E402
 import sefs  # noqa: E402
 
 MASK = (1 << 64) - 1
@@ -60,16 +61,77 @@ def put_save(image: sefs.Image, seed: int, version: int) -> tuple[int, int, int]
     return slot, version, size
 
 
-def new_disk(size_mb: int, seed: int, saves: int) -> tuple[sefs.Image, dict]:
-    """A disk that already has files on it. Also returns {slot: (version, size)}."""
-    image = sefs.Image.create(size_mb << 20)
-    image.write(*HOST_FILE)
-    image.mkdir("/save")
+def new_disk(size_mb: int, seed: int, saves: int, files=()) -> tuple[sefs.Image, dict]:
+    """A disk as tools/new_disk.py makes it, with all programs, and with files that were saved before.
+    files: more (path, contents), or (path, None) for a folder. Also returns {slot: (version, size)}."""
+    try:
+        image = disks.image(size_mb, [HOST_FILE, ("/save", None), *files])
+    except disks.NotBuilt as error:
+        raise SystemExit(str(error)) from error
     held = {}
     for version in range(1, saves + 1):
         slot, _, size = put_save(image, seed, version)
         held[slot] = (version, size)
     return image, held
+
+
+# ---- things that are not what they seem ----
+def programs() -> list[Path]:
+    return sorted(p for folder in disks.FOLDERS for p in (ROOT / "kernel" / folder).iterdir() if p.is_file())
+
+
+def damaged_program(rng: random.Random) -> tuple[str, bytes]:
+    """(what is wrong, the file). Some still run, and may then do anything that a program may do."""
+    data = bytearray(rng.choice(programs()).read_bytes())
+    phoff, = struct.unpack_from("<Q", data, 32)
+    count, = struct.unpack_from("<H", data, 56)
+    odd = (0, 1, 0xFFF, 0x4000, 0x400000, 0xFFFFFFFF, 1 << 36, 1 << 47, 0xFFFFFFF040200000, 1 << 63, (1 << 64) - 1, (1 << 64) - 0x4000)
+
+    def field() -> None:                            # one number in the headers becomes an extreme one
+        at, size = rng.choice([(24, 8), (32, 8), (54, 2), (56, 2)] + [(phoff + 56 * i + offset, size) for i in range(count)
+                              for offset, size in ((0, 4), (4, 4), (8, 8), (16, 8), (32, 8), (40, 8), (48, 8))])
+        data[at:at + size] = (rng.choice(odd) & (1 << 8 * size) - 1).to_bytes(size, "little")
+
+    def flip(end: int) -> None:
+        data[rng.randrange(end)] ^= 1 << rng.randrange(8)
+    kind = rng.choice(("cut", "header", "field", "code", "zeros", "noise", "longer", "empty", "text"))
+    if kind == "cut":
+        del data[rng.randrange(len(data)):]
+    elif kind == "header":
+        for _ in range(rng.choice((1, 2, 8))):
+            flip(phoff + 56 * count)
+    elif kind == "field":
+        for _ in range(rng.choice((1, 1, 3))):
+            field()
+    elif kind == "code":
+        for _ in range(rng.choice((1, 5, 100))):
+            flip(len(data))
+    elif kind == "zeros":
+        at = rng.randrange(len(data))
+        n = min(rng.choice((64, 4096, 1 << 20)), len(data) - at)
+        data[at:at + n] = bytes(n)
+    elif kind == "noise":
+        data[rng.choice((0, 4, 64)):] = rng.randbytes(rng.randrange(1, 9000))
+    elif kind == "longer":
+        data += rng.randbytes(rng.randrange(1, 60000))
+    elif kind == "empty":
+        data.clear()
+    else:
+        data[:] = b"#!/bin/sh\necho this is not a program\n"
+    return kind, bytes(data)
+
+
+def noisy_settings(rng: random.Random) -> tuple[str, bytes | None]:
+    """(what it is, contents of /etc/settings; None: a folder has that name)."""
+    good = b"accent=steel\nclock=24\npointer=5\n"
+    kind = rng.choice(("noise", "noise", "half right", "huge", "empty", "folder", "one line", "good"))
+    if kind == "folder":
+        return kind, None
+    if kind == "half right":
+        lines = [rng.choice((b"accent=steel", b"accent=", b"accent=gold", b"=", b"clock=12", b"clock=\xff", b"pointer=9", b"pointer=0", b"pointer=2", rng.randbytes(20)))
+                 for _ in range(rng.randrange(1, 60))]
+        return kind, rng.choice((b"\n", b"\r\n")).join(lines)
+    return kind, {"noise": rng.randbytes(rng.randrange(1, 3000)), "huge": good * 20000, "empty": b"", "one line": b"accent=" + b"s" * 100000, "good": good}[kind]
 
 
 def interrupted(before: sefs.Image, after: sefs.Image) -> bytearray:
@@ -101,16 +163,20 @@ def interrupted(before: sefs.Image, after: sefs.Image) -> bytearray:
     return data
 
 
-def examine(data) -> tuple[list[str], list[str], dict]:
-    """(problems, notes, {slot: (version, size)}) of an image as the next start would find it."""
+def examine(data, touched: bool = False) -> tuple[list[str], list[str], dict]:
+    """(problems, notes, {slot: (version, size)}) of an image as the next start would find it.
+    touched: a user was free to change any file, so only the filesystem itself is judged."""
     try:
         image = sefs.Image(bytearray(data))
         problems, notes = image.check()
-        if problems:
+        if problems or touched:
             return [f"disk: {p}" for p in problems], notes, {}
         names = {name for name, _, _ in image.listing("/")}
         if image.read(HOST_FILE[0]) != HOST_FILE[1]:
             problems.append("/host changed")
+        for program in programs():
+            if image.read(f"/{program.parent.name}/{program.name}") != program.read_bytes():
+                problems.append(f"the program {program.name} changed")
         held = {}
         for name, _, size in image.listing("/save") if "save" in names else []:
             if name == "new":                       # not finished, so nothing was promised
@@ -123,6 +189,8 @@ def examine(data) -> tuple[list[str], list[str], dict]:
             else:
                 held[int(words[0])] = (int(words[1]), size)
         for name, kind, size in image.listing("/lab") if "lab" in names else []:
+            if name.startswith(".new-"):            # left by a cp that was stopped
+                continue
             if kind != sefs.FILE or image.read(f"/lab/{name}") != pattern(int(name[:8], 16), size):
                 problems.append(f"/lab/{name} is not what was written")
         return problems, notes, held

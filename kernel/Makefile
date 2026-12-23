@@ -12,7 +12,7 @@ OBJS = entry.o main.o lib.o fdt.o pmm.o vmm.o trap.o timer.o sched.o elf.o proc.
   virtio.o blk.o fs.o file.o filecmd.o selftest_fs.o \
   gfx.o font.o fwcfg.o term.o kbd.o desktop.o selftest_gfx.o \
   app_load.o app_window.o app_screen.o app_pointer.o app_note.o selftest_app.o \
-  lab.o
+  lab.o lab_user.o
 
 PROGRAMS = hello counter spin probe \
   sh echo cat upper wc ps sleep log init service ipctest fstest \
@@ -40,7 +40,7 @@ $(APP_ELFS) $(DISK_ELFS): user/app_%.elf: user/app_%.o $(APP_LIB) user/user.ld
 programs.o: $(USER_ELFS) $(APP_ELFS)
 %.o: %.S
 	$(CLANG) $(ASFLAGS) -c $< -o $@
-%.o: %.c kernel.h handle.h syscall.h virtio.h blk.h fs.h file.h screen.h gfx.h theme.h app.h ../VERSION
+%.o: %.c kernel.h handle.h syscall.h virtio.h blk.h fs.h file.h screen.h gfx.h theme.h app.h lab.h ../VERSION
 	$(CLANG) $(CFLAGS) -c $< -o $@
 kernel.elf: $(OBJS) linker.ld
 	$(LD_LLD) $(LDFLAGS) $(OBJS) -o $@

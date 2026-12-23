@@ -35,17 +35,17 @@ def plan(mode: str, seed: int):
         yield from (f"shape:{seed + i}" for i in range(576))
         return
     yield "measure:0"
-    yield "idle:0"
     if mode == "quick":
-        yield f"stress:{seed}:80"
+        yield from (f"stress:{seed}:80", f"windows:{seed}:80", f"desktop:{seed}:10", f"program:{seed}:16", f"settings:{seed}", f"wild:{seed}:80")
         yield from (f"{kind}:{seed}" + (":40" if kind == "cut-log" else "") for kind in cases.FAULTS)
+        yield "idle:0"
         yield from (f"shape:{seed + i}" for i in range(8))
-        yield f"shortage:{seed}:40"
-        yield f"refuse:{seed}"
+        yield from (f"shortage:{seed}:40", f"refuse:{seed}")
         return
+    yield "idle:0"
     for turn in range(10 ** 6):
         s = seed + turn
-        yield f"stress:{s}:400"
+        yield from (f"stress:{s}:400", f"windows:{s}:200", f"desktop:{s}:30", f"wild:{s}:200", f"program:{s}:60", f"settings:{s}")
         yield from (f"shape:{seed + turn * 8 + i}" for i in range(8))
         yield from (f"{kind}:{s}" + (":300" if kind == "cut-log" else "") for kind in cases.FAULTS if kind != "stall" or turn % 4 == 0)
         yield f"shortage:{s}:200"

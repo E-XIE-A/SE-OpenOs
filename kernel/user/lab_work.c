@@ -1,10 +1,12 @@
-/* Load and save programs for the virtual laboratory (lab/README.md). The first word of the
- * argument picks one. Exit status 0 = fine, SHORT = the machine ran out of something, which is
- * allowed; anything else names the promise that was broken. */
+/* Load and save programs for the virtual laboratory (documentation/VIRTUAL-LAB.md). The first word of
+ * the argument picks one. Exit status 0 = fine, SHORT = the machine ran out of something, which is
+ * allowed; DISK_OFF and MISSING are for lab.c to judge; anything else names the promise that was broken. */
 #include "openos.h"
 #define SELF  "lab_work"
 #define SHORT 100                           /* no memory, handles, process slots or disk space */
 #define UNREAD 101                          /* source: the reader went away first */
+#define DISK_OFF 102                        /* the kernel has given up on the disk */
+#define MISSING 103                         /* somebody else has removed or renamed our file */
 #define SLOTS 6
 static uint8_t buf[IO_MAX];
 static uint64_t rng;
@@ -53,6 +55,20 @@ static void say(const char *what, uint64_t a, uint64_t b, uint64_t c) {    /* on
     print(line);
 }
 static bool scarce(int64_t rc) { return rc == E_NOMEM || rc == E_AGAIN || rc == E_LIMIT || rc == E_NOSPC; }
+static bool disk_is_off(void) { struct file_stat s; return sys_stat("/", &s) == E_IO; }
+/* What an error means for the status of this program: code, unless there is an excuse. */
+static int failed(int64_t rc, int code) {
+    if (scarce(rc)) return SHORT;
+    if (rc == E_IO && disk_is_off()) return DISK_OFF;
+    return rc == E_NOENT ? MISSING : code;
+}
+/* Runs a program from the disk and waits for it: its status, or an error. */
+static int64_t tool(const char *program, const char *from, const char *to) {
+    char arg[ARG_MAX];
+    add_text(add_text(add_text(arg, from), to ? " " : ""), to ? to : "");
+    int64_t pid = sys_spawn(program, arg);
+    return pid < 0 ? pid : sys_wait(pid);
+}
 
 /* ---- a mixed load ---- */
 static int memory(void) {
@@ -107,19 +123,35 @@ static int stream(void) {
 static int check_file(const char *path, uint64_t key, uint64_t *size) {     /* always a beginning of the pattern */
     int64_t h = sys_open(path, OPEN_READ), n;
     uint64_t at = 0;
-    if (h < 0) return h == E_LIMIT ? SHORT : 30;
+    if (h < 0) return failed(h, 30);
     while ((n = sys_read(h, buf, sizeof buf)) > 0)
         for (int64_t i = 0; i < n; i++, at++) if (buf[i] != pattern(key, at)) return 31;
     *size = at;
-    return n < 0 ? 32 : sys_close(h) ? 33 : 0;
+    int64_t rc = sys_close(h);
+    return n < 0 ? failed(n, 32) : rc ? failed(rc, 33) : 0;
+}
+/* Copies a file with cp from the disk. A copy that is there is complete, whatever happened to cp. */
+static int copy(const char *path, const char *to, uint64_t key, uint64_t size) {
+    struct file_stat s;
+    uint64_t found = 0;
+    if (sys_stat("/bin/cp", &s)) return 0;
+    int64_t rc = tool("/bin/cp", path, to);
+    if (rc < 0) return rc == E_NOMEM || rc == E_AGAIN ? SHORT : failed(rc, 45);
+    if (rc > 1) return 46;
+    int status = sys_stat(to, &s) ? 0 : check_file(to, key, &found);
+    if (status) return status;
+    if (found && found != size) return 47;
+    if (rc) return disk_is_off() ? DISK_OFF : SHORT;                /* cp has said why: no room, no memory, no file */
+    return size && !found && !sys_stat(path, &s) && !disk_is_off() ? 48 : 0;
 }
 static int file(void) {
-    char path[32], other[32];
+    char path[32], other[32], third[32];
     uint64_t key = next() >> 32, size = below(below(5) ? 9000 : 90000), at = 0, found = 0;
     add_text(add_hex(add_text(path, "/lab/"), key), ".a");
     add_text(add_hex(add_text(other, "/lab/"), key), ".b");
+    add_text(add_hex(add_text(third, "/lab/"), key), ".c");
     int64_t h = sys_open(path, OPEN_WRITE | OPEN_CREATE | OPEN_TRUNCATE), rc = 0;
-    if (h < 0) return scarce(h) ? SHORT : 34;
+    if (h < 0) return failed(h, 34);
     while (at < size) {
         uint64_t n = 1 + below(sizeof buf);
         if (n > size - at) n = size - at;
@@ -127,20 +159,21 @@ static int file(void) {
         if ((rc = sys_hwrite(h, buf, n)) <= 0) break;
         at += (uint64_t)rc;
     }
-    if (rc < 0 && !scarce(rc)) return 35;
-    if (sys_close(h)) return 36;
+    if (rc < 0 && !scarce(rc)) { sys_close(h); return failed(rc, 35); }
+    if ((rc = sys_close(h))) return failed(rc, 36);
     int status = check_file(path, key, &found);
     if (status) return status;
     if (found != at) return 37;
+    if (!below(4) && (status = copy(path, third, key, at)) && status != SHORT) return status;
     if (below(2)) {
-        if ((rc = sys_rename(path, other))) return scarce(rc) ? SHORT : 38;
-        if (sys_open(path, OPEN_READ) != E_NOENT) return 39;
+        if ((rc = sys_rename(path, other))) return failed(rc, 38);
+        if ((rc = sys_open(path, OPEN_READ)) != E_NOENT) return failed(rc, 39);
         if ((status = check_file(other, key, &found))) return status;
         if (found != at) return 40;
     } else if (below(2)) {
-        if ((rc = sys_remove(path))) return scarce(rc) ? SHORT : 41;
+        if ((rc = sys_remove(path))) return failed(rc, 41);
     }
-    return at < size ? SHORT : 0;
+    return at < size || status == SHORT ? SHORT : 0;
 }
 static int mix(uint64_t steps) {
     struct file_stat s;
@@ -158,25 +191,31 @@ static int mix(uint64_t steps) {
     if (!below(3)) sys_spawn(SELF, "nap 5");                        /* an orphan for the kernel to collect */
     return lacked ? SHORT : 0;
 }
-/* Check every file in /lab, and delete it unless keep is set. */
+/* Check every file in /lab, and delete it unless keep is set. ".new-" files are what a stopped cp leaves behind. */
 static int sweep(bool keep) {
     struct dirent d;
     char path[48];
-    uint64_t files = 0, size, bytes = 0;
+    uint64_t files = 0, size, bytes = 0, others = 0;
     int64_t rc;
-    while ((rc = sys_list("/lab", keep ? files : 0, &d)) == 1) {
-        uint64_t key = 0;
-        for (int i = 0; i < 8; i++) key = key << 4 | (uint64_t)(d.name[i] <= '9' ? d.name[i] - '0' : d.name[i] - 'a' + 10);
+    while ((rc = sys_list("/lab", keep ? files + others : others, &d)) == 1) {
+        uint64_t key = 0, n = 0;
+        for (; n < 8 && ((d.name[n] >= '0' && d.name[n] <= '9') || (d.name[n] >= 'a' && d.name[n] <= 'f')); n++)
+            key = key << 4 | (uint64_t)(d.name[n] <= '9' ? d.name[n] - '0' : d.name[n] - 'a' + 10);
         add_text(add_text(path, "/lab/"), d.name);
+        bool ours = n == 8 && d.name[8] == '.' && d.name[9] >= 'a' && d.name[9] <= 'c' && !d.name[10] && d.type == FILE_REGULAR;
+        if (!ours) {
+            if (d.type != FILE_REGULAR || d.name[0] != '.' || sys_remove(path)) { others++; if (d.name[0] != '.') return 49; }
+            continue;
+        }
         int status = check_file(path, key, &size);
         if (status) return status;
         if (size != d.size) return 42;
-        if (!keep && sys_remove(path)) return 43;
+        if (!keep && (rc = sys_remove(path))) return failed(rc, 43);
         files++;
         bytes += size;
     }
     say("LAB-SWEEP: ", files, bytes, keep);
-    return rc ? 44 : 0;
+    return rc ? failed(rc, 44) : 0;
 }
 
 /* ---- saves that must survive ----
@@ -209,7 +248,8 @@ static bool save_one(uint64_t version) {
             if (rc > 0) at += (uint64_t)rc; else if (!rc) rc = E_NOSPC;
         }
         if (rc < 0) step = 2;
-        sys_close(h);
+        int64_t closed = sys_close(h);      /* the first promise: this fails when the disk has failed */
+        if (rc >= 0 && closed) { step = 5; rc = closed; }
         if (rc >= 0 && ((rc = sys_stat("/save/new", &s)) < 0 || s.size != size)) { step = 3; if (!rc) rc = E_IO; }
         if (rc >= 0 && (rc = sys_rename("/save/new", path)) < 0) step = 4;
     }

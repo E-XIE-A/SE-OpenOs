@@ -13,7 +13,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import content, disk as faulty, machine
-from .machine import Machine, Trouble
+from .machine import DESKTOP, Machine, Trouble, app_scenarios as look, screen_qemu
+from .user import User
 
 RAM = (64, 96, 128, 256, 512, 1024, 2048, 3072, 4096)
 CPUS = ("cortex-a76", "max", "neoverse-n1", "cortex-a55", "cortex-a710", "neoverse-v1", "cortex-a35", "neoverse-n2")
@@ -97,13 +98,13 @@ def need(text: str, *patterns: str) -> None:
 
 # ---- machine shapes ----
 def shape_of(seed: int) -> dict:
-    """Any 576 seeds in a row cover every mix of memory, CPU count, screen, keyboard and disk; 8 cover every mix of devices."""
+    """Any 576 seeds in a row cover every mix of memory, CPU count, screen, keyboard and disk; 8 cover every mix
+    of those three devices, and 64 every mix of six (machine.DEVICES)."""
     rng = random.Random(f"shape {seed}")
-    shape = dict(ram=RAM[seed % len(RAM)], cpus=1 + (seed * 3 + seed // 72) % 8, screen=bool(seed & 1), keyboard=bool(seed & 2),
-                 disk=bool(seed & 4), cpu=CPUS[seed // 3 % len(CPUS)], exact=rng.random() < 0.15, work="prompt")
-    if rng.random() < 0.3:
-        shape["work"] = "selftest"
-    return shape
+    known = [d.name for d in machine.known_devices()]
+    devices = [d.name for i, d in enumerate(machine.DEVICES) if seed >> i & 1 and d.name in known]
+    return dict(ram=RAM[seed % len(RAM)], cpus=1 + (seed * 3 + seed // 72) % 8, devices=devices, cpu=CPUS[seed // 3 % len(CPUS)],
+                exact=rng.random() < 0.15, work="selftest" if rng.random() < 0.3 else "prompt")
 
 
 def free_host_memory() -> int:
@@ -119,17 +120,17 @@ def shape(lab: Lab, seed: int) -> None:
         s["work"] = "prompt"
         s["note"] = "the host has too little free memory for the self-tests"
     lab.result.shape = s
-    have = [w for w in ("screen", "keyboard", "disk") if s[w]]
-    lab.result.details = f"{s['ram']} MB, {s['cpus']} CPU, {s['cpu']}, {' + '.join(have) or 'no devices'}" \
+    has_disk = "disk" in s["devices"]
+    lab.result.details = f"{s['ram']} MB, {s['cpus']} CPU, {s['cpu']}, {' + '.join(s['devices']) or 'no devices'}" \
                          f"{', exact timing' if s['exact'] else ''}: {s['work']}"
-    image = None
-    if s["disk"]:
-        image = lab.scratch / "disk.img"
+    image = lab.scratch / "disk.img" if has_disk else None
+    if image:
         content.new_disk(2, seed, 3)[0].save(image)
-    options = dict(ram=s["ram"], cpus=s["cpus"], cpu=s["cpu"], screen=s["screen"], keyboard=s["keyboard"], disk=image, exact=s["exact"])
+    options = dict(ram=s["ram"], cpus=s["cpus"], cpu=s["cpu"], devices=s["devices"], disk=image, exact=s["exact"])
     if s["work"] == "selftest":
         text = lab.guest("test=all", 900, **options)
         need(text, r"SELFTEST: \d{2,} passed, 0 failed", "RESULT: PASS", *(["PASS: files: no disk block"] if image else []))
+        found(text, s["devices"])
     else:
         prompt(lab, seed, s, options)
     if image:
@@ -138,27 +139,40 @@ def shape(lab: Lab, seed: int) -> None:
         lab.result.problems += problems + notes
 
 
+def found(text: str, devices) -> None:
+    """The kernel has found exactly what is plugged in."""
+    for d in machine.known_devices():
+        there = d.name in devices and (d.name != "pointer" or "screen" in devices)
+        if there != bool(re.search(d.ready, text)):
+            raise Trouble(f"the kernel {'did not find' if there else 'reports'} a {d.name}")
+
+
 def prompt(lab: Lab, seed: int, s: dict, options: dict) -> None:
+    screen, keyboard, disk = (name in s["devices"] for name in ("screen", "keyboard", "disk"))
     with lab.machine("", **options) as m:
         m.qmp.connect()
         m.wait(rf"\[ok\] memory: {s['ram']} MiB")
         m.wait("openos> ")
         lab.result.metrics["prompt_seconds"] = round(time.monotonic() - m.started, 2)
-        type_line = (lambda line: m.press(line + "\n")) if s["keyboard"] else m.send
+        found(m.text(), s["devices"])
+        type_line = (lambda line: m.press(line + "\n")) if keyboard else m.send
         type_line("version")
         m.wait(r"SE OpenOS Alpha [\d.]+")
         m.wait("openos> ")
-        if s["screen"]:
-            patience = time.monotonic() + 20
-            while problem := machine.screen_qemu.frame_problem(m.picture(), machine.boots.VERSION):
-                if time.monotonic() > patience:
-                    raise Trouble(f"screen: {problem}")
-                time.sleep(0.2)
-        if s["disk"]:
+        if screen:
+            m.follow([("see", screen_qemu.frame_problem)])
+        if screen and keyboard:
+            m.follow([*look.launch("files"), look.tabs("1 console 2 files"), look.combo("alt", "w"), look.tabs("1 console")])
+        if screen and "pointer" in s["devices"]:
+            m.follow([look.move(1100, 700), look.pointer_at(1100, 700)])
+        if disk:
             type_line(f"write /note seed {seed}")
             m.wait("openos> ")
             type_line("cat /note")
             m.wait(rf"\nseed {seed}\n(?s:.*)openos> ")
+            type_line("run /bin/calc 6*7")
+            m.wait(r"\n42\nFinished with status 0")
+            m.wait("openos> ")
         type_line("run hello lab")
         m.wait("Finished with status 0")
         m.wait("openos> ")
@@ -177,13 +191,19 @@ def refuse(lab: Lab, seed: int) -> None:
 
 # ---- measuring ----
 def measure(lab: Lab, _seed: int = 0) -> None:
-    """Always the same machine. With exact timing the results do not depend on how busy the host is."""
+    """Always the same two machines. With exact timing the results do not depend on how busy the host is."""
     text = lab.guest("test=lab-measure", 900, ram=128, cpus=1, exact=True)
     need(text, "LAB-RESULT: PASS")
     metrics = {f"time: {name}": int(value) for name, value in re.findall(r"LAB-TIME: (.+) (\d+)\n", text)}
     metrics |= {f"size: {name}": int(value) for name, value in re.findall(r"LAB-SIZE: (\w+) (\d+)\n", text)}
     metrics["size: kernel.elf bytes"] = lab.elf.stat().st_size
     metrics["count: self-tests"] = int(re.search(r"SELFTEST: (\d+) passed", text)[1])
+    image = lab.scratch / "disk.img"
+    content.new_disk(2, 0, 0)[0].save(image)
+    text = lab.guest("test=lab-measure", 900, ram=128, cpus=1, exact=True, devices=DESKTOP, disk=image)
+    need(text, "LAB-RESULT: PASS", "LAB-TIME: 5 windows")
+    metrics |= {f"desktop: {name}": int(value) for name, value in re.findall(r"LAB-TIME: (.+) (\d+)\n", text)}
+    metrics |= {f"size: {name} with a screen": int(value) for name, value in re.findall(r"LAB-SIZE: (pages_used) (\d+)\n", text)}
     starts = []
     for _ in range(3):
         with lab.machine("", ram=512, cpus=4) as m:
@@ -193,7 +213,8 @@ def measure(lab: Lab, _seed: int = 0) -> None:
             m.finish(60)
     metrics["wall: seconds to the prompt"] = round(min(starts), 2)
     lab.result.metrics = metrics
-    lab.result.details = f"boot {metrics.get('time: boot', 0) / 1000:.1f} ms, self-tests {metrics.get('time: selftest', 0) / 1e6:.2f} s of guest time"
+    lab.result.details = f"boot {metrics['time: boot'] / 1000:.1f} ms, self-tests {metrics['time: selftest'] / 1e6:.2f} s of guest time, " \
+                         f"desktop ready after {metrics['desktop: boot'] / 1000:.0f} ms"
 
 
 def idle(lab: Lab, _seed: int = 0) -> None:
@@ -218,10 +239,15 @@ def idle(lab: Lab, _seed: int = 0) -> None:
 
 
 # ---- stress ----
+USER_MODES = ("windows", "wild")                        # somebody is at the screen (kernel/lab_user.c)
+
+
 def stress(lab: Lab, seed: int, steps: int = 200, mode: str = "stress", during=None, with_disk: bool | None = None) -> None:
     rng = random.Random(f"{mode} {seed}")
-    has_disk = rng.random() < 0.75 if with_disk is None else with_disk
-    options = dict(ram=rng.choice((64, 64, 96, 128, 256)), cpus=rng.choice((1, 2, 4)), screen=rng.random() < 0.3,
+    windows = mode in USER_MODES
+    has_disk = rng.random() < (0.9 if windows else 0.75) if with_disk is None else with_disk
+    devices = DESKTOP if windows else ("screen",) if rng.random() < 0.3 else ()
+    options = dict(ram=rng.choice((64, 96, 128, 256) if windows else (64, 64, 96, 128, 256)), cpus=rng.choice((1, 2, 4)), devices=devices,
                    exact=during is None and rng.random() < 0.15)
     base = content.new_disk(rng.choice((1, 2, 4)), seed, 4)
     path = lab.scratch / "disk.img"
@@ -229,22 +255,114 @@ def stress(lab: Lab, seed: int, steps: int = 200, mode: str = "stress", during=N
         base[0].save(path)
         options["disk"] = path
     lab.result.details = f"{steps} steps, {options['ram']} MB, {options['cpus']} CPU, {'with' if has_disk else 'without'} disk"
-    text = lab.guest(f"test=lab-{mode}-{seed}-{steps}", 60 + steps * 4, during, **options)
+    text = lab.guest(f"test=lab-{mode}-{seed}-{steps}", 120 + steps * 6, during, **options)
     counts = re.search(r"LAB-COUNT: (.*)", text)
-    need(text, "LAB-RESULT: PASS", "LAB-COUNT: started [1-9]")
+    need(text, "LAB-RESULT: PASS", "LAB-COUNT: started [1-9]", *(["user [1-9]", "windows [1-9]"] if windows else []))
     lab.result.details += f"; {counts[1]}"
     if steps >= 80 and re.search(r"clean 0,", counts[1]):
         lab.result.problems.append("no program finished its work, so this proves nothing")
     if has_disk:
-        problems, notes, held = content.examine(path.read_bytes())
-        lab.result.images += 1
-        lab.result.problems += problems + notes + ([] if held == base[1] else ["files saved before the run changed"])
-        if lab.result.problems:
-            lab.keep(path.read_bytes(), "disk")
+        after_load(lab, path.read_bytes(), base[1], mode == "wild")
+
+
+def after_load(lab: Lab, data: bytes, held: dict, touched: bool) -> None:
+    """The disk after a run that has ended normally: whole, and what nobody was meant to change is unchanged."""
+    problems, notes, now = content.examine(data, touched)
+    lab.result.images += 1
+    lab.result.problems += problems + notes + ([] if touched or now == held else ["files saved before the run changed"])
+    if lab.result.problems:
+        lab.keep(data, "disk")
 
 
 def shortage(lab: Lab, seed: int, steps: int = 100) -> None:
     stress(lab, seed, steps, "shortage")
+
+
+def windows(lab: Lab, seed: int, steps: int = 200) -> None:
+    """A user inside the kernel opens, moves, resizes and closes windows as fast as it goes, while the disk works."""
+    stress(lab, seed, steps, "windows")
+
+
+def wild(lab: Lab, seed: int, steps: int = 200) -> None:
+    """The same user, who may now also rename, delete and stop anything."""
+    stress(lab, seed, steps, "wild")
+
+
+def desktop(lab: Lab, seed: int, seconds: int = 15) -> None:
+    """The same from outside: key presses and pointer moves go through QEMU's devices and the real drivers."""
+    rng = random.Random(f"desktop {seed}")
+    # Sometimes there are more programs than the launcher can list, some with names that need care.
+    more = [(f"/apps/{rng.choice(('x', 'a b', ';c', 'z-'))}{i}", b"not a program\n") for i in range(rng.choice((0, 0, 5, 90)))]
+    image, _ = content.new_disk(4, seed, 3, more)
+    path = lab.scratch / "disk.img"
+    image.save(path)
+    options = dict(ram=rng.choice((64, 96, 256)), cpus=rng.choice((1, 2)), devices=DESKTOP, disk=path)
+    with lab.machine(f"test=lab-desk-{seed}-{seconds}", **options) as m:
+        m.qmp.connect()
+        m.wait("LAB-USER: go")
+        user = User(m.qmp, seed)
+        while m.process.poll() is None and not re.search(r"LAB-USER: stop|LAB-FAIL", m.text()):
+            user.act()
+            m.check_alive()
+        user.let_go()
+        while m.process.poll() is None and not re.search(r"LAB-(COUNT|FAIL|RESULT)", m.text()):
+            m.send("\rdone")                            # the first Enter ends whatever was typed at the console
+            time.sleep(1)
+            m.check_alive()
+        text = m.finish(400)
+    counts = re.search(r"LAB-COUNT: (.*)", text)
+    need(text, "LAB-RESULT: PASS", "LAB-COUNT: started [1-9]")
+    lab.result.details = f"{user.acts} acts in {seconds} s, {options['ram']} MB, {len(more)} more programs; {counts[1]}"
+    after_load(lab, path.read_bytes(), {}, True)
+
+
+# ---- things on the disk that are not what they should be ----
+def program(lab: Lab, seed: int, count: int = 24) -> None:
+    """Damaged, cut short and forged program files are refused, or stopped, or do no harm to the system."""
+    rng = random.Random(f"program {seed}")
+    bad = [content.damaged_program(rng) for _ in range(count)]
+    image, _ = content.new_disk(4, seed, 1, [("/bad", None), *((f"/bad/{i:03d}-{kind}", data) for i, (kind, data) in enumerate(bad))])
+    path = lab.scratch / "disk.img"
+    image.save(path)
+    text = lab.guest(f"test=lab-programs-{seed}-60", 120 + count * 5, disk=path, ram=rng.choice((64, 128)), devices=DESKTOP if rng.random() < 0.5 else ())
+    need(text, "LAB-RESULT: PASS", "LAB-PROGRAMS: refused [1-9]")
+    lab.result.details = f"{count} files; " + re.search(r"LAB-PROGRAMS: (.*)", text)[1]
+    after_load(lab, path.read_bytes(), {}, True)
+
+
+ACCENTS = {"copper": 0xD4925C, "moss": 0x9DB07A, "steel": 0x7FA6C2, "heather": 0xB796B8, "straw": 0xC9B36E}       # app_note.c
+
+
+def settings(lab: Lab, seed: int) -> None:
+    """/etc/settings holds noise. The desktop must come up all the same, and the settings program must be able to
+    replace the file, or say that it cannot."""
+    kind, noise = content.noisy_settings(random.Random(f"settings {seed}"))
+    image, _ = content.new_disk(4, seed, 1, [("/etc", None), ("/etc/settings", noise)])
+    path = lab.scratch / "disk.img"
+    image.save(path)
+    any_accent = ("see", lambda p, _v: None if p.at(24, 13) in ACCENTS.values() else f"the mark has the colour {p.at(24, 13):06x}")
+    said = ("Applied, but not saved: no disk to write to.", "alert") if noise is None else ("Saved in /etc/settings.", "dim")
+    with lab.machine("", ram=128, devices=DESKTOP, disk=path) as m:
+        m.qmp.connect()
+        m.wait("openos> ")
+        m.follow([("see", screen_qemu.frame_problem), any_accent, *look.launch("settings"), look.tabs("1 console 2 settings"),
+                  ("keys", ["right"]), ("keys", "\n"), look.text(look.at(1, 24, 320), *said), look.pixel(24, 13, ACCENTS["moss"]),
+                  look.combo("alt", "w"), look.tabs("1 console")])
+        m.send("off")
+        m.finish(60)
+    lab.result.details = f"{kind}: {'a folder has that name' if noise is None else f'{len(noise)} bytes'}"
+    after_load(lab, path.read_bytes(), {}, True)
+    if noise is None:
+        return
+    left = content.sefs.Image.load(path).read("/etc/settings")
+    if not re.fullmatch(rb"accent=moss\nclock=(uptime|24|12)\npointer=[1-5]\n", left):
+        lab.result.problems.append(f"/etc/settings was saved as {left[:60]!r}")
+    with lab.machine("", ram=128, devices=DESKTOP, disk=path) as m:
+        m.qmp.connect()
+        m.wait("openos> ")
+        m.follow([look.pixel(24, 13, ACCENTS["moss"])])
+        m.send("off")
+        m.finish(60)
 
 
 # ---- faults and recovery ----
@@ -308,7 +426,7 @@ def recover(lab: Lab, data: bytes, saves: Saves | None, seed: int, keep: str = "
 
 def start_disk(rng: random.Random, seed: int) -> tuple[bytes, dict]:
     """A disk with files. One in three was left by an earlier power cut, with a finished change still in its journal."""
-    image, held = content.new_disk(rng.choice((1, 2, 4)), seed, rng.randrange(1, 9))
+    image, held = content.new_disk(rng.choice((2, 2, 4)), seed, rng.randrange(1, 9))
     if rng.random() < 0.67:
         return bytes(image.data), held
     before = content.sefs.Image(bytearray(image.data))
@@ -317,19 +435,24 @@ def start_disk(rng: random.Random, seed: int) -> tuple[bytes, dict]:
     return bytes(content.interrupted(before, image)), held
 
 
-def with_faulty_disk(lab: Lab, seed: int, plan, count: int = 14, expect_all: bool = False, during=None) -> str:
+def with_faulty_disk(lab: Lab, seed: int, plan, count: int = 14, expect_all: bool = False) -> tuple[str, list]:
+    """Work on a disk that misbehaves, then the next start. Most of the time the work is saving files, sometimes
+    there is somebody at the screen. Returns what the guest printed and the faults that really happened."""
     rng = random.Random(f"disk {seed}")
     data, held = start_disk(rng, seed)
+    windows = not expect_all and rng.random() < 0.3
     with faulty.FaultDisk(data, plan) as disk:
-        text = lab.guest(f"test=lab-save-{seed}-{count}", 300, during, disk=disk.address, ram=rng.choice((64, 128)))
+        text = lab.guest(f"test=lab-windows-{seed}-80" if windows else f"test=lab-save-{seed}-{count}", 400,
+                         disk=disk.address, ram=rng.choice((64, 128)), devices=DESKTOP if windows else ())
         need(text, "LAB-RESULT: PASS")
-        if expect_all and (len(re.findall("LAB-SAVED", text)) != count or not disk.faults):
-            raise Trouble(f"{len(re.findall('LAB-SAVED', text))} of {count} saves worked; faults: {disk.faults}")
+        saved = len(re.findall("LAB-SAVED", text))
+        if expect_all and (saved != count or not disk.faults):
+            raise Trouble(f"{saved} of {count} saves worked; faults: {disk.faults}")
         shown = ", ".join(disk.faults[:3]) + (f" and {len(disk.faults) - 3} more" if len(disk.faults) > 3 else "")
-        lab.result.details = f"{shown or 'the fault came too late'}; {len(re.findall('LAB-SAVED', text))} saves worked"
-        after = bytes(disk.data)
+        lab.result.details = f"{shown or 'the fault came too late'}; {'a user at the screen' if windows else f'{saved} saves worked'}"
+        after, faults = bytes(disk.data), list(disk.faults)
     recover(lab, after, Saves(seed, held).hear(text), seed)
-    return text
+    return text, faults
 
 
 def pick(rng: random.Random) -> tuple[str, int]:
@@ -364,8 +487,8 @@ def stall(lab: Lab, seed: int) -> None:
     """One answer takes 12 seconds. The kernel gives up after 10, turns the disk off and carries on without it."""
     rng = random.Random(f"stall {seed}")
     kind, at = rng.choice((("write", rng.randrange(20, 200)), ("flush", rng.randrange(5, 60))))
-    text = with_faulty_disk(lab, seed, lambda k, n, *_: ("delay", 12.5) if k == kind and n == at else None)
-    if "no answer, disk turned off" not in text:
+    text, faults = with_faulty_disk(lab, seed, lambda k, n, *_: ("delay", 12.5) if k == kind and n == at else None)
+    if faults and "no answer, disk turned off" not in text:
         lab.result.problems.append("the kernel did not notice that the disk had stopped answering")
 
 
@@ -408,7 +531,8 @@ def missing(lab: Lab, seed: int) -> None:
 
 
 def damage(lab: Lab, seed: int) -> None:
-    """Noise in the metadata. Files may be lost, but the kernel must not crash, hang or write outside the disk."""
+    """Noise in the metadata. Files may be lost, and new damage may follow from it, but the kernel must not crash
+    or hang."""
     rng = random.Random(f"damage {seed}")
     image, held = content.new_disk(1, seed, 6)
     good, bad = bytes(image.data), bytearray(image.data)
@@ -421,7 +545,6 @@ def damage(lab: Lab, seed: int) -> None:
     text = lab.guest(f"test=lab-save-{seed}-6", disk=path)
     if "LAB-SAVE: status" not in text:
         raise Trouble("the program did not finish")
-    # Status 50 means that it noticed a damaged file. Anything it did not notice, the host must not find either.
     lab.result.details = f"noise in the metadata; {re.search('LAB-SAVE: status .*', text)[0][10:]}, " \
                          f"{len(re.findall('LAB-SAVED', text))} saves worked"
     if path.stat().st_size != len(good):
@@ -453,13 +576,14 @@ def cut_log(lab: Lab, seed: int, images: int = 60) -> None:
     not flushed yet. Every image is examined on the host; two are started."""
     rng = random.Random(f"cut-log {seed}")
     data, held = start_disk(rng, seed)
-    busy = rng.random() < 0.3                           # a mixed load instead of saves
+    load = rng.choice(("save", "save", "stress", "windows"))
+    busy = load != "save"
     with faulty.FaultDisk(data) as disk:
-        text = lab.guest(f"test=lab-stress-{seed}-40" if busy else f"test=lab-save-{seed}-25", 400, disk=disk.address)
+        text = lab.guest(f"test=lab-{load}-{seed}-{40 if busy else 25}", 400, disk=disk.address, devices=DESKTOP if load == "windows" else ())
         need(text, "LAB-RESULT: PASS")
         log = list(disk.log)
     saves = Saves(seed, held).hear(text)
-    lab.result.details = f"{images} power cuts in a log of {len(log)} writes and flushes, {'mixed load' if busy else 'saves'}"
+    lab.result.details = f"{images} power cuts in a log of {len(log)} writes and flushes, {'saves' if not busy else 'mixed load' if load == 'stress' else 'a user at the screen'}"
     started = set(rng.sample(range(images), min(2, images)))
     for i in range(images):
         torn, safe, full, at = content.lost_power(log, data, rng)
@@ -510,7 +634,7 @@ def disturb(lab: Lab, seed: int, stop, go, what: str) -> None:
         thread.start()
         m.finish(400)
         thread.join(5)
-    stress(lab, seed, 80, during=during, with_disk=True)
+    stress(lab, seed, 80, rng.choice(("stress", "stress", "windows")), during=during, with_disk=True)
     lab.result.details = f"{what} {len(done)} times, up to {max(done, default=0)} s; {lab.result.details}"
     if not done:
         lab.result.problems.append("the machine was never disturbed")
@@ -529,9 +653,10 @@ def freeze(lab: Lab, seed: int) -> None:
     disturb(lab, seed, lambda m: m.process.send_signal(signal.SIGSTOP), lambda m: m.process.send_signal(signal.SIGCONT), "frozen")
 
 
-KINDS = {
-    "measure": measure, "idle": idle, "shape": shape, "refuse": refuse, "stress": stress, "shortage": shortage, "io-error": io_error, "short-io": short_io,
-    "slow-io": slow_io, "stall": stall, "vanish": vanish, "shrink": shrink, "missing": missing, "damage": damage, "cut-kill": cut_kill,
-    "cut-log": cut_log, "pause": pause, "freeze": freeze,
+KINDS = {                                               # Alpha 3.5: a function with (lab, seed) and a line here is all it takes
+    "measure": measure, "idle": idle, "shape": shape, "refuse": refuse,
+    "stress": stress, "shortage": shortage, "windows": windows, "wild": wild, "desktop": desktop, "program": program, "settings": settings,
+    "io-error": io_error, "short-io": short_io, "slow-io": slow_io, "stall": stall, "vanish": vanish, "shrink": shrink, "missing": missing,
+    "damage": damage, "cut-kill": cut_kill, "cut-log": cut_log, "pause": pause, "freeze": freeze,
 }
 FAULTS = ("io-error", "short-io", "slow-io", "vanish", "shrink", "missing", "damage", "cut-kill", "cut-log", "pause", "freeze", "stall")

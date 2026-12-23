@@ -81,9 +81,12 @@ bool app_next(struct app *a, uint64_t limit) {
     case APP_CLOSE: a->closing = true; break;
     case APP_FOCUS: a->active = a->e.x; break;
     case APP_LOOK: sys_app_look(NULL, &a->look); break;
-    case APP_RESIZE:
-        if (sys_app_size(a->window, a->e.x, a->e.y) == 0 && !new_picture(a, a->e.x, a->e.y)) return false;
+    case APP_RESIZE: {                      /* a picture too large for this program's memory: stay as it was, nothing typed is lost */
+        int w = a->w, h = a->h;
+        if (sys_app_size(a->window, a->e.x, a->e.y) == 0 && !new_picture(a, a->e.x, a->e.y) &&
+            (sys_app_size(a->window, w, h) || !new_picture(a, w, h))) return false;
         break;
+    }
     case APP_KEY:
         if (a->e.key == '\t' && !a->keep_tab && a->parts > 0) {
             a->focus = (a->focus + (a->e.mods & APP_SHIFT ? a->parts - 1 : 1)) % a->parts;

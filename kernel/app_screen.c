@@ -119,8 +119,8 @@ static void draw_toast(int i) {
 /* ---- the list of windows in the status bar ---- */
 static struct { int id, x, w; } tabs[APP_WINDOWS];
 static int tab_count;
-int app_tab_at(int x) {
-    for (int i = 0; i < tab_count; i++) if (x >= tabs[i].x && x < tabs[i].x + tabs[i].w) return tabs[i].id;
+int app_tab_at(int x) {                     /* the window may have closed since the list was drawn */
+    for (int i = 0; i < tab_count; i++) if (x >= tabs[i].x && x < tabs[i].x + tabs[i].w) return app_windows[tabs[i].id].used ? tabs[i].id : -1;
     return -1;
 }
 static const char *name_of(int id) { return app_windows[id].owner ? app_process_name(app_windows[id].owner) : "console"; }

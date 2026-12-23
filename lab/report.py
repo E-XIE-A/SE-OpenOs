@@ -8,12 +8,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # prefix: (unit, note above, fail above, smallest difference that counts). None = never fails.
 # Guest times come from exact timing, where they repeat to about 0.1 percent on any host, however busy.
-# Two of them contain waiting for a clock tick, so they get more room. Host times prove little: they only give a note.
+# Some contain waiting for a clock tick or the disk, so they get more room. Host times prove little: they only give a note.
 RULES = [
     ("time: boot", "µs", 1.5, 4.0, 20000),
     ("time: 20 pipes", "µs", 1.4, 2.0, 50000),
     ("time: selftest", "µs", 1.15, 1.5, 200000),
     ("time: ", "µs", 1.05, 1.25, 1000),
+    ("desktop: ", "µs", 1.5, 3.0, 50000),               # with a real disk, whose answers come in host time
     ("size: pages_total", "pages", 1.0, None, 1),
     ("size: pages_used", "pages", 1.1, 2.0, 16),
     ("size: ", "", 1.1, 2.0, 1024),

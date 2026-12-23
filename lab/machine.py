@@ -10,15 +10,44 @@ import sys
 import tempfile
 import threading
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
+import app_scenarios  # noqa: E402,F401
 import run_kernel_qemu as boots  # noqa: E402
 import screen_qemu  # noqa: E402
 
-SCREEN, KEYBOARD = screen_qemu.DEVICES[:2], screen_qemu.DEVICES[2:4]
 MODERN = ["-global", "virtio-mmio.force-legacy=false"]
+
+
+@dataclass(frozen=True)
+class Device:
+    """Something that can be plugged in. A new one needs a line in DEVICES, and every kind of case that mixes
+    devices uses it from then on."""
+    name: str
+    options: tuple[str, ...]            # for QEMU
+    ready: str                          # what the kernel prints once it works
+    needs: str = ""                     # a file in kernel/: without it, this kernel does not know the device, and it is never used
+
+
+DEVICES = (                             # the first three are mixed in every combination, the others by the seed
+    Device("screen", ("-device", "ramfb"), r"\[ok\] screen"),
+    Device("keyboard", ("-device", "virtio-keyboard-device"), r"\[ok\] keyboard"),
+    Device("disk", (), r"\[ok\] disk"),
+    Device("pointer", ("-device", "virtio-tablet-device"), r"\[ok\] pointer: tablet"),         # used only with a screen
+    # Alpha 3.5. No packet leaves this computer.
+    Device("network", ("-netdev", "user,id=net0,restrict=on", "-device", "virtio-net-device,netdev=net0"), r"\[ok\] network", "net_dev.c"),
+    Device("random", ("-device", "virtio-rng-device"), r"\[ok\] random numbers", "perm_random.c"),
+)
+DESKTOP = ("screen", "keyboard", "pointer")
+
+
+def known_devices() -> tuple[Device, ...]:
+    return tuple(d for d in DEVICES if not d.needs or (ROOT / "kernel" / d.needs).is_file())
+
+
 CRASH = r"KERNEL PANIC|KERNEL FAULT"
 SILENCE = 60                                    # seconds without any output that count as a hang
 CAN_FREEZE = hasattr(signal, "SIGSTOP")
@@ -70,6 +99,10 @@ class Qmp:
 
     def close(self) -> None:
         if self.sock:
+            try:
+                self.file.close()
+            except (OSError, AttributeError):           # QEMU has gone, with something still unsent
+                pass
             self.sock.close()
 
 
@@ -77,10 +110,12 @@ class Machine:
     """with Machine(...) as m: ... The machine is always gone afterwards."""
 
     def __init__(self, qemu: str, elf: Path, args: str = "", ram: int = 128, cpus: int = 1, cpu: str = "cortex-a76",
-                 screen: bool = False, keyboard: bool = False, disk=None, exact: bool = False):
+                 devices=(), disk=None, exact: bool = False):
         self.folder = tempfile.TemporaryDirectory()
         self.qmp = Qmp(Path(self.folder.name))
-        extra = [*(SCREEN if screen else ()), *(KEYBOARD if keyboard else ()), *(MODERN if screen or keyboard or disk else ())]
+        extra = [option for d in DEVICES if d.name in devices for option in d.options]
+        if extra or disk:
+            extra += MODERN
         if disk:                                # report errors to the guest; by default QEMU stops the machine when space runs out
             extra += ["-global", "virtio-blk-device.werror=report", "-global", "virtio-blk-device.rerror=report"]
         if exact:                               # time follows the number of instructions, not the host's clock
@@ -135,11 +170,11 @@ class Machine:
                 raise Trouble("crash: " + re.search(rf".*(?:{CRASH}).*", text)[0])
             if ended:
                 raise Trouble(f"the machine ended before it showed {pattern!r}")
-            self._check_alive(limit, f"never showed {pattern!r}")
+            self.check_alive(limit, f"never showed {pattern!r}")
             with self.changed:
                 self.changed.wait(0.1)
 
-    def _check_alive(self, limit: float, otherwise: str) -> None:
+    def check_alive(self, limit: float = float("inf"), otherwise: str = "") -> None:
         now = time.monotonic()
         if now - self.heard > SILENCE:
             raise Trouble(f"hang: no output for {SILENCE} seconds{self.where()}")
@@ -157,13 +192,32 @@ class Machine:
             return ""
 
     def send(self, line: str) -> None:
-        self.process.stdin.write(line.encode() + b"\r")
-        self.process.stdin.flush()
+        screen_qemu.type_into(self.process.stdin, line.encode() + b"\r")
 
     def press(self, text: str) -> None:
         for char in text:
             self.qmp.run("send-key", **{"keys": [{"type": "qcode", "data": k} for k in screen_qemu.key_names(char)], "hold-time": 15})
             time.sleep(0.04)
+
+    def follow(self, steps, seconds: float = 25) -> None:
+        """Steps as in tests/screen_qemu.py: what is on the screen, key presses, pointer moves."""
+        for kind, value in steps:
+            if kind == "do":
+                value(self.qmp)
+            elif kind == "keys":
+                self.press(value)
+            elif kind == "wait":
+                self.wait(value)
+            elif kind == "pause":
+                time.sleep(value)
+            elif kind == "see":                         # drawing takes a moment, and longer on a busy host
+                patience = time.monotonic() + seconds
+                while problem := value(self.picture(), boots.VERSION):
+                    if time.monotonic() > patience or self.process.poll() is not None:
+                        raise Trouble(f"screen: {problem}")
+                    time.sleep(0.1)
+            else:
+                raise ValueError(kind)
 
     def picture(self) -> screen_qemu.Picture:
         path = Path(self.folder.name) / "screen.ppm"
@@ -188,7 +242,7 @@ class Machine:
         """Wait until the machine switches itself off, and return everything it printed."""
         limit = time.monotonic() + seconds
         while self.process.poll() is None:
-            self._check_alive(limit, "did not switch itself off")
+            self.check_alive(limit, "did not switch itself off")
             time.sleep(0.05)
         self.reader.join(5)
         text = self.text()
