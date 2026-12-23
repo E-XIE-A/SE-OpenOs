@@ -3,6 +3,7 @@
 #include "file.h"
 #include "app.h"
 #include "fs.h"
+#include "net.h"
 #include "perm.h"
 
 enum proc_state { FREE, LOADING, RUNNING, ZOMBIE };
@@ -617,6 +618,7 @@ int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2, uin
     case SYS_OPEN: case SYS_LIST: case SYS_REMOVE: case SYS_MKDIR: case SYS_RENAME: case SYS_STAT:
                      return file_syscall(nr, a0, a1, a2);
     case SYS_APP_OPEN ... SYS_APP_STOP: return app_syscall(p, nr, a0, a1, a2);
+    case SYS_NET_CONNECT ... SYS_NET_LIST: return net_syscall(p, p->pid, nr, a0, a1, a2, a3);
     case SYS_RANDOM: case SYS_PERM_GET: case SYS_PERM_DROP:
                      return perm_sys(nr, a0, a1, a2);
     default:         return E_NOSYS;

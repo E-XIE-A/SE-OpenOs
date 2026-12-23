@@ -2,6 +2,7 @@
 #include "kernel.h"
 #include "file.h"
 #include "perm.h"
+#include "net.h"
 
 static bool prefix(const char *s, const char *p) {
     while (*p) if (*s++ != *p++) return false;
@@ -75,6 +76,7 @@ void console_run(void) {
                     "log       kernel messages\ncrash     cause a real fault to see the report\noff       shut down\n");
             perm_help();
             file_help();
+            net_command(NULL);
         } else if (streq(line, "version")) {
             kprintf("SE OpenOS Alpha " OPENOS_VERSION " (generic QEMU kernel, not iPhone firmware)\n");
         } else if (streq(line, "mem")) {
@@ -110,7 +112,7 @@ void console_run(void) {
             storage_sync();
             kprintf("Shutting down.\n");
             power_off();
-        } else if (!perm_command(line) && !file_command(line)) {
+        } else if (!perm_command(line) && !net_command(line) && !file_command(line)) {
             kprintf("%s: command not found\n", line);
         }
     }

@@ -47,6 +47,11 @@ P(mv,       CONSOLE | R | W,                   "/", R | W)
 P(rm,       CONSOLE | R | W,                   "/", R | W)
 P(mkdir,    CONSOLE | R | W,                   "/", R | W)
 P(edit,     CONSOLE | R | W,                   "/", R | W)
+/* text: the network */
+P(ping,     CONSOLE | NETWORK,                 "",  0)
+P(fetch,    CONSOLE | NETWORK,                 "",  0)
+P(serve,    CONSOLE | NETWORK | SPAWN | R,     "/www", R)       /* one copy of itself for each visitor */
+P(netstat,  CONSOLE | INSPECT,                 "",  0)
 /* text: neither */
 P(hello,    CONSOLE,                           "",  0)
 P(counter,  CONSOLE,                           "",  0)
@@ -67,6 +72,7 @@ P(tooltest, CONSOLE,                           "",  0)
 P(ipctest,  CONSOLE | SPAWN | INSPECT,         "",  0)
 P(fstest,   CONSOLE | SPAWN | R | W,           "/", R | W)
 P(apptest,  HAND_ON,                           "/", R | W)     /* it checks that it cannot stop strangers */
+P(nettest,  CONSOLE | NETWORK | SPAWN | INSPECT, "", 0)
 P(probe,    PERM_ALL,                          "/", R | W)
 P(permtest, PERM_ALL,                          "/", R | W)
 

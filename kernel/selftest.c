@@ -3,6 +3,7 @@
 #include "file.h"
 #include "perm.h"
 #include "screen.h"
+#include "net.h"
 
 static int passed, failed;
 static void check(bool ok, const char *name) {
@@ -384,6 +385,7 @@ int selftest_run(void) {
     perm_audit_pause(false);
     selftest_gfx(check);
     selftest_app();
+    selftest_net(check);
 #ifdef INJECT_TEST_FAILURE
     check(false, "injected failure (proves the runner notices)");
 #endif

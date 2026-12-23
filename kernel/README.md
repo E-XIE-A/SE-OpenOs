@@ -53,6 +53,7 @@ At the `openos>` prompt, type `help`. Type `off` to shut down.
 | `term.c` | Text terminal; stores everything printed, with history |
 | `gfx.c`, `font.c` | Clipped drawing and the font (drawn in `tools/make_font.py`) |
 | `fwcfg.c`, `kbd.c` | QEMU's `ramfb` display and virtio keyboard; both are optional |
+| `net_*.c`, `net.h` | [Networking](../documentation/NETWORKING.md) |
 | `lib.c` | Serial port, printing, power off |
 
 ## Programs
@@ -81,6 +82,7 @@ To add a program, write `kernel/user/NAME.c`, add NAME to `PROGRAMS` in the Make
 | `info` | Own memory, CPU time and call counts |
 | `pipe`, `procs`, `log_read`, `foreground` | See [pipes, input, shell and services](../documentation/IPC-AND-SHELL.md) |
 | `read`, `close` | Use an open file; `write` works on files too |
+| `net_connect`, `net_listen` and others | See [networking](../documentation/NETWORKING.md) |
 | `open`, `stat`, `list`, `mkdir`, `rename`, `remove` | Files and directories |
 | `random`, `perm_get`, `perm_drop` | Random numbers; see and give up own permissions |
 
@@ -132,4 +134,4 @@ The kernel sees all of this at its physical address plus `0xfffffff000000000`. E
 
 ## Limits
 
-One CPU, first RAM bank only, at most 4 GiB. Up to 16 processes with one thread and 4 MiB each. Programs cannot use floating point. There is no network, no file dates, and one disk. Permissions belong to programs, not to files, and there are no users. Cache maintenance has only been exercised in QEMU, which does not model caches.
+One CPU, first RAM bank only, at most 4 GiB. Up to 16 processes with one thread and 4 MiB each. Programs cannot use floating point. The network has no encryption and no IPv6. There are no file dates, and only one disk. Permissions belong to programs, not to files, and there are no users. Cache maintenance has only been exercised in QEMU, which does not model caches.

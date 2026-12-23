@@ -26,6 +26,7 @@ import app_scenarios  # noqa: E402
 import storage_scenarios  # noqa: E402
 import tool_scenarios  # noqa: E402
 import perm_scenarios  # noqa: E402
+import net_scenarios  # noqa: E402
 ELF = ROOT / "kernel" / "kernel.elf"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 PROMPT = b"openos> "
@@ -51,11 +52,14 @@ SUITE = [f"Build: alpha-{VERSION}", "not iPhone firmware", r"SELFTEST: (\d{2,}) 
 
 
 def scenario(name, args="", ram="512M", cpus=4, cpu="cortex-a76", machine="virt", extra=(), send=(), want=(), forbid=(),
-             disk=None, read_only=False, legacy=False, errors=None, after=None, then=None):
+             disk=None, read_only=False, legacy=False, errors=None, after=None, then=None, net=None, patience=20, limit=0):
     """disk(path) makes an image; after(path) returns problems found on it; then is a second start with the same disk;
-    errors is a QEMU blkdebug configuration that makes chosen requests fail."""
+    errors is a QEMU blkdebug configuration that makes chosen requests fail; net(qemu) makes a network from
+    net_scenarios.py. A function in send runs on this computer, gets that network and returns problems.
+    patience: seconds to wait for a prompt; limit: seconds for everything, if the usual limit is too short."""
     return dict(name=name, args=args, ram=ram, cpus=cpus, cpu=cpu, machine=machine, extra=extra, send=send, want=want, forbid=forbid,
-                disk=disk, read_only=read_only, legacy=legacy, errors=errors, after=after, then=then)
+                disk=disk, read_only=read_only, legacy=legacy, errors=errors, after=after, then=then,
+                net=net, patience=patience, limit=limit)
 
 
 SCENARIOS = [
@@ -99,6 +103,7 @@ SCENARIOS = [
 SCENARIOS += storage_scenarios.scenarios(scenario, SUITE, CLEAN)
 SCENARIOS += tool_scenarios.scenarios(scenario, CLEAN)
 SCENARIOS += perm_scenarios.scenarios(scenario, SUITE, CLEAN)
+SCENARIOS += net_scenarios.scenarios(scenario, SUITE, CLEAN, storage_scenarios.formatted)
 # Everything at once: typed on the virtual keyboard, shown on the screen, kept on the disk.
 WHOLE = screen_qemu.screen("whole-system", steps=[
     ("wait", "openos> "), ("keys", "mkdir /home\n"), ("wait", "openos> "), ("keys", "write /home/note it works\n"), ("wait", "openos> "),
@@ -134,14 +139,14 @@ def find_qemu() -> str | None:
     return None
 
 
-def command(qemu, cpu="cortex-a76", ram="512M", cpus=4, args="", elf=ELF, machine="virt", extra=(), disk=None, read_only=False, legacy=False):
+def command(qemu, cpu="cortex-a76", ram="512M", cpus=4, args="", elf=ELF, machine="virt", extra=(), disk=None, read_only=False, legacy=False, net=()):
     cmd = [qemu, "-M", machine, "-cpu", cpu, "-smp", str(cpus), "-m", ram, "-display", "none",
            "-monitor", "none", "-serial", "stdio", "-nic", "none", "-no-reboot", "-kernel", str(elf), *extra]
     if disk:
         cmd += ["-global", f"virtio-mmio.force-legacy={'true' if legacy else 'false'}", "-drive",
                 f"if=none,id=disk,format=raw,file={str(disk).replace(',', ',,')}" + (",readonly=on" if read_only else ""),
                 "-device", "virtio-blk-device,drive=disk"]
-    return cmd + (["-append", args] if args else [])
+    return cmd + list(net) + (["-append", args] if args else [])
 
 
 def run(qemu, s, elf=ELF, timeout=90):
@@ -176,10 +181,24 @@ def run(qemu, s, elf=ELF, timeout=90):
 
 
 def boot(qemu, s, elf, timeout, disk=None):
+    if not s.get("net"):
+        return boot_with(qemu, s, elf, timeout, disk, None)
+    net = s["net"](qemu)
+    try:
+        result, text = boot_with(qemu, s, elf, timeout, disk, net)
+    finally:
+        more = net.close()
+    result["problems"] += [f"network: {p}" for p in more]
+    result["passed"] = not result["problems"]
+    return result, text
+
+
+def boot_with(qemu, s, elf, timeout, disk, net):
     start = time.monotonic()
+    timeout = s.get("limit") or timeout
     drive = f"blkdebug:{disk.parent / 'errors'}:{disk}" if s["errors"] else disk
     proc = subprocess.Popen(command(qemu, s["cpu"], s["ram"], s["cpus"], s["args"], elf, s["machine"], s["extra"],
-                                    drive, s["read_only"], s["legacy"]),
+                                    drive, s["read_only"], s["legacy"], net.args if net else ()),
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     out = bytearray()
     ready = threading.Condition()
@@ -208,9 +227,17 @@ def boot(qemu, s, elf, timeout, disk=None):
             screen_qemu.type_into(proc.stdin, b"\x03" if line == CTRL_C else line)
             proc.stdin.flush()
             continue
+        if callable(line):                          # once the last command has finished
+            with ready:
+                ready.wait_for(lambda: prompts() > index or proc.poll() is not None, timeout=s["patience"])
+            problems += line(net)
+            continue
+        if net:
+            for name, value in net.values.items():
+                line = line.replace("{" + name + "}", str(value))
         index += 1
         with ready:
-            if not ready.wait_for(lambda: prompts() >= index or proc.poll() is not None, timeout=20) \
+            if not ready.wait_for(lambda: prompts() >= index or proc.poll() is not None, timeout=s["patience"]) \
                     or prompts() < index:
                 problems.append(f"no prompt before sending {line[:20]!r}")
                 break
@@ -258,6 +285,7 @@ def main() -> int:
     parser.add_argument("--elf", type=Path, default=ELF)
     parser.add_argument("--disk", type=Path, help="disk image for --interactive and --screen (default: disk.img, made if missing)")
     parser.add_argument("--no-disk", action="store_true", help="start without a disk")
+    parser.add_argument("--no-net", action="store_true", help="start without a network device")
     parser.add_argument("--cuts", type=int, metavar="STEP", help="only cut the power after every STEP-th sector of the workload")
     parser.add_argument("--only", help="run scenarios whose name contains this")
     parser.add_argument("--output", type=Path, default=ROOT / "TEST-RESULTS" / f"ALPHA-{VERSION}" / "kernel")
@@ -271,12 +299,15 @@ def main() -> int:
         if disk and not disk.exists():
             new_disk.image(16).save(disk)
             print(f"Made a new 16 MB disk: {disk}")
+    # Programs in the guest can reach what this computer can reach, its own services (as 10.0.2.2)
+    # included. Nothing can reach the guest: no port is forwarded.
+    net = () if opts.no_net else net_scenarios.USER_NETWORK
     if opts.screen:
-        cmd = command(qemu, elf=opts.elf, disk=disk, extra=perm_scenarios.RNG) + app_scenarios.DEVICES + ["-name", "SE OpenOS"]
+        cmd = command(qemu, elf=opts.elf, disk=disk, extra=perm_scenarios.RNG, net=net) + app_scenarios.DEVICES + ["-name", "SE OpenOS"]
         at = cmd.index("-display")                  # leave it out: QEMU then opens its usual window
         return subprocess.call(cmd[:at] + cmd[at + 2:])
     if opts.interactive:
-        return subprocess.call(command(qemu, elf=opts.elf, disk=disk, extra=perm_scenarios.RNG))
+        return subprocess.call(command(qemu, elf=opts.elf, disk=disk, extra=perm_scenarios.RNG, net=net))
     if opts.cuts:
         return every_cut(qemu, opts.elf, opts.cuts)
     chosen = [s for s in SCENARIOS if not opts.only or opts.only in s["name"]]

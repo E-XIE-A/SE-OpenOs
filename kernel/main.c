@@ -2,6 +2,7 @@
 #include "kernel.h"
 #include "file.h"
 #include "perm.h"
+#include "net.h"
 
 static struct boot_info info;
 
@@ -36,6 +37,7 @@ __attribute__((no_stack_protector)) void kernel_main(void) {
     klog("boot: scheduler, timer, console input and processes started");
     storage_init();
     perm_audit_init();
+    net_init();
     screen_init();
 
     const char *mode = info.bootargs;

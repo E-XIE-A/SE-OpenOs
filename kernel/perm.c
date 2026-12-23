@@ -155,6 +155,11 @@ static const uint32_t needs[] = {
     [SYS_APP_NOTIFY] = LISTED | PERM_SCREEN, [SYS_APP_LOOK] = LISTED | PERM_SCREEN,
     [SYS_APP_NOTES] = LISTED | PERM_SCREEN | PERM_INSPECT,  /* messages of all programs */
     [SYS_APP_STOP] = FREE,                  /* below its own children; anything else asks for PERM_SYSTEM (app_window.c) */
+    /* Handles are not asked about again: whoever gets a connection from its parent may read and write it. */
+    [SYS_NET_CONNECT] = LISTED | PERM_NETWORK, [SYS_NET_LISTEN] = LISTED | PERM_NETWORK, [SYS_NET_ACCEPT] = LISTED | PERM_NETWORK,
+    [SYS_NET_UDP] = LISTED | PERM_NETWORK, [SYS_NET_SEND] = LISTED | PERM_NETWORK, [SYS_NET_RECEIVE] = LISTED | PERM_NETWORK,
+    [SYS_NET_RESOLVE] = LISTED | PERM_NETWORK, [SYS_NET_PING] = LISTED | PERM_NETWORK, [SYS_NET_CONTROL] = LISTED | PERM_NETWORK,
+    [SYS_NET_STATUS] = LISTED | PERM_INSPECT, [SYS_NET_LIST] = LISTED | PERM_INSPECT,          /* connections of all programs */
     [SYS_TIME] = FREE, [SYS_RANDOM] = FREE, [SYS_PERM_GET] = FREE, [SYS_PERM_DROP] = FREE,     /* own permissions, only downwards */
 };
 _Static_assert(sizeof needs / sizeof *needs == SYS_COUNT, "every system call needs a line in this table");

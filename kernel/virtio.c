@@ -6,7 +6,7 @@
 #define REG(d, off)  mmio32((d)->regs + (off))
 enum { MAGIC = 0x00, VERSION = 0x04, DEVICE_ID = 0x08, DEV_FEATURES = 0x10, DEV_FEATURES_SEL = 0x14,
        DRV_FEATURES = 0x20, DRV_FEATURES_SEL = 0x24, QUEUE_SEL = 0x30, QUEUE_NUM_MAX = 0x34, QUEUE_NUM = 0x38,
-       QUEUE_READY = 0x44, QUEUE_NOTIFY = 0x50, STATUS = 0x70, QUEUE_DESC = 0x80, QUEUE_AVAIL = 0x90, QUEUE_USED = 0xa0 };
+       QUEUE_READY = 0x44, QUEUE_NOTIFY = 0x50, INTERRUPT_STATUS = 0x60, INTERRUPT_ACK = 0x64, STATUS = 0x70, QUEUE_DESC = 0x80, QUEUE_AVAIL = 0x90, QUEUE_USED = 0xa0 };
 enum { ACKNOWLEDGE = 1, DRIVER = 2, DRIVER_OK = 4, FEATURES_OK = 8 };
 #define F_VERSION_1 (1UL << 32)
 
@@ -109,6 +109,10 @@ int virtq_add(struct virtq *q, const struct virtq_seg *seg, int count) {
     barrier();
     return slot[0];
 }
+void virtq_interrupts(struct virtq *q, bool on) { AVAIL(q)->flags = on ? 0 : 1; barrier(); }
+bool virtq_waiting(struct virtq *q) { return USED(q)->idx != q->seen; }
+uint32_t virtio_irq(const struct virtio_dev *d) { return 48 + (uint32_t)d->slot; }
+void virtio_quiet(struct virtio_dev *d) { REG(d, INTERRUPT_ACK) = REG(d, INTERRUPT_STATUS); }
 void virtq_notify(struct virtq *q) { mmio32(q->regs + QUEUE_NOTIFY) = q->index; }
 
 enum virtq_result virtq_poll(struct virtq *q, uint32_t *id, uint32_t *len) {
