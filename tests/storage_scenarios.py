@@ -116,7 +116,7 @@ def scenarios(scenario, suite, forbid):
         scenario("disk-bad-root", disk=damaged(flip(lambda i: i._inode_at(1) + 20)), send=["ls", "off"], want=[off], forbid=forbid),
         scenario("disk-bad-file", disk=damaged(flip(lambda i: i._inode_at(2) + 20)), forbid=forbid,
                  send=["cat /note", "rm /note", "write /other fine", "cat /other", "off"], want=["/note: damaged", r"\nfine\n"]),
-        scenario("disk-read-only", disk=formatted(1, note), read_only=True, forbid=forbid, after=holds("/note", b"text\n"),
+        scenario("disk-read-only", disk=formatted(1, note), read_only=True, forbid=forbid, after=holds("/note", b"text\n"), patience=90,     # for "selftest"
                  send=["cat /note", "write /note x", "rm /note", "mkdir /d", "selftest", "off"],
                  want=["KiB free, read-only", r"\ntext\n", "/note: damaged or read-only disk", "/d: damaged or read-only disk", "SKIP: files: the disk is read-only", ", 0 failed"]),
         scenario("disk-old-interface", disk=formatted(1), legacy=True, send=["ls", "off"], want=["old interface, ignored", "no disk; files are off"], forbid=forbid),
