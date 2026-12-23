@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+NEW = [("bin", True, 4096), ("home", True, 4096)]         # what every new disk starts with, see tools/new_disk.py
 from app import checks, disks, host, machine  # noqa: E402
 import manifest  # noqa: E402  (tools/, put on the path by app.checks)
 
@@ -196,7 +197,7 @@ def test_disk_life(store, home, tmp_path):
     note.write_bytes(b"two two")
     with pytest.raises(disks.DiskExists):
         store.copy_in("My disk", note, "/note.txt")
-    assert store.files("My disk") == [("note.txt", False, 3)]
+    assert store.files("My disk") == [*NEW, ("note.txt", False, 3)]
     store.copy_in("My disk", note, "/note.txt", overwrite=True)
     out = tmp_path / "out.txt"
     store.copy_out("My disk", "/note.txt", out)
@@ -205,11 +206,11 @@ def test_disk_life(store, home, tmp_path):
         store.copy_out("My disk", "/note.txt", out)
     with pytest.raises(disks.DiskExists):
         store.restore(saved, "My disk")
-    assert store.files("My disk") == [("note.txt", False, 7)]
+    assert store.files("My disk") == [*NEW, ("note.txt", False, 7)]
     kept = store.restore(saved, "My disk", overwrite=True)
-    assert store.files("My disk") == [("note.txt", False, 3)]
+    assert store.files("My disk") == [*NEW, ("note.txt", False, 3)]
     assert store.restore(kept, "Copy") is None
-    assert store.files("Copy") == [("note.txt", False, 7)] and [d.name for d in store.disks()] == ["Copy", "My disk"]
+    assert store.files("Copy") == [*NEW, ("note.txt", False, 7)] and [d.name for d in store.disks()] == ["Copy", "My disk"]
     assert not list(home.rglob("*.partial")) and not list(home.rglob("*.new"))
 
 
@@ -408,7 +409,7 @@ def test_copying_out_cannot_replace_a_disk_or_a_backup(store, tmp_path):
     for target in (store.path("d"), saved, store.folder / "new.txt"):
         with pytest.raises(disks.DiskError, match="another folder"):
             store.copy_out("d", "/n", target, overwrite=True)
-    assert store.check("d").problems == [] and store.files("d") == [("n", False, 3)] and not (store.folder / "new.txt").exists()
+    assert store.check("d").problems == [] and store.files("d") == [*NEW, ("n", False, 3)] and not (store.folder / "new.txt").exists()
 
 
 def test_disk_with_a_name_that_qemu_may_not_open_is_mentioned(store):
@@ -496,14 +497,14 @@ def test_start_use_and_shut_down(pc, store, home):
     pc._type(b"rm /hello")                          # half a line; shutting down must not run it
     assert pc.stop(30) and not pc.running
     assert pc.ending() == ("SE OpenOS shut down.", False)
-    assert store.files("My disk") == [("hello", False, 13)] and store.check("My disk").problems == []
+    assert store.files("My disk") == [*NEW, ("hello", False, 13)] and store.check("My disk").problems == []
     assert "Shutting down" in (home / "logs" / "last-run.log").read_text()
     pc.start(QEMU, KERNEL, machine.TEXT, 128, disk)
     wait(lambda: pc.ready)
     assert "Shutting down" not in pc.text
     pc._type(b"write /half x")                      # the same at the first prompt
     assert pc.stop(30)
-    assert store.files("My disk") == [("hello", False, 13)]
+    assert store.files("My disk") == [*NEW, ("hello", False, 13)]
     pc.start(QEMU, KERNEL, machine.TEXT, 128, None)
     wait(lambda: pc.ready)
     assert "[ok] disk" not in pc.text
@@ -758,7 +759,7 @@ def test_the_app_has_no_phone_usb_or_download_code():
     source = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "app").glob("*.py"))
     imports = set(re.findall(r"(?m)^\s*(?:import|from) ([\w.]+)", source))
     assert imports <= {"__future__", "app", "app.disks", "codecs", "contextlib", "ctypes", "dataclasses", "errno", "fcntl", "hashlib", "importlib.util",
-                       "manifest", "msvcrt", "os", "pathlib", "queue", "re", "sefs", "shutil", "signal", "struct", "subprocess", "sys", "tempfile",
+                       "manifest", "msvcrt", "new_disk", "os", "pathlib", "queue", "re", "sefs", "shutil", "signal", "struct", "subprocess", "sys", "tempfile",
                        "threading", "time", "tkinter", "traceback", "unicodedata", "webbrowser"}
     for word in ("libusb", "usbmux", "idevice", "irecovery", "urlopen", "urlretrieve", "socket", "winget", "pip install", "Get-Pnp", "SetupDi"):
         assert word not in source

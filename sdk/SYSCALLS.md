@@ -30,6 +30,16 @@ The number goes in `x8` and the arguments in `x0` to `x3`; then `svc #0`. The re
 | 21 | mkdir(path) | `sys_mkdir(const char *path)` |
 | 22 | rename(old, new): replaces an existing file in one step | `sys_rename(const char *from, const char *to)` |
 | 23 | stat(path, struct file_stat *) | `sys_stat(const char *path, struct file_stat *s)` |
+| 24 | app_open(struct app_window *): window number | `sys_app_open(const struct app_window *w)` |
+| 25 | app_draw(window, struct app_pixels *): copy a part of the program's picture to its window | `sys_app_draw(int64_t win, const struct app_pixels *p)` |
+| 26 | app_size(window, width, height): usually the answer to APP_RESIZE; the window is then empty | `sys_app_size(int64_t win, int w, int h)` |
+| 27 | app_title(window, text) | `sys_app_title(int64_t win, const char *t)` |
+| 28 | app_close(window) | `sys_app_close(int64_t win)` |
+| 29 | app_event(struct app_event *, ticks, handle): 1, or 0 when the time is up; ticks -1 = no limit. With a pipe as handle (else -1) it also ends when that can be read: APP_INPUT | `sys_app_event(struct app_event *e, uint64_t ticks, int64_t h)` |
+| 30 | app_notify(text): a short message on the screen, kept in the history | `sys_app_notify(const char *text)` |
+| 31 | app_notes(number, struct app_note *): like log_read | `sys_app_notes(uint64_t from, struct app_note *n)` |
+| 32 | app_look(new, current): struct app_look pointers, 0 = none | `sys_app_look(const struct app_look *to, struct app_look *now)` |
+| 33 | app_stop(pid, below): below 1 = whatever a child of ours started, not the child itself: how many; below 0 = any program, only for the built-in monitor | `sys_app_stop(int64_t pid, uint64_t below)` |
 
 ## Errors
 
@@ -72,6 +82,18 @@ The number goes in `x8` and the arguments in `x0` to `x3`; then `svc #0`. The re
 | `NAME_MAX` | `16` |  |
 | `ARG_MAX` | `256` | room for a path |
 | `USER_PAGE` | `16384UL` |  |
+| `APP_WINDOWS` | `16` | on the whole screen, with the console |
+| `APP_PER_PROCESS` | `4` |  |
+| `APP_MIN_W` | `160` |  |
+| `APP_MIN_H` | `80` |  |
+| `APP_MAX_W` | `1240` |  |
+| `APP_MAX_H` | `700` |  |
+| `APP_TITLE_MAX` | `48` | text sizes include the end marker |
+| `APP_NOTE_MAX` | `96` |  |
+| `APP_RESIZABLE` | `1u` | window flags |
+| `APP_CENTRED` | `2u` |  |
+| `APP_ACCENTS` | `5` |  |
+| `APP_SPEEDS` | `5` | pointer speed 1 to 5 |
 
 ## Structures
 
@@ -90,4 +112,9 @@ struct proc_entry {
     char name[NAME_MAX];
 };
 struct log_entry { uint64_t number, ticks; char text[LOG_TEXT]; };
+struct app_window { int32_t w, h; uint32_t flags, reserved; char title[APP_TITLE_MAX]; };
+struct app_pixels { uint64_t pixels; int32_t stride, x, y, w, h, reserved; };
+struct app_event { uint32_t type, window; int32_t x, y; uint32_t key, mods, buttons, reserved; };
+struct app_note { uint64_t number, ticks; char from[NAME_MAX], text[APP_NOTE_MAX]; };
+struct app_look { uint32_t accent, clock, speed, colour; };     /* colour of that accent: only read */
 ```
