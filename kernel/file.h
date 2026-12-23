@@ -19,6 +19,7 @@ int storage_remount(void);                  /* for tests; E_AGAIN while a file i
 int64_t file_syscall(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2);
 int file_open(const char *path, uint64_t flags, void **obj);    /* for the kernel; obj goes with file_ops */
 int files_open(void);
+int files_open_by(uint64_t tree);            /* by one process tree; 0 = the kernel */
 
 /* filecmd.c: console commands */
 bool file_command(char *line);              /* false: not one of ours */

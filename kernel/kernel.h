@@ -24,6 +24,7 @@
 #define USER_IMAGE_END   0x100000000UL
 #define USER_HEAP_BASE   0x400000000UL
 #define USER_HEAP_END    0x800000000UL
+#define USER_STACK_LOW   0xe00000000UL       /* the stack is at a random place between these two */
 #define USER_STACK_TOP   0xff0000000UL
 #define USER_STACK_PAGES 4u
 

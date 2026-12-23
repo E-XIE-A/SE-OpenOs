@@ -3,6 +3,7 @@
 #ifndef SE_OPENOS_SYSCALL_H
 #define SE_OPENOS_SYSCALL_H
 #include <stdint.h>
+#include "perm_abi.h"
 
 enum syscall_number {
     SYS_EXIT,       /* exit(code): never returns; code is kept as 0-255 */
@@ -30,6 +31,9 @@ enum syscall_number {
     SYS_MKDIR,      /* mkdir(path) */
     SYS_RENAME,     /* rename(old, new): replaces an existing file in one step */
     SYS_STAT,       /* stat(path, struct file_stat *) */
+    SYS_RANDOM,     /* random(buf, len, flags): len, at most PERM_RANDOM_MAX; PERM_RANDOM_STRONG refuses a weak source */
+    SYS_PERM_GET,   /* perm_get(struct perm_info *): own permissions and use of the limits */
+    SYS_PERM_DROP,  /* perm_drop(keep, path or NULL, PERM_DROP_ who): give up permissions for ever */
     SYS_COUNT
 };
 enum syscall_error {
@@ -47,6 +51,9 @@ enum syscall_error {
     E_IO = -12,     /* device or filesystem damage */
     E_NOSPC = -13,  /* disk full */
     E_PIPE = -14,   /* nobody is reading */
+    E_PERM = -15,   /* the program does not have that permission */
+    E_NOSIG = -16,  /* the program file is not signed */
+    E_BADSIG = -17, /* the program file has a wrong signature, or one by an unknown key */
 };
 /* Exit status: 0-255 from exit(), or one of these. */
 #define STATUS_FAULT  256

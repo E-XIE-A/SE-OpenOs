@@ -7,3 +7,6 @@ TEST-RESULTS/LOCAL-WINDOWS/
 kernel/user/*.o
 kernel/user/*.elf
 disk.img
+kernel/perm_key.stamp
+keys/
+*.key

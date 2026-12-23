@@ -29,5 +29,6 @@ PROGRAM init
 PROGRAM service
 PROGRAM ipctest
 PROGRAM fstest
+PROGRAM permtest
 .section .rodata.table, "a"
     .quad 0, 0, 0

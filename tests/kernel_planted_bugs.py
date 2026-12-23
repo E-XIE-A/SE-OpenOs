@@ -4,9 +4,11 @@ Needs clang, gcc, lld, make and QEMU. Run: python3 tests/kernel_planted_bugs.py 
 """
 import os,shutil,subprocess,sys,tempfile
 from pathlib import Path
+import perm_planted_bugs
 SRC=Path(__file__).resolve().parents[1]; W=Path(tempfile.mkdtemp())/'mut'
 VERSION=(SRC/'VERSION').read_text().strip()
 HOST='host'
+HOSTS={HOST:'test_storage.py',perm_planted_bugs.HOST_PERM:'test_perm.py'}
 M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("no preemption","sched.c","if (started) schedule();","(void)started;"),
 ("allocator reuses a live page","pmm.c","for (size_t j = start; j <= i; j++) set_used(j, true);","for (size_t j = start; j <= i; j++) if (j % 97) set_used(j, true);"),
@@ -176,6 +178,7 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("keyboard: buffers not given back","kbd.c","    give((unsigned)id);\n    REG(NOTIFY) = 0;\n","","screen","keyboard"),
 ("keyboard: typing goes nowhere","kbd.c","            input_push((char)key);\n","","screen","keyboard"),
 ("keyboard: a mouse is taken for a keyboard","kbd.c"," || !has_letter_keys()"," || (0 && !has_letter_keys())","mouse")]
+M+=perm_planted_bugs.BUGS
 if sys.argv[1:]: M=[m for m in M if any(w in m[0] for w in sys.argv[1:])]
 if len(sys.argv)>1: M=[m for m in M if any(w in m[0]+' '+m[1] for w in sys.argv[1:])]     # optional: only names or files containing these
 part,parts=map(int,os.environ.get('PART','1/1').split('/')); M=M[part-1::parts]     # PART=1/2 runs every second bug
@@ -193,12 +196,12 @@ for name,f,a,b,*how in M:
     if r.returncode: print("BUILD?",name,r.stderr[-300:]); missed+=1; continue
     src=(W/'tests/run_kernel_qemu.py'); src.write_text(src.read_text().replace('timeout=90','timeout=40'))
     caught=None
-    if how==[HOST]:
-        r=subprocess.run([sys.executable,'-m','pytest','-xq',str(W/'tests/test_storage.py')],capture_output=True,text=True,cwd=W)
+    if how and how[0] in HOSTS:
+        r=subprocess.run([sys.executable,'-m','pytest','-xq',str(W/'tests'/HOSTS[how[0]])],capture_output=True,text=True,cwd=W)
         assert 'skipped' not in r.stdout,'the host tests need gcc on Linux'
         if r.returncode: caught='host: '+([l for l in r.stdout.splitlines() if l.startswith('E  ')] or ['?'])[0][4:150].strip()
     for only in how or ('selftest-512M','selftest-exact','overflow','fault','console-programs','shell'):
-        if only==HOST: continue
+        if only in HOSTS: continue
         r=subprocess.run([sys.executable,str(src),'--only',only],capture_output=True,text=True)
         if r.returncode:
             caught=[l.strip() for l in r.stdout.splitlines() if l.startswith('FAIL')][0]

@@ -82,5 +82,7 @@ int fs_mkdir(const char *path);
 int fs_rename(const char *from, const char *to);        /* replaces an existing file in one step */
 int fs_stat(const char *path, struct file_stat *out);
 int fs_sync(void);
+/* Keep this many blocks and files unused: whatever needs more gets E_NOSPC. True if that happened since the last call. */
+bool fs_set_floor(uint32_t blocks, uint32_t inodes);
 void fs_usage(struct fs_usage *out);
 #endif
