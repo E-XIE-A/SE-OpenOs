@@ -18,8 +18,8 @@ FLAGS = ["-O1", "-g", "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-fsanitize=a
 
 
 def names(root=ROOT):
-    """The programs for the disk, as the Makefile has them."""
-    return re.search(r"(?m)^TOOLS = (.*)$", (root / "kernel" / "Makefile").read_text())[1].split()
+    """The programs for the disk, as the build has them."""
+    return re.search(r"(?m)^TOOLS = (.*)$", (root / "kernel" / "tools.mk").read_text())[1].split()
 
 
 class Programs:

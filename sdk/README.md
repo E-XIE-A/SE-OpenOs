@@ -48,4 +48,4 @@ Rules that are easy to miss:
 
 `python3 tests/tool_build.py NAME disk.img ARGUMENT` builds one of the supplied programs for Linux with address and undefined-behaviour checks and runs it on a disk image. `tests/test_tools.py` has many examples.
 
-To add a program to the supplied ones, put it in `kernel/user/bin/`, add its name to `TOOLS` in `kernel/Makefile` and to the `TOOL` line in `kernel/programs.S`, and run `make -C kernel`.
+To add a program to the supplied ones, put it in `kernel/user/bin/`, add its name to `TOOLS` in `kernel/tools.mk` and to the last line of `kernel/programs_tools.S`, and run `make -C kernel`.

@@ -61,7 +61,7 @@ def test_every_program_is_in_the_folder_and_in_the_table():
     names = tool_build.names()
     assert sorted(p.name for p in (ROOT / "kernel" / "bin").iterdir()) == sorted(names)
     assert sorted(p.stem for p in (ROOT / "kernel" / "user" / "bin").glob("*.c")) == sorted(names)
-    assert re.search(r"(?m)^TOOL (.*)$", (ROOT / "kernel" / "programs.S").read_text())[1].split(", ") == names
+    assert re.search(r"(?m)^TOOL (.*)$", (ROOT / "kernel" / "programs_tools.S").read_text())[1].split(", ") == names
     assert (ROOT / "kernel" / "kernel.elf").stat().st_size < 2 << 20
 
 
