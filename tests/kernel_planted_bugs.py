@@ -228,7 +228,9 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("app: program size unchecked","app_load.c"," || size > APP_PROGRAM_MAX","","selftest-disk"),
 ("app: program runs from a shared buffer","app_load.c","    uint64_t pa = pmm_alloc_contig(pages_of((size_t)size));\n","    static uint64_t pa; if (!pa) pa = pmm_alloc_contig(64);\n","selftest-disk"),
 ("app: segment may leave the file","elf.c","s.offset > size || s.filesz > size - s.offset","s.offset > size","selftest-disk"),
-# Independent review of 2.5
+("app: a command gets no terminal","user/applib.c","is_command(program) ?","is_command(program) && 0 ?","app-commands"),
+ ("app: a file name reaches the shell as it is","user/app_terminal.c","typed[typed_n++] = '\\\\';","{}","app-commands"),
+ # Independent review of 2.5
 ("review: a busy program keeps the disk","file.c","if (waiting) thread_yield();","(void)waiting;","selftest-disk"),
 ("review: programs can take every open file","file.c","current_process() ? KERNEL_FILES : 0","0","selftest-disk"),
 ("review: last handle left open at exit","handle.c","for (uint64_t i = 0; i < MAX_HANDLES; i++) handle_close(p, i);","for (uint64_t i = 0; i < MAX_HANDLES - 1; i++) handle_close(p, i);","selftest-disk"),
@@ -251,7 +253,7 @@ USUAL=('selftest-512M','selftest-exact','overflow','fault','console-programs','s
 M.insert(0,("",'main.c',"kernel_main","kernel_main",*dict.fromkeys(t for m in M for t in (m[4:] or USUAL))))
 missed=0
 for name,f,a,b,*how in M:
-    shutil.rmtree(W,ignore_errors=True); shutil.copytree(SRC,W,ignore=shutil.ignore_patterns('TEST-RESULTS','native-ios'))
+    shutil.rmtree(W,ignore_errors=True); shutil.copytree(SRC,W,ignore=shutil.ignore_patterns('TEST-RESULTS','native-ios','.git'))
     p=W/'kernel'/f; s=p.read_text()
     for x,y in zip(*( (a,b) if isinstance(a,tuple) else ((a,),(b,)) )):
         assert x in s,(name,x); s=s.replace(x,y,1)

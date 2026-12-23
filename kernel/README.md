@@ -81,7 +81,7 @@ To add a program, write `kernel/user/NAME.c`, add NAME to `PROGRAMS` in the Make
 
 ## Programs on the disk
 
-A new `disk.img` has these in `/bin`: `ls cp mv rm mkdir head tail grep sort uniq find hexdump date uptime calc edit`, the games `lantern` and `lamps`, `tooltest`, which checks the library, and `clock`, an example with a window. A wrong option prints how to use a program. For an older disk: `python3 tools/sefs.py putdir disk.img kernel/bin /bin`.
+A new `disk.img` has these in `/bin`: `ls cp mv rm mkdir head tail grep sort uniq find hexdump date uptime calc edit`, the games `lantern` and `lamps`, `tooltest`, which checks the library. `/apps` has `clock`, an example with a window. A wrong option prints how to use a program. For an older disk: `python3 tools/sefs.py putdir disk.img kernel/bin /bin`, and the same with `kernel/apps /apps`.
 
 `date` prints UTC from the clock of the QEMU board; there are no time zones. `sort`, `tail` and `edit` hold text in memory, and a process has 4 MiB. If memory is short they say so and change nothing. `cp` and `edit` write a new file and then rename it; if they are killed in between, a file named `.new-` and a number stays behind.
 

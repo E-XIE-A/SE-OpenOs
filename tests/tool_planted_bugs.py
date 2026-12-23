@@ -84,6 +84,8 @@ BUGS = [
     ("shell: Ctrl+C does not stop a script", SH, 'if (tool_compare_bytes(head, "\\177ELF", 4)) return run_file', 'sys_foreground(0);\n        if (tool_compare_bytes(head, "\\177ELF", 4)) return run_file', "qemu:tools-shell"),
     ("shell: pipe end kept with a file", SH, "        if (ends[1] >= 0) sys_close(ends[1]);\n", "        if (ends[1] >= 0 && !t->in[0]) sys_close(ends[1]);\n", "test_shell | qemu:tools-"),
     ("heap returns nothing to the kernel", LIB + "heap.h", "if (sys_unmap((int64_t)(uintptr_t)a, a->pages))", "if (0)", "qemu:tools-memory"),
+    ("date: 2100 is taken for a leap year", BIN + "date.c", "(year % 4 == 0 && year % 100 != 0) || year % 400 == 0", "year % 4 == 0", "date"),
+    ("date: the week starts on the wrong day", BIN + "date.c", "day % 7 * 3", "(day + 1) % 7 * 3", "date"),
     ("sdk: a call without a description", "sdk/make_syscalls.py", "    if missing:\n", "    if False:\n", "out_of_date"),
     ("sdk: numbers from one", "sdk/make_syscalls.py", "in enumerate(calls(text)):", "in enumerate(calls(text), 1):", "up_to_date"),
     ("sdk: a new call in syscall.h", "kernel/syscall.h", "    SYS_COUNT\n", "    SYS_NEW,        /* new() */\n    SYS_COUNT\n", "up_to_date"),

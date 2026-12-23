@@ -13,7 +13,7 @@ On Windows use `sdk\build.bat` in the same way. Do not change `disk.img` while Q
 
 ```sh
 python3 tools/sefs.py put disk.img build/greet /bin/greet
-python3 tools/sefs.py putdir disk.img kernel/bin /bin    # the supplied programs, for an older disk
+python3 tools/sefs.py putdir disk.img kernel/bin /bin    # the supplied programs, for an older disk; also kernel/apps /apps
 ```
 
 Then start the kernel and type `run sh` and `greet world`. If a program is built into the kernel under the same name, that one starts; `/bin/greet` always means the one on the disk. If the shell says "this kernel cannot start programs from the disk", the kernel is too old for this.

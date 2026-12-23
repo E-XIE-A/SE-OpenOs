@@ -17,7 +17,7 @@
 
 The function keys are there for hosts that keep Alt+Tab for themselves. Inside a program, Tab moves between the parts and Enter or Space presses. Closing the console window only hides it.
 
-Programs: `terminal`, `files`, `editor`, `monitor`, `settings`, `notices` and `launcher`. The launcher also lists every file in `/apps`, the folder for programs with a window.
+Programs: `terminal`, `files`, `editor`, `monitor`, `settings`, `notices` and `launcher`. The launcher also lists the programs on the disk: those in `/apps` have a window of their own, and the commands in `/bin` open in a terminal.
 
 ## Programs from the disk
 
