@@ -243,6 +243,10 @@ static void test_audit(void) {
     perm_audit(AUDIT_USE, 0, 7, "a\nb %s %d %lu 0x%lx", "text", 5, 18446744073709551615UL, 0xbeefUL);
     bool ok = perm_audit_get(from + 1, &r) && streq(r.text, "a.b text 5 18446744073709551615 0xbeef") && r.pid == 7 && r.event == AUDIT_USE;
     check(ok && perm_audit_verify_memory(), "audit: events are recorded in the chain");
+    static const char digits[] = "0123456789012345678901234567890123456789";
+    perm_audit(AUDIT_USE, 0, 7, "%s%s%s%s", digits, digits, digits, digits);
+    ok = perm_audit_get(from + 2, &r) && r.text[62] == '2' && !r.text[63];
+    check(ok && perm_audit_verify_memory(), "audit: text that is too long is cut to fit");
     bool noticed = true;
     for (size_t at = 0; at < sizeof r; at += 5) {
         uint64_t flags = irq_save();

@@ -168,15 +168,23 @@ __attribute__((noinline)) static void overrun(volatile size_t *n) {
     volatile char buffer[16];
     for (size_t i = 0; i < *n; i++) buffer[i] = 'x';
 }
-/* test=audit-cut-N writes the audit log and switches the machine off after N sectors. Whatever
- * the moment, the next start (test=audit-check) must find a good log, not a false alarm. */
-static void audit_work(int64_t cut) {
-    uint64_t start = blk_written;
-    blk_stop_after = cut;
+/* test=audit-cut-N writes the audit log and switches the machine off after N sectors.
+ * test=audit-late-N counts them from the moment when both files are full and the older one is
+ * about to go. Whatever the moment, the next start (test=audit-check) must find a good log, not
+ * a false alarm. */
+static void audit_work(int64_t cut, bool late) {
+    uint64_t start = blk_written, number;
+    uint8_t hash[32];
+    if (!late) blk_stop_after = cut;
     for (int i = 0; i < 2 * (int)AUDIT_FILE_RECORDS + 60; i++) {
         perm_audit(AUDIT_USE, 1, 1, "work %d", i);
         if (i % 8 == 7) perm_audit_tree_ended(1);       /* no limit for this test */
         if (i < 12 || i % 40 == 39) perm_audit_flush();
+        perm_audit_head(&number, hash);
+        if (!late || number != 2 * AUDIT_FILE_RECORDS) continue;
+        perm_audit_flush();
+        start = blk_written;
+        blk_stop_after = cut;
     }
     perm_audit_flush();
     kprintf("AUDIT-WORK: done, %lu sectors\n", blk_written - start);
@@ -187,9 +195,7 @@ static void report(bool ok, const char *name) {
     failures += !ok;
 }
 bool perm_boot_test(const char *mode) {
-    static const char cut[] = "test=audit-cut-";
-    size_t i = 0;
-    int64_t n = 0;
+    static const char *const cuts[] = { "test=audit-cut-", "test=audit-late-" };
     if (streq(mode, "test=smash")) {
         volatile size_t size = 48;
         overrun(&size);
@@ -207,12 +213,17 @@ bool perm_boot_test(const char *mode) {
         kprintf("%lu records\n", records);
         return true;
     }
-    while (cut[i] && mode[i] == cut[i]) i++;
-    if (cut[i] || !mode[i]) return false;
-    for (; mode[i]; i++) {
-        if (mode[i] < '0' || mode[i] > '9' || n > 100000000) return false;
-        n = n * 10 + (mode[i] - '0');
+    for (int late = 0; late < 2; late++) {
+        size_t i = 0;
+        int64_t n = 0;
+        while (cuts[late][i] && mode[i] == cuts[late][i]) i++;
+        if (cuts[late][i] || !mode[i]) continue;
+        for (; mode[i]; i++) {
+            if (mode[i] < '0' || mode[i] > '9' || n > 100000000) return false;
+            n = n * 10 + (mode[i] - '0');
+        }
+        audit_work(n, late);
+        return true;
     }
-    audit_work(n);
-    return true;
+    return false;
 }

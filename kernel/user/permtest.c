@@ -175,6 +175,11 @@ static int disk_quota(void) {
     STEP(9, sys_remove(T "/a/older") == 0);
     first = fill(T "/a/q1", CREATE);
     STEP(10, first > 32 * 1024 && first <= 64 * 1024 && sys_remove(T "/a/q1") == 0);
+    /* A file handed to a program that may not use the disk itself: the limit of whoever opened it counts. */
+    struct file_stat s;
+    int64_t out = sys_open(T "/a/out", CREATE);
+    STEP(11, out >= 0 && sys_wait(sys_spawn_io("echo", "by handle", -1, out)) == 0 && sys_close(out) == 0);
+    STEP(12, sys_stat(T "/a/out", &s) == 0 && s.size == 10 && sys_remove(T "/a/out") == 0);
     return 0;
 }
 static int file_quota(void) {

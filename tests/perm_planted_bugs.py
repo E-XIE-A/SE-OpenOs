@@ -51,7 +51,7 @@ BUGS = [
      "if (u.free_blocks < d->blocks) trees[i].blocks += d->blocks - u.free_blocks;", DISK),
     ("deleting other files adds room", "perm.c", "static uint64_t minus(uint64_t a, uint64_t b) { return a > b ? a - b : 0; }",
      "static uint64_t minus(uint64_t a, uint64_t b) { return a > b || a < 1000 ? a - b : 0; }", DISK),
-    ("limit does not follow a handle", "file.c", "perm_disk_begin(&quota, f->disk_kib);     /*", "perm_disk_begin(&quota, perm_disk_limit());     /*", "selftest-disk"),
+    ("limit does not follow a handle", "file.c", "perm_disk_begin(&quota, f->disk_kib);     /*", "perm_disk_begin(&quota, perm_disk_limit());     /*", DISK),
     ("open files not limited", "perm.c", "if (in_tree < (int)least(process_perms(p)->own.open_files, 1u << 20)) return true;", "(void)in_tree; if (1) return true;", DISK),
     ("open files counted for everybody", "file.c", "perm_file_room(files_open_by(tree),", "perm_file_room(0 * files_open_by(tree),", DISK),
     ("limits not recorded", "perm.c", "if (hit && d->limited)", "if (0 && hit)", DISK),
@@ -84,7 +84,7 @@ BUGS = [
     ("SHA-256 constant", "perm_sha.c", "0x428a2f98", "0x428a2f99", RAM),
     ("SHA-512 rotation", "perm_sha.c", "ror64(a, 1) ^ ror64(a, 8)", "ror64(a, 1) ^ ror64(a, 7)", RAM),
     ("Ed25519: S not limited", "perm_ed25519.c", "    if (!below_order(s)) return false; ", "", RAM),
-    ("Ed25519: weak keys accepted", "perm_ed25519.c", " || small_order(&a)", "", RAM),
+    ("Ed25519: weak keys accepted", "perm_ed25519.c", " || small_order(&a)", " || (0 && small_order(&a))", RAM),
     ("Ed25519: unreduced keys accepted", "perm_ed25519.c", "if (!bytes_equal(again, in)) return false; ", "", HOST_PERM),
     ("Ed25519: points off the curve", "perm_ed25519.c", "if (!equal(check, sub(zero, u))) return false; ", "", HOST_PERM),
     ("Ed25519: sign of the key ignored", "perm_ed25519.c", "    if ((again[0] & 1) != sign) x = sub(zero, x);\n", "", RAM),
@@ -124,8 +124,8 @@ BUGS = [
     ("second start begins a new chain", "perm_audit.c", "        memcpy(last_hash, f.hash, 32);\n", "", "perm-audit-persist"),
     ("damaged files overwritten", "perm_audit.c", '{ LOG, "/audit/bad.log" }', '{ LOG, "/audit/bad.old" }', "perm-audit-replay"),
     ("power cut leaves an empty log", "perm_audit.c", ('(rc = write_file(LOG ".new", OPEN_TRUNCATE', ' || (rc = fs_rename(LOG ".new", LOG))'), ("(rc = write_file(LOG, OPEN_TRUNCATE", ""), "perm-audit-cut-"),
-    ("power cut between two files", "perm_audit.c", "if ((rc = write_head(on_disk, disk_hash, file_oldest)) || (rc = fs_rename(LOG, OLD))) return rc;", "if ((rc = fs_rename(LOG, OLD)) || (rc = write_head(on_disk, disk_hash, file_oldest))) return rc;", "perm-audit-cut-"),
+    ("power cut between two files", "perm_audit.c", "if ((rc = write_head(on_disk, disk_hash, file_oldest)) || (rc = fs_rename(LOG, OLD))) return rc;", "if ((rc = fs_rename(LOG, OLD)) || (rc = write_head(on_disk, disk_hash, file_oldest))) return rc;", "perm-audit-late-"),
     ("audit files grow for ever", "perm_audit.c", "if (count >= (int64_t)AUDIT_FILE_RECORDS) {", "if (0) {", DISK),
-    ("audit log never reaches the disk", "perm_audit.c", "        rc = write_out();\n", "        rc = 0 * (int)sizeof(write_out());\n", DISK),
+    ("audit log never reaches the disk", "perm_audit.c", "        rc = write_out();\n", "        rc = 0 && write_out();\n", DISK),
 ]
 BUGS = [("perm: " + bug[0], *bug[1:]) for bug in BUGS]

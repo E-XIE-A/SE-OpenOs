@@ -22,6 +22,7 @@ import sign  # noqa: E402
 
 SEED, OTHER = secrets.token_bytes(32), secrets.token_bytes(32)
 CUTS = (0, 1, 8, 25, 33, 40, 57, 75, 90, 130, 180, 260, 400, 700, 900, 1100, 1300)       # a sample of the moments for a power cut
+LATE_CUTS = (0, 20, 45, 80, 120, 160, 220, 300, 500)       # with the wrong order of steps, 36 to 144 give a false alarm
 RECORD = struct.Struct("<QQIIQ64s32s")
 RNG = ("-global", "virtio-mmio.force-legacy=false", "-device", "virtio-rng-device")
 
@@ -156,11 +157,12 @@ def flip(data: bytes, at: int) -> bytes:
     return data[:at] + bytes([data[at] ^ 1]) + data[at + 1:]
 
 
-def cut(scenario, sectors, forbid):
+def cut(scenario, sectors, forbid, kind="cut"):
+    """kind late: the sectors are counted from the moment when the second new file begins (kernel/perm_exec.c)."""
     def after(path):
         return [f"disk: {p}" for p in sefs.Image.load(path).check()[0]]
-    return scenario(f"perm-audit-cut-{sectors}", f"test=audit-cut-{sectors}", "128M", 1, disk=blank, after=after,
-                    want=[f"POWER CUT after {sectors} sectors"], forbid=["KERNEL", "AUDIT-WORK"],
+    return scenario(f"perm-audit-{kind}-{sectors}", f"test=audit-{kind}-{sectors}", "128M", 1, disk=blank, after=after,
+                    want=[r"POWER CUT after \d+ sectors" if kind == "late" else f"POWER CUT after {sectors} sectors"], forbid=["KERNEL", "AUDIT-WORK"],
                     then=scenario("check", "test=audit-check", "128M", 1, want=["AUDIT-CHECK: state [02]"], forbid=forbid + [r"\[!!\] audit"]))
 
 
@@ -214,7 +216,7 @@ def scenarios(scenario, suite, forbid):
                  want=[r"\[!!\] audit log: BROKEN", "Disk:   complete and unchanged", "12345  bad.old"]),
         scenario("perm-audit-blocked", disk=blocked, forbid=forbid, send=["run probe null", "audit verify", "write /x fine", "cat /x", "off"],
                  want=["audit: the log cannot be written to the disk", "Memory: complete and unchanged", r"\nfine\n"]),
-    ] + [cut(scenario, n, forbid) for n in CUTS]
+    ] + [cut(scenario, n, forbid) for n in CUTS] + [cut(scenario, n, forbid, "late") for n in LATE_CUTS]
     persist = next(s for s in out if s["name"] == "perm-audit-persist")
     persist["after"] = with_hash(persist["then"])
     if not shutil.which("make") or not shutil.which("clang"):

@@ -36,7 +36,7 @@ def harness(tmp_path_factory):
     if not gcc or not sys.platform.startswith("linux"):
         pytest.skip("needs gcc on Linux")
     program = tmp_path_factory.mktemp("perm") / "fuzz"
-    sources = [ROOT / "tests" / "fuzz_perm.c"] + [ROOT / "kernel" / f"{n}.c" for n in ("perm_sha", "perm_ed25519", "perm_chacha", "perm_sign", "fs")]
+    sources = [ROOT / "tests" / "fuzz_perm.c"] + [ROOT / "kernel" / f"{n}.c" for n in ("perm_sha", "perm_chacha", "perm_sign", "fs")]
     subprocess.run([gcc, "-O1", "-g", "-w", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-include", "string.h",
                     "-I", str(ROOT / "kernel"), *map(str, sources), "-o", str(program)], check=True, timeout=300)
 
@@ -148,6 +148,23 @@ def test_kernel_and_reference_agree_on_good_and_bad_signatures(harness, tmp_path
     kernel = [c == "1" for c in harness("batch", tmp_path / "batch")[0]]
     assert kernel == [good for *_, good in cases]
     assert kernel == [sign.ed25519_verify(k, m, s) for k, s, m, _ in cases]
+
+
+def test_points_are_decoded_strictly(harness, tmp_path):
+    """RFC 8032, 5.1.3. Tested directly, because nobody can make a signature that fits one of the wrong
+    encodings: a signature test would pass even if the kernel accepted them."""
+    r = random.Random(7)
+    numbers = [*range(40), *range(sign.P - 40, 1 << 255), *(r.randrange(sign.P) for _ in range(300))]
+
+    def right(y, negative):
+        x2 = (y * y - 1) * pow(sign.D * y * y + 1, -1, sign.P) % sign.P
+        square = pow(x2, (sign.P - 1) // 2, sign.P) in (0, 1)
+        return y < sign.P and square and not (x2 == 0 and negative)     # reduced, on the curve, no negative zero
+    cases = [((y | s << 255).to_bytes(32, "little"), right(y, s)) for y in numbers for s in (0, 1)]
+    (tmp_path / "points").write_bytes(b"".join(raw for raw, _ in cases))
+    assert harness("points", tmp_path / "points") == ["".join("01"[good] for _, good in cases)]
+    assert [sign._decode(raw) is not None for raw, _ in cases] == [good for _, good in cases]
+    assert sum(good for _, good in cases) > 300 and any(right(y - sign.P, 0) for y in numbers if y >= sign.P)
 
 
 def test_reference_agrees_with_openssl():

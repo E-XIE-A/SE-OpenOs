@@ -1,13 +1,14 @@
 /* Host tests for the crypto and signature code in the kernel, with memory checking. Used by tests/test_perm.py:
  *   gcc -O1 -g -w -fsanitize=address,undefined -fno-sanitize-recover=all -include string.h -Ikernel tests/fuzz_perm.c \
- *       kernel/perm_sha.c kernel/perm_ed25519.c kernel/perm_chacha.c kernel/perm_sign.c kernel/fs.c -o /tmp/fuzz
- * Commands: hash FILE | ed25519 KEY SIGNATURE MESSAGE-FILE | batch FILE | chacha KEY COUNTER NONCE | verify FILE KEY | fuzz FILE KEY COUNT
+ *       kernel/perm_sha.c kernel/perm_chacha.c kernel/perm_sign.c kernel/fs.c -o /tmp/fuzz
+ * Commands: hash FILE | ed25519 KEY SIGNATURE MESSAGE-FILE | batch FILE | points FILE | chacha KEY COUNTER NONCE | verify FILE KEY | fuzz FILE KEY COUNT
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include "kernel.h"
 #include "perm.h"
 #include "perm_crypto.h"
+#include "perm_ed25519.c"      /* included, so that its inner functions can be tested too */
 
 /* perm_sign.c needs fs_path_ok from fs.c, which wants a disk. */
 int blk_read(uint64_t sector, void *buf, uint32_t count) { abort(); }
@@ -120,6 +121,16 @@ int main(int argc, char **argv) {
     if (argc == 3 && !strcmp(argv[1], "batch")) {       /* records of key 32, signature 64, message 32 */
         uint8_t *d = load(argv[2], &n);
         for (size_t at = 0; at + 128 <= n; at += 128) putchar(perm_ed25519_verify(d + at + 32, d + at + 96, 32, d + at) ? '1' : '0');
+        return puts(""), 0;
+    }
+    if (argc == 3 && !strcmp(argv[1], "points")) {      /* 32 bytes each: is this a valid point? */
+        uint8_t *d = load(argv[2], &n);
+        struct point p;
+        for (size_t at = 0; at + 32 <= n; at += 32) {
+            bool ok = decode_point(&p, d + at);
+            if (ok) encode_point(out, &p);
+            putchar(!ok ? '0' : memcmp(out, d + at, 32) ? '!' : '1');
+        }
         return puts(""), 0;
     }
     if (argc == 5 && !strcmp(argv[1], "chacha")) {
