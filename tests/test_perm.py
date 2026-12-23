@@ -343,7 +343,7 @@ def test_a_program_without_a_line_of_permissions_does_not_build(tmp_path):
     assert build(tmp_path / "Big") == 1 and build(PROGRAMS[0]) == 1         # and no program twice
 
 
-@pytest.mark.skipif(not shutil.which("clang") or not shutil.which("make"), reason="needs clang and make")
+@pytest.mark.skipif(not shutil.which("clang") or not shutil.which("make") or not sys.platform.startswith("linux"), reason="needs clang and make on Linux")
 def test_a_wrong_trusted_key_stops_the_build(tmp_path):
     shutil.copy(ROOT / "VERSION", tmp_path)
     shutil.copytree(ROOT / "kernel", tmp_path / "kernel", ignore=shutil.ignore_patterns("*.o", "*.elf", "*.stamp"))

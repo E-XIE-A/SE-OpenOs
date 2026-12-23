@@ -138,7 +138,7 @@ class Servers:
                 pass
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        self.sockets.append(server.socket)
+        self.web_server = server
         return server.server_address[1]
 
     def closed(self) -> int:                                # nobody listens here
@@ -147,6 +147,8 @@ class Servers:
             return probe.getsockname()[1]
 
     def close(self):
+        self.web_server.shutdown()          # only closing its socket would leave its thread running at full speed
+        self.web_server.server_close()
         for s in self.sockets:
             try:
                 s.shutdown(socket.SHUT_RDWR)

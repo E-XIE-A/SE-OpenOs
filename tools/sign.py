@@ -258,8 +258,8 @@ def main(argv=None) -> int:
     p.add_argument("--key", type=Path, default=DEFAULT_KEY)
     p.add_argument("--allow", default="console", help="comma-separated: " + ", ".join(BITS) + " (default: console)")
     p.add_argument("--path", action="append", default=[], help="r:/dir, w:/dir or rw:/dir; up to 4 times")
-    p.add_argument("--open-files", type=int, default=0)
-    p.add_argument("--disk-kib", type=int, default=0, help="how much fuller it may make the disk; -1 = no limit")
+    p.add_argument("--open-files", type=int, help="open at one time, by it and the programs it starts (default: 8 with --path, otherwise 0)")
+    p.add_argument("--disk-kib", type=int, default=0, help="how much fuller it may make the disk (default: 0); -1 = no limit")
     p.add_argument("--version", type=int, default=1)
     p = sub.add_parser("verify")
     p.add_argument("input", type=Path)
@@ -277,7 +277,7 @@ def main(argv=None) -> int:
             print(public_key(read_key(o.keyfile)).hex())
         elif o.command == "sign":
             data = sign(o.input.read_bytes(), read_key(o.key), o.name, parse_bits(o.allow), paths=[parse_path(p) for p in o.path],
-                        open_files=o.open_files, disk_kib=UNLIMITED if o.disk_kib == -1 else o.disk_kib, version=o.version)
+                        open_files=(8 if o.path else 0) if o.open_files is None else o.open_files, disk_kib=UNLIMITED if o.disk_kib == -1 else o.disk_kib, version=o.version)
             o.output.write_bytes(data)
             print(describe(data))
         elif o.command == "verify":

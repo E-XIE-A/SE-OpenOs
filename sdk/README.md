@@ -32,7 +32,7 @@ python3 tools/sefs.py put disk.img greet.signed /bin/greet
 make -C kernel PERM_TRUSTED_KEY=$(python3 tools/sign.py public)
 ```
 
-Now `greet world` works in the shell and gets what you allowed when you signed it, or less if whoever starts it may do less. Start it with `python3 tests/run_kernel_qemu.py --screen`, or `windows\Run-Desktop.bat`: the Windows app of a release ZIP accepts only the kernel it came with. A kernel built this way trusts everything signed with your key, so do not give it to others. More: [permissions and signing](../documentation/PERMISSIONS-AND-SIGNING.md).
+Now `greet world` works in the shell and gets what you allowed when you signed it, or less if whoever starts it may do less. A program that writes also needs room: `--disk-kib 100`. Start it with `python3 tests/run_kernel_qemu.py --screen`, or `windows\Run-Desktop.bat`: the Windows app of a release ZIP accepts only the kernel it came with. A kernel built this way trusts everything signed with your key, so do not give it to others. More: [permissions and signing](../documentation/PERMISSIONS-AND-SIGNING.md).
 
 If a program is built into the kernel under the same name, that one starts; `/bin/greet` always means the one on the disk.
 

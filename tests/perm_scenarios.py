@@ -259,8 +259,8 @@ def scenarios(scenario, suite, forbid):
     ] + [cut(scenario, n, forbid) for n in CUTS] + [cut(scenario, n, forbid, "late") for n in LATE_CUTS]
     persist = next(s for s in out if s["name"] == "perm-audit-persist")
     persist["after"] = with_hash(persist["then"])
-    if not shutil.which("make") or not shutil.which("clang"):
-        print("SKIP: the signed-program scenarios need make and clang", file=sys.stderr)
+    if not shutil.which("make") or not shutil.which("clang") or not sys.platform.startswith("linux"):       # the Makefile needs a Unix shell
+        print("SKIP: the signed-program scenarios need make and clang on Linux", file=sys.stderr)
         return out
     sends = ["perms", "perms /bin/good", "run /bin/good signed", "run /bin/hello", "run /bin/cut", "run /bin/stripped", "run-unsigned /bin/stripped minimal",
              "run-unsigned /bin/stripped signed", "run-unsigned /bin/garbage", "run-unsigned /bin/empty", "run /bin/none"]
