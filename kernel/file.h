@@ -4,6 +4,7 @@
 #include "handle.h"
 
 #define MAX_OPEN_FILES 64
+#define KERNEL_FILES   2                    /* of those, only for the kernel console */
 extern const struct handle_ops file_ops;
 
 /* The storage lock sleeps. A process is only killed on its way back to user mode, so whoever
@@ -11,6 +12,7 @@ extern const struct handle_ops file_ops;
  * except with must = true, for work that has to happen even then (closing files). */
 bool storage_lock(bool must);
 void storage_unlock(void);
+extern uint64_t storage_turns;              /* times the lock was taken; for tests */
 
 void storage_init(void);                    /* finds a disk and mounts it; fine without one */
 bool storage_ready(void);

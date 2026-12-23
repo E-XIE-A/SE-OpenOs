@@ -18,7 +18,7 @@ enum syscall_number {
     SYS_UNMAP,      /* unmap(address, pages) */
     SYS_INFO,       /* info(struct proc_info *): own resource use */
     SYS_READ,       /* read(handle, buf, len): bytes read, 0 at the end */
-    SYS_CLOSE,      /* close(handle) */
+    SYS_CLOSE,      /* close(handle): always closes; E_IO = the disk has failed, so what was written may be lost */
     SYS_PIPE,       /* pipe(int32_t out[2]): out[0] reads what is written to out[1] */
     SYS_PROCS,      /* procs(index, struct proc_entry *): E_NOENT = empty slot, E_INVAL = past the last */
     SYS_LOG_READ,   /* log_read(number, struct log_entry *): number to ask for next, 0 = no more */

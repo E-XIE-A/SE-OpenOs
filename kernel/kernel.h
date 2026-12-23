@@ -177,6 +177,7 @@ bool proc_interrupt(bool everything);       /* stop the foreground job (or all o
 /* input.c */
 void input_init(void);
 void input_push(char c);                    /* any driver, any context */
+extern volatile bool input_stop;            /* Ctrl+C was typed at the kernel console; its commands clear it first */
 void input_foreground_changed(void);
 void input_line(char *buf, size_t size);
 
