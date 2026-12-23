@@ -8,31 +8,31 @@
       "name": "selftest-512M",
       "passed": true,
       "problems": [],
-      "seconds": 9.7
+      "seconds": 12.8
     },
     {
       "name": "selftest-128M-1cpu",
       "passed": true,
       "problems": [],
-      "seconds": 8.6
+      "seconds": 8.8
     },
     {
       "name": "selftest-2G",
       "passed": true,
       "problems": [],
-      "seconds": 11.8
+      "seconds": 11.0
     },
     {
       "name": "selftest-exact-timing",
       "passed": true,
       "problems": [],
-      "seconds": 14.9
+      "seconds": 14.0
     },
     {
       "name": "fault-bad-write",
       "passed": true,
       "problems": [],
-      "seconds": 0.2
+      "seconds": 0.4
     },
     {
       "name": "fault-undefined",
@@ -44,13 +44,13 @@
       "name": "overflow-main",
       "passed": true,
       "problems": [],
-      "seconds": 0.2
+      "seconds": 0.4
     },
     {
       "name": "overflow-thread",
       "passed": true,
       "problems": [],
-      "seconds": 0.2
+      "seconds": 0.3
     },
     {
       "name": "panic",
@@ -62,13 +62,13 @@
       "name": "panic-broken",
       "passed": true,
       "problems": [],
-      "seconds": 0.3
+      "seconds": 0.2
     },
     {
       "name": "bad-boot-argument",
       "passed": true,
       "problems": [],
-      "seconds": 0.4
+      "seconds": 0.2
     },
     {
       "name": "cpu-without-16K-pages",
@@ -86,19 +86,19 @@
       "name": "console-programs",
       "passed": true,
       "problems": [],
-      "seconds": 1.0
+      "seconds": 1.1
     },
     {
       "name": "console",
       "passed": true,
       "problems": [],
-      "seconds": 0.4
+      "seconds": 0.5
     },
     {
       "name": "shell",
       "passed": true,
       "problems": [],
-      "seconds": 4.5
+      "seconds": 4.6
     },
     {
       "name": "shell-escape",
@@ -122,43 +122,43 @@
       "name": "screen-selftest-512M",
       "passed": true,
       "problems": [],
-      "seconds": 10.3
+      "seconds": 11.4
     },
     {
       "name": "screen-selftest-128M-1cpu",
       "passed": true,
       "problems": [],
-      "seconds": 9.2
+      "seconds": 9.3
     },
     {
       "name": "screen-desktop",
       "passed": true,
       "problems": [],
-      "seconds": 5.5
+      "seconds": 6.7
     },
     {
       "name": "screen-scrollback",
       "passed": true,
       "problems": [],
-      "seconds": 3.2
+      "seconds": 2.8
     },
     {
       "name": "screen-panic",
       "passed": true,
       "problems": [],
-      "seconds": 0.6
+      "seconds": 0.5
     },
     {
       "name": "screen-fault",
       "passed": true,
       "problems": [],
-      "seconds": 2.4
+      "seconds": 2.0
     },
     {
       "name": "screen-overflow",
       "passed": true,
       "problems": [],
-      "seconds": 0.8
+      "seconds": 0.4
     },
     {
       "name": "screen-only",
@@ -176,7 +176,7 @@
       "name": "keyboard-old-interface",
       "passed": true,
       "problems": [],
-      "seconds": 0.4
+      "seconds": 0.3
     },
     {
       "name": "mouse-is-not-a-keyboard",
@@ -188,73 +188,73 @@
       "name": "selftest-disk",
       "passed": true,
       "problems": [],
-      "seconds": 15.9
+      "seconds": 17.8
     },
     {
       "name": "selftest-disk-16M-1cpu",
       "passed": true,
       "problems": [],
-      "seconds": 15.3
+      "seconds": 17.8
     },
     {
       "name": "disk-persist",
       "passed": true,
       "problems": [],
-      "seconds": 0.6
+      "seconds": 0.7
     },
     {
       "name": "disk-full",
       "passed": true,
       "problems": [],
-      "seconds": 0.5
+      "seconds": 0.3
     },
     {
       "name": "disk-write-nothing",
       "passed": true,
       "problems": [],
-      "seconds": 0.3
+      "seconds": 0.2
     },
     {
       "name": "disk-none",
       "passed": true,
       "problems": [],
-      "seconds": 0.4
+      "seconds": 0.2
     },
     {
       "name": "disk-blank",
       "passed": true,
       "problems": [],
-      "seconds": 10.2
+      "seconds": 10.3
     },
     {
       "name": "disk-noise",
       "passed": true,
       "problems": [],
-      "seconds": 0.2
+      "seconds": 0.5
     },
     {
       "name": "disk-one-sector",
       "passed": true,
       "problems": [],
-      "seconds": 0.2
+      "seconds": 0.3
     },
     {
       "name": "disk-bad-superblock",
       "passed": true,
       "problems": [],
-      "seconds": 0.2
+      "seconds": 0.3
     },
     {
       "name": "disk-cut-short",
       "passed": true,
       "problems": [],
-      "seconds": 0.2
+      "seconds": 0.3
     },
     {
       "name": "disk-bad-root",
       "passed": true,
       "problems": [],
-      "seconds": 0.2
+      "seconds": 0.3
     },
     {
       "name": "disk-bad-file",
@@ -266,13 +266,13 @@
       "name": "disk-read-only",
       "passed": true,
       "problems": [],
-      "seconds": 9.3
+      "seconds": 12.9
     },
     {
       "name": "disk-old-interface",
       "passed": true,
       "problems": [],
-      "seconds": 0.3
+      "seconds": 0.2
     },
     {
       "name": "disk-read-error",
@@ -284,73 +284,73 @@
       "name": "disk-flush-error",
       "passed": true,
       "problems": [],
-      "seconds": 0.4
+      "seconds": 0.2
     },
     {
       "name": "disk-close-error",
       "passed": true,
       "problems": [],
-      "seconds": 0.4
+      "seconds": 0.3
     },
     {
       "name": "disk-cut-0",
       "passed": true,
       "problems": [],
-      "seconds": 0.2
+      "seconds": 0.3
     },
     {
       "name": "disk-cut-1",
       "passed": true,
       "problems": [],
-      "seconds": 0.2
+      "seconds": 0.5
     },
     {
       "name": "disk-cut-9",
       "passed": true,
       "problems": [],
-      "seconds": 0.2
+      "seconds": 0.3
     },
     {
       "name": "disk-cut-33",
       "passed": true,
       "problems": [],
-      "seconds": 0.2
+      "seconds": 0.3
     },
     {
       "name": "disk-cut-34",
       "passed": true,
       "problems": [],
-      "seconds": 0.2
+      "seconds": 0.3
     },
     {
       "name": "disk-cut-35",
       "passed": true,
       "problems": [],
-      "seconds": 0.2
+      "seconds": 0.3
     },
     {
       "name": "disk-cut-60",
       "passed": true,
       "problems": [],
-      "seconds": 0.2
+      "seconds": 0.4
     },
     {
       "name": "disk-cut-100",
       "passed": true,
       "problems": [],
-      "seconds": 0.2
+      "seconds": 0.4
     },
     {
       "name": "disk-cut-150",
       "passed": true,
       "problems": [],
-      "seconds": 0.2
+      "seconds": 0.5
     },
     {
       "name": "disk-cut-300",
       "passed": true,
       "problems": [],
-      "seconds": 0.2
+      "seconds": 0.3
     },
     {
       "name": "disk-cut-500",
@@ -362,7 +362,7 @@
       "name": "disk-cut-700",
       "passed": true,
       "problems": [],
-      "seconds": 0.2
+      "seconds": 0.4
     },
     {
       "name": "tools-from-disk",
@@ -374,19 +374,19 @@
       "name": "tools-files",
       "passed": true,
       "problems": [],
-      "seconds": 0.5
+      "seconds": 0.6
     },
     {
       "name": "tools-text",
       "passed": true,
       "problems": [],
-      "seconds": 2.0
+      "seconds": 2.1
     },
     {
       "name": "tools-shell",
       "passed": true,
       "problems": [],
-      "seconds": 3.1
+      "seconds": 3.3
     },
     {
       "name": "tools-edit-and-games",
@@ -398,19 +398,19 @@
       "name": "tools-memory",
       "passed": true,
       "problems": [],
-      "seconds": 3.2
+      "seconds": 2.2
     },
     {
       "name": "tools-full-disk",
       "passed": true,
       "problems": [],
-      "seconds": 2.0
+      "seconds": 2.1
     },
     {
       "name": "tools-read-only",
       "passed": true,
       "problems": [],
-      "seconds": 1.9
+      "seconds": 2.0
     },
     {
       "name": "tools-killed",
@@ -422,85 +422,85 @@
       "name": "whole-system",
       "passed": true,
       "problems": [],
-      "seconds": 7.2
+      "seconds": 7.3
     },
     {
       "name": "whole-cat-keys",
       "passed": true,
       "problems": [],
-      "seconds": 1.6
+      "seconds": 3.2
     },
     {
       "name": "whole-selftest",
       "passed": true,
       "problems": [],
-      "seconds": 27.0
+      "seconds": 52.0
     },
     {
       "name": "app-files",
       "passed": true,
       "problems": [],
-      "seconds": 3.3
+      "seconds": 2.8
     },
     {
       "name": "app-editor",
       "passed": true,
       "problems": [],
-      "seconds": 3.6
+      "seconds": 3.9
     },
     {
       "name": "app-terminal",
       "passed": true,
       "problems": [],
-      "seconds": 4.7
+      "seconds": 5.7
     },
     {
       "name": "app-pointer",
       "passed": true,
       "problems": [],
-      "seconds": 5.0
+      "seconds": 6.2
     },
     {
       "name": "app-mouse",
       "passed": true,
       "problems": [],
-      "seconds": 2.7
+      "seconds": 3.1
     },
     {
       "name": "app-settings",
       "passed": true,
       "problems": [],
-      "seconds": 2.2
+      "seconds": 2.6
     },
     {
       "name": "app-settings-kept",
       "passed": true,
       "problems": [],
-      "seconds": 0.3
+      "seconds": 0.6
     },
     {
       "name": "app-settings-damaged",
       "passed": true,
       "problems": [],
-      "seconds": 0.4
+      "seconds": 0.6
     },
     {
       "name": "app-monitor",
       "passed": true,
       "problems": [],
-      "seconds": 2.1
+      "seconds": 2.4
     },
     {
       "name": "app-from-disk",
       "passed": true,
       "problems": [],
-      "seconds": 4.4
+      "seconds": 5.0
     },
     {
       "name": "app-commands",
       "passed": true,
       "problems": [],
-      "seconds": 3.2
+      "seconds": 2.9
     },
     {
       "name": "app-impostor",
@@ -518,25 +518,25 @@
       "name": "app-flood",
       "passed": true,
       "problems": [],
-      "seconds": 6.4
+      "seconds": 6.3
     },
     {
       "name": "app-panic",
       "passed": true,
       "problems": [],
-      "seconds": 1.6
+      "seconds": 1.7
     },
     {
       "name": "app-no-screen",
       "passed": true,
       "problems": [],
-      "seconds": 1.6
+      "seconds": 1.7
     },
     {
       "name": "app-selftest",
       "passed": true,
       "problems": [],
-      "seconds": 28.2
+      "seconds": 46.0
     }
   ]
 }

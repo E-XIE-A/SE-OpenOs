@@ -112,6 +112,9 @@ PASS: input: Ctrl+D sends the line, or ends the input when it is empty
 abcdef
 PASS: input: a short read leaves the rest of the line
 qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+PASS: input: pasted text is not cut while a program reads it
+PASS: input: text that nobody reads does not hold up what comes after it
+qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
 
 hi
 PASS: input: too much typing is dropped without harm
@@ -145,7 +148,7 @@ PASS: limits: the console can start a program during two fork storms
 PASS: limits: a fork storm can be stopped with one key
 PASS: log: messages are formatted and stamped
 PASS: log: old messages make way in order, long ones are cut
-[probe, pid 373] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x4005d0)
+[probe, pid 374] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x4005d0)
 PASS: log: a program fault is recorded
 1 1 6
 PASS: shell: a four-stage pipeline succeeds
@@ -154,8 +157,6 @@ sh: syntax: a program name is missing
 sh: probe: status 7
 PASS: shell: missing programs, bad syntax and exit status are reported
 SE OpenOS shell. Type 'help'.
-sh> sleep 999 &
-[pid 385] started
 sh> sleep 999 &
 [pid 386] started
 sh> sleep 999 &
@@ -176,10 +177,10 @@ sh> sleep 999 &
 [pid 394] started
 sh> sleep 999 &
 [pid 395] started
+sh> sleep 999 &
+[pid 396] started
 sh> 
 sh> 
-[pid 385] ended
-sh: background program: killed
 [pid 386] ended
 sh: background program: killed
 [pid 387] ended
@@ -200,25 +201,27 @@ sh: background program: killed
 sh: background program: killed
 [pid 395] ended
 sh: background program: killed
+[pid 396] ended
+sh: background program: killed
 sh> exit
 PASS: shell: every background program is collected when it ends
 [init] steady: running, starts 1, failures in a row 0
 [init] one-time: running, starts 1, failures in a row 0
 [init] crash-test: running, starts 1, failures in a row 0
 [init] one-time: finished, starts 1, failures in a row 0
-[service, pid 399] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400374)
+[service, pid 400] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400374)
 [init] crash-test: will restart, starts 1, failures in a row 1
 [init] crash-test: running, starts 2, failures in a row 1
-[service, pid 400] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400374)
+[service, pid 401] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400374)
 [init] crash-test: will restart, starts 2, failures in a row 2
 [init] crash-test: running, starts 3, failures in a row 2
-[service, pid 401] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400374)
+[service, pid 402] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400374)
 [init] crash-test: will restart, starts 3, failures in a row 3
 [init] crash-test: running, starts 4, failures in a row 3
-[service, pid 402] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400374)
+[service, pid 403] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400374)
 [init] crash-test: will restart, starts 4, failures in a row 4
 [init] crash-test: running, starts 5, failures in a row 4
-[service, pid 403] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400374)
+[service, pid 404] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400374)
 [init] crash-test: GAVE UP, starts 5, failures in a row 5
 PASS: services: a crashing one is restarted, slowed down and given up
 PASS: shell and services: nothing is left behind
@@ -266,7 +269,7 @@ PASS: stopping: a program can stop only what its own children started
 PASS: windows: the lock goes to whoever asked first
 PASS: windows: a program cannot draw outside its window or into another
 PASS: windows: a picture is cut to exactly the right pixels
-[apptest, pid 526] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x404124)
+[apptest, pid 553] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x404124)
 PASS: windows: a program that dies while drawing takes only its own window along
 PASS: windows: a full table of windows is reported, and empties again
 PASS: windows: nothing is left behind
@@ -287,58 +290,26 @@ PASS: settings: a damaged file changes nothing it should not
 PASS: disk programs: a file runs like a built-in program
 PASS: disk programs: changing the file does not touch a running program
 PASS: disk programs: files that are cut short, too large or not programs are refused
-Hello from a protected program. pid 576
-Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 577
-Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 578
-Using 192 KiB of 4096 KiB allowed.
-5821924096Hello from a protected program. pid 583
-Using 192 KiB of 4096 KiB allowed.
-5872084096ello from a protected program. pid .588Using .192KiB of .4096KiB allowed.
-.Hello from a protected program. pid 591
-Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 592
-Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 594
-Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 596
-Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 597
-Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 599
-Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 601
-Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 602
-Using 192 KiB of 4096 KiB allowed.
 Hello from a protected program. pid 603
+Using 192 KiB of 4096 KiB allowed.
+Hello from a protected program. pid 604
 Using 192 KiB of 4096 KiB allowed.
 Hello from a protected program. pid 605
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 609
+6091924096Hello from a protected program. pid 610
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 610
+6142084096ello from a protected program. pid .615Using .192KiB of .4096KiB allowed.
+.Hello from a protected program. pid 618
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 611
-Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 612
-Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 613
-Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 615
-Using 192 KiB of 4096 KiB allowed.
-6171764096Hello from a protected program. pid 619
+Hello from a protected program. pid 619
 Using 192 KiB of 4096 KiB allowed.
 Hello from a protected program. pid 621
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 622
+Hello from a protected program. pid 623
 Using 192 KiB of 4096 KiB allowed.
 Hello from a protected program. pid 624
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 625
-Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 627
+Hello from a protected program. pid 626
 Using 192 KiB of 4096 KiB allowed.
 Hello from a protected program. pid 628
 Using 192 KiB of 4096 KiB allowed.
@@ -346,15 +317,47 @@ Hello from a protected program. pid 629
 Using 192 KiB of 4096 KiB allowed.
 Hello from a protected program. pid 630
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 631
+Hello from a protected program. pid 632
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 633
+Hello from a protected program. pid 636
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 634
+Hello from a protected program. pid 637
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 635
+Hello from a protected program. pid 638
+Using 192 KiB of 4096 KiB allowed.
+Hello from a protected program. pid 639
+Using 192 KiB of 4096 KiB allowed.
+Hello from a protected program. pid 640
+Using 192 KiB of 4096 KiB allowed.
+Hello from a protected program. pid 642
+Using 192 KiB of 4096 KiB allowed.
+6441764096Hello from a protected program. pid 646
+Using 192 KiB of 4096 KiB allowed.
+Hello from a protected program. pid 648
+Using 192 KiB of 4096 KiB allowed.
+Hello from a protected program. pid 649
+Using 192 KiB of 4096 KiB allowed.
+Hello from a protected program. pid 651
+Using 192 KiB of 4096 KiB allowed.
+Hello from a protected program. pid 652
+Using 192 KiB of 4096 KiB allowed.
+Hello from a protected program. pid 654
+Using 192 KiB of 4096 KiB allowed.
+Hello from a protected program. pid 655
+Using 192 KiB of 4096 KiB allowed.
+Hello from a protected program. pid 656
+Using 192 KiB of 4096 KiB allowed.
+Hello from a protected program. pid 657
+Using 192 KiB of 4096 KiB allowed.
+Hello from a protected program. pid 658
+Using 192 KiB of 4096 KiB allowed.
+Hello from a protected program. pid 660
+Using 192 KiB of 4096 KiB allowed.
+Hello from a protected program. pid 661
+Using 192 KiB of 4096 KiB allowed.
+Hello from a protected program. pid 662
 Using 192 KiB of 4096 KiB allowed.
       27 damaged programs refused, 37 stopped or ran in their own memory
 PASS: disk programs: damaged headers do no harm
-SELFTEST: 151 passed, 0 failed
+SELFTEST: 153 passed, 0 failed
 RESULT: PASS
