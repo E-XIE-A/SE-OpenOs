@@ -30,13 +30,13 @@ SE OpenOS Alpha 3.0 (generic QEMU kernel, not iPhone firmware)
 openos> mem
 total 524288 KiB, free 520080 KiB, page size 16 KiB
 openos> ticks
-3 ticks, 0.03 seconds
+4 ticks, 0.04 seconds
 openos> threads
 ID  NAME        STATE       SWITCHES
  0  main        running     5
- 1  idle        ready       4
+ 1  idle        ready       5
  2  reaper      blocked     1
- 3  input       sleeping    5
+ 3  input       sleeping    6
 openos> bogus
 bogus: command not found
 openos> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx

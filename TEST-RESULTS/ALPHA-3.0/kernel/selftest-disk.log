@@ -32,7 +32,7 @@ PASS: timer: 100 Hz clock is within 2 percent
 PASS: timer: ticks come from repeated interrupts
 PASS: timer: sleeping 10 ticks wakes on time
 PASS: threads: two that never yield both make progress
-      yielding just before each tick: 240 ms, the other thread: 357 ms
+      yielding just before each tick: 268 ms, the other thread: 325 ms
 PASS: threads: yielding just before the tick does not starve others
 PASS: threads: a kill just before a sleep is not lost
 PASS: threads: registers survive preemption
@@ -200,6 +200,8 @@ sh: background program: killed
 sh: background program: killed
 [pid 395] ended
 sh: background program: killed
+sh> 
+sh> 
 sh> exit
 PASS: shell: every background program is collected when it ends
 [init] steady: running, starts 1, failures in a row 0
@@ -266,7 +268,7 @@ PASS: stopping: a program can stop only what its own children started
 PASS: windows: the lock goes to whoever asked first
 PASS: windows: a program cannot draw outside its window or into another
 PASS: windows: a picture is cut to exactly the right pixels
-[apptest, pid 508] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x404124)
+[apptest, pid 507] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x404124)
 PASS: windows: a program that dies while drawing takes only its own window along
 PASS: windows: a full table of windows is reported, and empties again
 PASS: windows: nothing is left behind
@@ -287,34 +289,36 @@ PASS: settings: a damaged file changes nothing it should not
 PASS: disk programs: a file runs like a built-in program
 PASS: disk programs: changing the file does not touch a running program
 PASS: disk programs: files that are cut short, too large or not programs are refused
+Hello from a protected program. pid 557
+Using 192 KiB of 4096 KiB allowed.
 Hello from a protected program. pid 558
 Using 192 KiB of 4096 KiB allowed.
 Hello from a protected program. pid 559
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 560
+5631924096Hello from a protected program. pid 564
 Using 192 KiB of 4096 KiB allowed.
-5641924096Hello from a protected program. pid 565
+5682084096ello from a protected program. pid .569Using .192KiB of .4096KiB allowed.
+.Hello from a protected program. pid 572
 Using 192 KiB of 4096 KiB allowed.
-5692084096ello from a protected program. pid .570Using .192KiB of .4096KiB allowed.
-.Hello from a protected program. pid 573
+Hello from a protected program. pid 573
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 574
+Hello from a protected program. pid 575
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 576
+Hello from a protected program. pid 577
 Using 192 KiB of 4096 KiB allowed.
 Hello from a protected program. pid 578
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 579
+Hello from a protected program. pid 580
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 581
+Hello from a protected program. pid 582
 Using 192 KiB of 4096 KiB allowed.
 Hello from a protected program. pid 583
 Using 192 KiB of 4096 KiB allowed.
 Hello from a protected program. pid 584
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 585
+Hello from a protected program. pid 586
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 587
+Hello from a protected program. pid 590
 Using 192 KiB of 4096 KiB allowed.
 Hello from a protected program. pid 591
 Using 192 KiB of 4096 KiB allowed.
@@ -324,19 +328,19 @@ Hello from a protected program. pid 593
 Using 192 KiB of 4096 KiB allowed.
 Hello from a protected program. pid 594
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 595
+Hello from a protected program. pid 596
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 597
+5981764096Hello from a protected program. pid 600
 Using 192 KiB of 4096 KiB allowed.
-5991764096Hello from a protected program. pid 601
+Hello from a protected program. pid 602
 Using 192 KiB of 4096 KiB allowed.
 Hello from a protected program. pid 603
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 604
+Hello from a protected program. pid 605
 Using 192 KiB of 4096 KiB allowed.
 Hello from a protected program. pid 606
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 607
+Hello from a protected program. pid 608
 Using 192 KiB of 4096 KiB allowed.
 Hello from a protected program. pid 609
 Using 192 KiB of 4096 KiB allowed.
@@ -346,13 +350,11 @@ Hello from a protected program. pid 611
 Using 192 KiB of 4096 KiB allowed.
 Hello from a protected program. pid 612
 Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 613
+Hello from a protected program. pid 614
 Using 192 KiB of 4096 KiB allowed.
 Hello from a protected program. pid 615
 Using 192 KiB of 4096 KiB allowed.
 Hello from a protected program. pid 616
-Using 192 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 617
 Using 192 KiB of 4096 KiB allowed.
       27 damaged programs refused, 37 stopped or ran in their own memory
 PASS: disk programs: damaged headers do no harm

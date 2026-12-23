@@ -32,7 +32,7 @@ PASS: timer: 100 Hz clock is within 2 percent
 PASS: timer: ticks come from repeated interrupts
 PASS: timer: sleeping 10 ticks wakes on time
 PASS: threads: two that never yield both make progress
-      yielding just before each tick: 240 ms, the other thread: 358 ms
+      yielding just before each tick: 243 ms, the other thread: 355 ms
 PASS: threads: yielding just before the tick does not starve others
 PASS: threads: a kill just before a sleep is not lost
 PASS: threads: registers survive preemption

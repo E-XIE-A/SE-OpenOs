@@ -24,9 +24,9 @@ sh> echo screen, keyboard, disk | upper
 SCREEN, KEYBOARD, DISK
 sh> ps
   PID PARENT    JOB  MEM KiB   CPU ms  NAME
-    1      0      1      176     1908  spin
-    2      0      2      240       11  sh
-    5      2      5      192        2  ps *
+    1      0      1      176     1922  spin
+    2      0      2      240       25  sh
+    5      2      5      192        6  ps *
 sh> exit
 Finished with status 0.
 openos> kill 1
