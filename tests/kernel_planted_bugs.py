@@ -350,6 +350,9 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("net: cut-off page taken for complete","user/fetch.c","if (known && total < expect) return fail","if (0) return fail","net-odd-answers"),
 ("net: starting the keyboard disturbs the network","kbd.c","if (!vmm_mapped(SLOTS)) vmm_map","vmm_map","net-large")]
 M+=perm_planted_bugs.BUGS
+# Independent review of 3.5
+M+=[("review35: send queue used with interrupts on","net_dev.c","    bool good = r != VIRTQ_BROKEN && (!working || collect_sent());\n    irq_restore(flags);\n","    irq_restore(flags);\n    bool good = r != VIRTQ_BROKEN && (!working || collect_sent());\n","net-fetch"),
+]
 if len(sys.argv)>1: M=[m for m in M if any(w in m[0]+' '+m[1] for w in sys.argv[1:])]     # optional: only names or files containing these
 if not M: raise SystemExit('no planted bug has a name or file like that')
 part,parts=map(int,os.environ.get('PART','1/1').split('/')); M=M[part-1::parts]     # PART=1/2 runs every second bug
