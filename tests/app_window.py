@@ -183,11 +183,11 @@ def keyboard():
     app.show("start")
     key(app.modes[0], "<Right>")
     assert app.mode.get() == "text" and root.focus_lastfor() is app.modes[1]
-    assert app.network.get() and "this PC and your home network" in app.network_note.cget("text")       # on, and it says what that means
+    assert app.network.get() and "this PC and your home network" in status()        # on, and it says what that means
     key(app.networks[0], "<Right>")
-    assert not app.network.get() and "nothing outside" in app.network_note.cget("text")
+    assert not app.network.get() and "nothing outside" in status()
     key(app.networks[1], "<Left>")
-    assert app.network.get()
+    assert app.network.get() and "home network" in status()
 
 
 def without_qemu():
@@ -382,7 +382,7 @@ try:
     if "--no-qemu" in sys.argv:
         without_qemu()
     else:
-        assert status() == "Ready. Press Start." and root.focus_lastfor() is app.go
+        assert status() == ui.READY[True] and root.focus_lastfor() is app.go
         if (ROOT / checks.manifest.NAME).exists():                      # a release: nothing at all to remark
             words = [w.cget("text") for w in walk(app.pages["check"]) if isinstance(w, tk.Label)]
             assert "[ok]" in words and "[note]" not in words and "[fix]" not in words, words

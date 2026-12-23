@@ -19,8 +19,8 @@ BRIGHT, TEXT, DIM = "#e3e6e8", "#aeb5bb", "#78818a"
 ACCENT, ALERT = "#d4925c", "#e2675d"
 RAISED, HOVER, WARM = "#1a1f23", "#262c32", "#e2a673"
 NO_DISK, NEW_DISK = "No disk", "New disk"
-NETWORK = {True: "Programs in SE OpenOS can reach the internet, this PC and your home network. Nothing they send is encrypted.",
-           False: "Programs in SE OpenOS can reach nothing outside it."}
+READY = {True: "Ready. Press Start. Programs can then reach the internet, this PC and your home network.",       # network on or off
+         False: "Ready. Press Start. Programs can reach nothing outside SE OpenOS."}
 OLD_DISK = checks.ROOT / "disk.img"         # made by Run-Desktop.bat and Run-Kernel.bat
 PAGES = (("start", "Start"), ("check", "Check this PC"), ("disks", "Disks"), ("iphone", "iPhone"))
 IPHONE = "SE OpenOS cannot be installed on an iPhone"
@@ -403,24 +403,20 @@ class App:
             box.bind("<<ComboboxSelected>>", lambda e: e.widget.selection_clear())
         self.go = ttk.Button(row, text="Start", style="Accent.TButton", command=self.start_or_stop, width=11)
         self.go.grid(row=1, column=3, sticky="ns")
-        net = tk.Frame(top.body, bg=PANEL)
-        net.pack(fill="x", pady=(self.px(12), 0))
-        tk.Label(net, text="Network", bg=PANEL, fg=DIM, font=self.small).pack(side="left", padx=(0, self.px(10)))
-        self.networks = [ttk.Radiobutton(net, text=text, value=value, variable=self.network, style="Seg.Toolbutton", command=self.say_network)
-                         for text, value in (("On", True), ("Off", False))]
-        for b in self.networks:
-            b.pack(side="left", padx=(0, self.px(4)))
-        arrow_keys(self.networks)
-        self.network_note = tk.Label(net, bg=PANEL, fg=DIM, font=self.small, justify="left", anchor="w")
-        self.network_note.pack(side="left", fill="x", expand=True, padx=(self.px(8), 0))
-        self.network_note.bind("<Configure>", lambda e: self.network_note.configure(wraplength=max(100, e.width - 6)))
-        self.say_network()
         line = tk.Frame(top.body, bg=PANEL)
         line.pack(fill="x", pady=(self.px(12), 0))
         self.status = tk.Label(line, bg=PANEL, fg=TEXT, font=self.body, justify="left", anchor="w")
         self.status.pack(side="left", fill="x", expand=True)
         self.status.bind("<Configure>", lambda e: self.status.configure(wraplength=max(100, e.width - 6)))
         self.fix = ttk.Button(line, text="Show how to fix it", command=lambda: (self.show("check"), self.nav["check"].focus_set()))
+        net = tk.Frame(line, bg=PANEL)
+        net.pack(side="right", padx=(self.px(16), 0), before=self.status)
+        tk.Label(net, text="Network", bg=PANEL, fg=DIM, font=self.small).pack(side="left", padx=(0, self.px(10)))
+        self.networks = [ttk.Radiobutton(net, text=text, value=value, variable=self.network, style="Seg.Toolbutton", command=self.say_ready)
+                         for text, value in (("On", True), ("Off", False))]
+        for b, gap in zip(self.networks, (self.px(4), 0)):
+            b.pack(side="left", padx=(0, gap))
+        arrow_keys(self.networks)
         self.say("Checking this PC…")
 
         log = Panel(self, page, "console")
@@ -463,8 +459,9 @@ class App:
         else:
             self.fix.pack_forget()
 
-    def say_network(self):
-        self.network_note.configure(text=NETWORK[self.network.get()])
+    def say_ready(self):
+        if self.checked and not self.blocked:
+            self.say(READY[self.network.get()])
 
     def say_running(self):
         self.say(("Running. Click in the SE OpenOS window and type help. If it keeps your mouse, press Ctrl+Alt+G." if self.machine.mode == machine.WINDOW
@@ -608,7 +605,7 @@ class App:
             if wrong:
                 self.say(f"SE OpenOS cannot start yet. {self.blocked}", bad=True, fix=True)
             else:
-                self.say("Ready. Press Start.")
+                self.say_ready()
         self._buttons()
         if self.root.focus_lastfor() is self.root:      # nothing was chosen yet
             (self.fix if wrong else self.go).focus_set()

@@ -105,7 +105,7 @@ def programs_unchanged(path):
     image = sefs.Image.load(path)
     problems = [f"disk: {p}" for part in image.check() for p in part]
     for folder, source in new_disk.FOLDERS.items():
-        there = {n: image.read(f"{folder}/{n}") for n, *_ in image.listing(folder)}
+        there = {n: image.read(f"{folder}/{n}") if kind == sefs.FILE else None for n, kind, _ in image.listing(folder)}
         if there != {p.name: p.read_bytes() for p in source.iterdir()}:
             problems.append(f"{folder} was changed: {sorted(there)}")
     return problems + ([] if image.read("/home/keep") == b"x\n" else ["/home/keep was changed"])

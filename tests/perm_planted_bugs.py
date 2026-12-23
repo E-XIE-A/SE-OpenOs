@@ -79,7 +79,7 @@ BUGS = [
     ("manifest ignored", "proc.c", "&m.wants, false);", "perm_full(), false);", "perm-signed"),
     ("refused signatures not recorded", "perm_exec.c", "    perm_audit(AUDIT_SIGNATURE,", "    if (0) perm_audit(AUDIT_SIGNATURE,", RAM),
     # programs of this build on the disk
-    ("a program of this build under another name", "perm.c", "bool same = streq(name, file_name);", "bool same = true; (void)file_name;", "perm-impostor"),
+    ("a program of this build under another name", "perm.c", "bool same = streq(name, file_name);", "bool same = true; (void)file_name;", "perm-known-programs"),
     ("any file is a program of this build", "perm.c", "same = same && hash[k] == known[i].hash[k];", "same = same || hash[k] == known[i].hash[k];", "perm-known-programs"),
     ("programs of this build not known", "perm.c", "        out->known = true;\n        return true;", "        return false;", "perm-known-programs"),
     ("programs of the system can be changed", "perm.c", '!(set->bits & PERM_SYSTEM) && (perm_path_covers("/bin", path)', '0 && (perm_path_covers("/bin", path)', "perm-known-programs"),
