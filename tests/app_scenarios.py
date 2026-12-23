@@ -220,7 +220,7 @@ def scenarios(clean: list[str], fault: list[str]) -> list[dict]:
             devices=MOUSE, want=[r"\[ok\] pointer: mouse", "Shutting down"], after=left_on_disk({"/etc/settings": b"accent=copper\nclock=uptime\npointer=5\n"})),
         app("app-settings", [
             title.keep(), *launch("settings"), text(at(1, 24, 24), "Accent colour", "bright"), ("keys", ["right", "right"]), ("keys", "\n"),
-            text(at(1, 24, 320), "Saved in /etc/settings.", "dim"), pixel(24, 13, STEEL), ("keys", "\t\t\t\t"), ("keys", "\n"),
+            text(at(1, 24, 320), "Saved in /etc/settings.", "dim"), pixel(24, 13, STEEL), text((40, 349), "openos>", "steel"), ("keys", "\t\t\t\t"), ("keys", "\n"),
             shows(r"utc \d\d:\d\d$", "bar"), ("keys", ["right"]), ("keys", "\n"), shows(r"utc [ 1]\d:\d\d [ap]m$", "bar"),
             combo("alt", "w"), tabs("1 console"), pixel(24, 13, STEEL), *LAST],
             after=left_on_disk({"/etc/settings": b"accent=steel\nclock=12\npointer=3\n"})),
@@ -238,17 +238,18 @@ def scenarios(clean: list[str], fault: list[str]) -> list[dict]:
             shows(r"(?m)^  1  clock ", "side"), combo("alt", "w"), tabs("1 console"),
             *launch("clock"), tabs("1 console 2 clock"), combo("alt", "w"), tabs("1 console"),
             ("keys", "run /bin/bad\n"), ("wait", "/bin/bad: not a program this system can run"), ("keys", "run /home\n"), ("wait", "error -"),
-            *launch("/bin/bad"), text((952 + 14, 776 - 12 - 80 + 28), "This is not a program that can", "text", "raised"),
+            *launch("/bin/bad"), text((964 + 14, 776 - 4 - 80 + 28), "This is not a program that can", "text", "raised"),
             ("keys", "run /bin/none\n"), ("wait", "No program called '/bin/none'"), ("keys", "off\n")],
             files=[*clock, ("/bin/bad", b"\x7fELF" + bytes(500))]),
         # A file called monitor is not the monitor: it cannot stop other programs.
         app("app-impostor", [
             ("keys", "run spin &\n"), ("wait", "Started as pid 1"), ("keys", "run /bin/monitor\n"), tabs("1 console 2 monitor"), text(at(1, 76, 54), "spin", "bright", "chosen"),
-            ("keys", "\t\n"), ("keys", "\t\n"), text(at(1, 20, 368), "It could not be stopped.", "dim"), *QUIT],
+            ("keys", "\t\n"), ("keys", "\t\n"), text(at(1, 20, 368), "It could not be stopped.", "dim"), combo("alt", "w"),
+            ("wait", "status 0"), ("keys", "off\n")],
             files=[("/bin/monitor", MONITOR.read_bytes() if MONITOR.is_file() else b"missing")]),
         app("app-messages", [
-            ("keys", "run apptest die\n"), ("wait", "Stopped by a fault"), text((952 + 14, 776 - 12 - 80 + 28), "apptest stopped because of a", "text", "raised"),
-            text((952 + 14, 776 - 12 - 80 + 46), "fault.", "text", "raised"), combo("alt", "n"), tabs("1 console 2 notices"),
+            ("keys", "run apptest die\n"), ("wait", "Stopped by a fault"), text((964 + 14, 776 - 4 - 80 + 28), "apptest stopped because of a", "text", "raised"),
+            text((964 + 14, 776 - 4 - 80 + 46), "fault.", "text", "raised"), combo("alt", "n"), tabs("1 console 2 notices"),
             text(at(1, 20 + 14 * 8, 12), "apptest stopped because of a fault.", "bright", "chosen"),
             pixel(960, 700, T["C_PANEL"]), ("keys", ["esc"]), tabs("1 console"), ("keys", "off\n")]),
         # Everything on the screen while a program draws as fast as it can.

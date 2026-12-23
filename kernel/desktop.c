@@ -249,13 +249,14 @@ static void draw_list(void) {
 }
 
 static void draw_console(void) {
-    static uint32_t version, color;
+    static uint32_t version, color, accent;
     static bool first = true;
     struct term *t = console_term();
     struct window *w = &app_windows[0];
     app_cursor = app_focused() == 0 ? app_look.colour : C_EDGE;     /* only the window with the keyboard has a bright one */
-    if (color != app_cursor) {
+    if (color != app_cursor || accent != app_look.colour) {
         color = app_cursor;
+        accent = app_look.colour;
         first = true;
         memset(shown, 0xff, sizeof shown);
     }

@@ -12,7 +12,7 @@ Linux or WSL:
 bash kernel/install-qemu-deps-ubuntu.sh   # once
 bash kernel/run-qemu-test.sh              # build and run every test
 python3 tests/run_kernel_qemu.py --interactive
-python3 tests/run_kernel_qemu.py --screen  # in a window, with a keyboard
+python3 tests/run_kernel_qemu.py --screen  # in a window, with a keyboard and a pointer
 ```
 
 On Windows, `windows/Run-Desktop.bat` opens the window. Page Up and Page Down look back through the console. If the kernel panics, the report stays on the screen until you press a key.
@@ -43,7 +43,9 @@ At the `openos>` prompt, type `help`. Type `off` to shut down.
 | `handle.c`, `pipe.c` | Handles and pipes |
 | `input.c` | Console input: line editing and who may read |
 | `log.c` | Kernel log |
-| `desktop.c`, `theme.h` | The screen: status bar, console, memory graph, process list, panic report |
+| `desktop.c`, `theme.h` | The desktop: status bar, memory graph, process list, console window, panic report |
+| `app_window.c`, `app_screen.c`, `app_pointer.c`, `app_note.c`, `app_load.c`, `app.h` | Windows, drawing them, tablet and mouse, messages and settings, programs from the disk. See `documentation/APPLICATIONS.md` |
+| `user/app.h`, `user/applib.c`, `user/app_*.c` | Library for programs with a window, and those programs |
 | `term.c` | Text terminal; stores everything printed, with history |
 | `gfx.c`, `font.c` | Clipped drawing and the font (drawn in `tools/make_font.py`) |
 | `fwcfg.c`, `kbd.c` | QEMU's `ramfb` display and virtio keyboard; both are optional |

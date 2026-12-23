@@ -94,7 +94,7 @@ static void draw_window(const struct window *w, bool on, struct rect part) {
 }
 
 /* ---- messages ---- */
-struct rect app_toast_rect(int i) { return (struct rect){ SIDE_X, MAIN_Y + MAIN_H - 12 - (i + 1) * (TOAST_H + 8), SIDE_W - 12, TOAST_H }; }
+struct rect app_toast_rect(int i) { return (struct rect){ SIDE_X + 12, MAIN_Y + MAIN_H - 4 - (i + 1) * (TOAST_H + 8), SIDE_W - 24, TOAST_H }; }
 static void draw_toast(int i) {
     struct rect r = app_toast_rect(i);
     const struct app_note *n = &app_toasts[i].note;
