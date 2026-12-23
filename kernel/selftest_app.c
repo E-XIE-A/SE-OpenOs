@@ -7,8 +7,7 @@
 
 static void check(bool ok, const char *name) { selftest_check(ok, name); }
 static void settle(void) { for (int i = 0; i < 300 && proc_count(); i++) thread_sleep(1); }
-static int run(const char *name, const char *arg) {
-    int pid = proc_spawn(name, arg, 0);
+static int finish(int pid) {                /* its status, or -100 if it had to be stopped */
     if (pid < 0) return pid;
     for (int i = 0; i < 1500 && !proc_finished((uint64_t)pid); i++) thread_sleep(1);
     bool ended = proc_finished((uint64_t)pid);
@@ -16,6 +15,7 @@ static int run(const char *name, const char *arg) {
     int status = proc_wait((uint64_t)pid, 0);
     return ended ? status : -100;
 }
+static int run(const char *name, const char *arg) { return finish(proc_spawn(name, arg, 0)); }
 static void stop(int pid) { if (pid > 0) { proc_kill((uint64_t)pid, 0); proc_wait((uint64_t)pid, 0); } }
 static int windows_of(int pid, int *last) {
     int n = 0;
@@ -27,12 +27,17 @@ static int windows_of(int pid, int *last) {
 }
 static struct window *shown(int pid, int want) {        /* waits until the program has so many windows */
     int id = 0;
-    for (int i = 0; i < 300 && windows_of(pid, &id) != want; i++) thread_sleep(1);
-    thread_sleep(3);                        /* and has drawn */
+    for (int i = 0; i < 1000 && windows_of(pid, &id) != want; i++) thread_sleep(1);
     return windows_of(pid, &id) == want && id ? &app_windows[id] : NULL;
 }
 static void press(struct keys *k, unsigned code) { app_key(k, code, 1); app_key(k, code, 0); }
 static void with(struct keys *k, unsigned hold, unsigned code) { app_key(k, hold, 1); press(k, code); app_key(k, hold, 0); }
+/* Waits until a program has drawn this pixel. */
+static bool drawn(const struct window *w, int x, int y, uint32_t color) {
+    const volatile uint32_t *px = w ? &w->s.px[y * w->w + x] : NULL;
+    for (int i = 0; px && i < 500 && *px != color; i++) thread_sleep(1);
+    return px && *px == color;
+}
 static size_t count_of(const struct window *w, uint32_t color) {
     size_t n = 0;
     for (int i = 0; i < w->w * w->h; i++) n += w->s.px[i] == color;
@@ -59,11 +64,29 @@ static void test_programs(void) {
         check(!status && clean, cases[i].what);
     }
 }
+static char turns[4];
+static volatile int turn;
+static void take_a_turn(void *arg) { app_lock(); if (turn < 3) turns[turn++] = *(const char *)arg; app_unlock(); }
+static int waiter(const char *name) {       /* a thread that is already waiting for the lock */
+    struct thread_info t = { .state = "" };
+    int id = thread_create(name, take_a_turn, (void *)(uintptr_t)name);
+    for (int i = 0; i < 100 && !streq(t.state, "blocked"); i++) { thread_sleep(1); sched_info(id, &t); }
+    return id;
+}
+static void test_turns(void) {
+    app_lock();
+    int a = waiter("1st"), b = waiter("2nd");
+    app_unlock();
+    take_a_turn((void *)(uintptr_t)"me");   /* asks last, so it is last, though the lock is free this very moment */
+    thread_join(a);
+    thread_join(b);
+    check(streq(turns, "12m"), "windows: the lock goes to whoever asked first");
+}
 static void test_attacks(void) {
     size_t before = pmm_free_count();
     int a = proc_spawn("apptest", "hold", 0);
     struct window *w = shown(a, 1);
-    int status = run("apptest", "outside");
+    int status = drawn(w, 199, 99, PATTERN) ? run("apptest", "outside") : 97;
     app_lock();
     bool ok = w && !status && count_of(w, PATTERN) == (size_t)(w->w * w->h);
     app_unlock();
@@ -71,6 +94,7 @@ static void test_attacks(void) {
 
     int b = proc_spawn("apptest", "partial", 0);
     struct window *p = shown(b, 1);
+    if (!drawn(p, 30, 20, 0x777777)) p = NULL;                  /* the last thing it draws */
     app_lock();
     ok = p && count_of(p, 0x00ff00) == 5 * 3 + 4 * 2 && count_of(p, C_PANEL) == (size_t)(p->w * p->h - 24) && p->s.px[2 * p->w + 4] == 0x00ff00 &&
          p->s.px[p->w * (p->h - 2) + p->w - 4] == 0x00ff00 && p->s.px[20 * p->w + 30] == 0x777777;
@@ -83,9 +107,11 @@ static void test_attacks(void) {
 
     int pid[4];
     for (int i = 0; i < 4; i++) pid[i] = proc_spawn("apptest", "fill", 0);
-    thread_sleep(30);
     int total = 0, id;
-    for (int i = 0; i < 4; i++) total += windows_of(pid[i], &id);
+    for (int tries = 0; tries < 1000 && total != APP_WINDOWS - 2; tries++, thread_sleep(1)) {
+        total = 0;
+        for (int i = 0; i < 4; i++) total += windows_of(pid[i], &id);
+    }
     ok = total == APP_WINDOWS - 2 && run("apptest", "hold") == 1;           /* number 0 is the console, one is held */
     for (int i = 0; i < 4; i++) stop(pid[i]);
     check(ok && app_open_count <= 2, "windows: a full table of windows is reported, and empties again");
@@ -103,6 +129,32 @@ static void test_attacks(void) {
     check(ok && took <= 300, "windows: programs that never stop drawing cannot keep others out");
     check(pmm_free_count() == before && !app_pages, "windows: killed while drawing, nothing is left behind");
 }
+static uint32_t bar_picture(void) {         /* the name at its left, which never changes */
+    const struct surface *f = screen_front();
+    uint32_t sum = 0;
+    for (int y = 0; y < BAR_H; y++) sum = crc32(sum, f->px + y * f->stride, 200 * 4);
+    return sum;
+}
+static bool bar_is_safe(struct window *w) {
+    if (!screen_active()) return true;
+    uint32_t before = bar_picture();
+    app_lock();
+    int x = w->x, y = w->y;
+    app_damage_window(w);
+    w->x = w->y = 5;                        /* nothing in app_window.c allows this */
+    app_damage((struct rect){ 0, 0, SCREEN_W, SCREEN_H });
+    app_unlock();
+    const volatile uint32_t *below = &screen_front()->px[(BAR_H + 30) * screen_front()->stride + 5];
+    for (int i = 0; i < 500 && *below == C_DESK; i++) thread_sleep(1);
+    bool ok = *below != C_DESK && bar_picture() == before;      /* it was drawn, but only below the bar */
+    app_lock();
+    app_damage_window(w);
+    w->x = x;
+    w->y = y;
+    app_damage_window(w);
+    app_unlock();
+    return ok;
+}
 static void test_input(void) {
     enum { SHIFT = 42, CTRL = 29, ALT = 56 };
     struct keys k = {0};
@@ -119,7 +171,7 @@ static void test_input(void) {
     }
     with(&k, ALT, 17);
     app_unlock();
-    int status = w ? proc_wait((uint64_t)a, 0) : 98;
+    int status = w ? finish(a) : 98;
     if (status) kprintf("      status %d\n", status);
     check(!status, "windows: keys, the pointer and closing arrive in order");
 
@@ -132,9 +184,12 @@ static void test_input(void) {
     app_key(&k, SHIFT, 0);
     if (w) { w->want_w = 360; w->want_h = 160; }
     with(&k, ALT, 17);
+    struct app_look go = { 0, 0, 5, 0 }, was = app_look;        /* the program waits for this before it reads anything */
+    app_look_set(&go);
     app_unlock();
-    status = w ? proc_wait((uint64_t)a, 0) : 98;
+    status = w ? finish(a) : 98;
     if (status) kprintf("      status %d\n", status);
+    app_look_set(&was);
     check(!status, "windows: a flood of keys never pushes out a close or a resize");
 
     a = proc_spawn("apptest", "hold", 0);
@@ -171,6 +226,7 @@ static void test_input(void) {
     }
     app_unlock();
     check(ok, "windows: moved, hidden, chosen and brought back with keys alone, and never lost");
+    check(!ok || bar_is_safe(wa), "windows: none is ever drawn over the status bar");
 
     app_lock();
     if (ok) {
@@ -211,13 +267,13 @@ static void test_input(void) {
     app_lock();
     with(&k, ALT, 17);
     app_unlock();
-    ok = ok && proc_wait((uint64_t)a, 0) == STATUS_KILLED;
+    ok = finish(a) == STATUS_KILLED && ok;
     app_lock();
     if (ok) with(&k, ALT, (unsigned)ib + 2);
     app_key(&k, SHIFT, 1); with(&k, ALT, 17); app_key(&k, SHIFT, 0);
     app_unlock();
-    if (!ok) stop(b);
-    check(ok && proc_wait((uint64_t)b, 0) == STATUS_KILLED, "windows: a program that ignores the user can still be closed");
+    ok = finish(b) == STATUS_KILLED && ok;
+    check(ok, "windows: a program that ignores the user can still be closed");
     settle();
     check(pmm_free_count() == before && !app_pages, "windows: nothing is left behind after all that");
 }
@@ -294,17 +350,24 @@ static void test_settings(void) {
 
 /* ---- programs from the disk ---- */
 #define PATH "/apptest-prog"
-static bool put(const uint8_t *data, size_t n) {
-    void *f;
-    if (file_open(PATH, OPEN_WRITE | OPEN_CREATE | OPEN_TRUNCATE, &f)) return false;
-    bool ok = true;
-    for (size_t at = 0; at < n && ok; at += 512) {
-        size_t part = n - at < 512 ? n - at : 512;
-        ok = file_ops.write(f, (const char *)data + at, part) == (int64_t)part;
+/* Writes n bytes at a place in the file, which is emptied first if fresh is set. */
+static bool store(bool fresh, uint64_t place, const void *data, size_t n) {
+    uint32_t ino;
+    storage_lock(true);
+    bool ok = !fs_open(PATH, fresh ? OPEN_WRITE | OPEN_CREATE | OPEN_TRUNCATE : OPEN_WRITE, &ino);
+    if (ok) {
+        for (size_t at = 0; at < n && ok;) {
+            int64_t done = fs_write(ino, place + at, (const uint8_t *)data + at, n - at < SEFS_BLOCK ? n - at : SEFS_BLOCK);
+            ok = done > 0;
+            at += ok ? (size_t)done : 0;
+        }
+        fs_close(ino);
     }
-    file_ops.release(f);
+    storage_unlock();
     return ok;
 }
+static bool put(const uint8_t *data, size_t n) { return store(true, 0, data, n); }
+static bool stretch(uint64_t size) { return store(false, size - 1, "", 1); }    /* nothing but zeros in between */
 static void test_disk_programs(void) {
     struct app_image good;
     if (!storage_ready() || !app_builtin("probe", &good) || !put(good.data, good.size)) { kprintf("SKIP: programs from the disk: no writable disk\n"); return; }
@@ -326,14 +389,15 @@ static void test_disk_programs(void) {
 
     ok = run(PATH, "") == E_BADELF;
     for (size_t n = 0; n < 700; n += 63) ok = ok && put(good.data, n) && run(PATH, "exit-7") == E_BADELF;   /* cut short */
-    uint32_t ino;
-    storage_lock(true);
-    if (!fs_open(PATH, OPEN_WRITE | OPEN_CREATE | OPEN_TRUNCATE, &ino)) {
-        for (uint64_t at = 0; at <= APP_PROGRAM_MAX && ok; at += 4096) ok = fs_write(ino, at, junk, at == APP_PROGRAM_MAX ? 1 : 2048) > 0;
-        fs_close(ino);
-    }
-    storage_unlock();
-    ok = ok && run(PATH, "") == E_BADELF;   /* one byte too large */
+    struct elf_image image;
+    size_t end = 0;                         /* of the contents that are needed; section names may follow */
+    ok = ok && elf_parse(good.data, good.size, &image);
+    for (int i = 0; i < image.count; i++)
+        if (image.seg[i].filesz && image.seg[i].offset + image.seg[i].filesz > end) end = image.seg[i].offset + image.seg[i].filesz;
+    for (size_t i = 1; i <= 16; i++) ok = ok && put(good.data, i < 16 ? end * i / 16 : end - 1) && run(PATH, "exit-7") == E_BADELF;
+    ok = ok && put(good.data, end) && run(PATH, "exit-7") == 7;
+    ok = ok && put(good.data, good.size) && stretch(APP_PROGRAM_MAX) && run(PATH, "exit-7") == 7;
+    ok = ok && stretch(APP_PROGRAM_MAX + 1) && run(PATH, "exit-7") == E_BADELF;     /* one byte too large, and otherwise good */
     check(ok && pmm_free_count() == before, "disk programs: files that are cut short, too large or not programs are refused");
 
     /* Damage in the headers: refused, or run as whatever it says, but never the kernel's problem. */
@@ -344,11 +408,7 @@ static void test_disk_programs(void) {
         memcpy(copy, good.data, sizeof copy);
         copy[i * 37 % 232] ^= (uint8_t)(1u << i % 8);
         if (i % 3 == 0) copy[64 + i * 5 % 168] = 0xff;
-        void *f;
-        if (!i) ok = put(good.data, good.size);
-        if (file_open(PATH, OPEN_WRITE, &f)) { ok = false; break; }
-        for (size_t at = 0; at < sizeof copy; at += 512) ok = ok && file_ops.write(f, (char *)copy + at, 512) == 512;
-        file_ops.release(f);
+        ok = (i || put(good.data, good.size)) && store(false, 0, copy, sizeof copy);
         int status = run(PATH, "");
         if (status < 0) refused++; else others++;
         ok = ok && status != -100 && pmm_free_count() == before;
@@ -365,6 +425,7 @@ void selftest_app(void) {
     struct app_look look = app_look;
     app_allowed = true;                     /* windows work without a screen too; there is just nothing to see */
     test_programs();
+    test_turns();
     test_attacks();
     test_input();
     app_allowed = was;

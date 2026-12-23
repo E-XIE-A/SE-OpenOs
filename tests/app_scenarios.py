@@ -23,8 +23,8 @@ GROUND = {"desk": T["C_DESK"], "panel": T["C_PANEL"], "raised": RAISED, "chosen"
 
 def starter_files() -> list:
     """For a new disk.img: something to look at, and a program to run."""
-    files = [("/home", None), ("/home/welcome", b"This file is on the disk of SE OpenOS.\nChange it, then press Ctrl+S.\n"), ("/bin", None)]
-    return files + ([("/bin/clock", CLOCK.read_bytes())] if CLOCK.is_file() else [])
+    files = [("/home", None), ("/home/welcome", b"This file is on the disk of SE OpenOS.\nChange it, then press Ctrl+S.\n"), ("/apps", None)]
+    return files + ([("/apps/clock", CLOCK.read_bytes())] if CLOCK.is_file() else [])
 
 
 # ---- input ----
@@ -128,7 +128,7 @@ QUIT = [("serial", "off\r")]
 
 
 def disk(*files):
-    return storage_scenarios.formatted(4, [("/home", None), ("/home/note", b"one\ntwo\n"), ("/bin", None), *files])
+    return storage_scenarios.formatted(4, [("/home", None), ("/home/note", b"one\ntwo\n"), ("/apps", None), *files])
 
 
 def left_on_disk(want: dict, gone=()):
@@ -158,22 +158,28 @@ def scenarios(clean: list[str], fault: list[str]) -> list[dict]:
         s = screen_qemu.screen(name, args, [("wait", "openos> "), *steps] if not args else steps, want=list(want), forbid=forbid, devices=devices)
         return dict(s, disk=disk(*files), after=after or storage_scenarios.clean)
     under, title = Memory(700, 500, 60, 60), Memory(0, 0, 1280, 41)
-    clock = [("/bin/clock", CLOCK.read_bytes() if CLOCK.is_file() else b"missing")]
+    clock = [("/apps/clock", CLOCK.read_bytes() if CLOCK.is_file() else b"missing")]
     spin = r"(?m)^  \d  spin +\d+%"
     return [
         app("app-files", [
-            *launch("files"), tabs("1 console 2 files"), text(at(1, 16, 14), "/", "bright"), text(at(1, 44, 54), "bin", "bright", "chosen"),
+            *launch("files"), tabs("1 console 2 files"), text(at(1, 16, 14), "/", "bright"), text(at(1, 44, 54), "apps", "bright", "chosen"),
             ("keys", ["down"]), text(at(1, 44, 78), "home", "bright", "chosen"), ("keys", "\n"), text(at(1, 16, 14), "/home", "bright"),
             ("keys", "n"), ("keys", "work\n"), text(at(1, 16, 364), "Created work", "dim"), text(at(1, 44, 54), "work", "bright", "chosen"),
             # A name that is taken, then another one.
             ("keys", "r"), ("keys", "\b\b\b\bnote\n"), text(at(1, 16, 364), "That name is taken, or the folder is not empty.", "alert"),
             ("keys", "2\n"), text(at(1, 44, 54), "note2", "bright", "chosen"),
+            # The button asks too, and Escape keeps the file.
+            ("keys", "\t\t\t\t\n"), text(at(1, 16, 408), "Delete note2? This cannot be undone.", "bright"), ("keys", ["esc"]),
+            text(at(1, 44, 54), "note2", "bright", "chosen"),
+            # One file cannot take the name of another.
+            ("keys", ["down"]), text(at(1, 44, 78), "note", "bright", "chosen"), ("keys", "r"), ("keys", "\b\b\b\bother\n"),
+            text(at(1, 16, 364), "That name is taken, or the folder is not empty.", "alert"), ("keys", ["esc"]),
             # Enter alone chooses Cancel; only Delete deletes.
-            ("keys", ["down", "delete"]), text(at(1, 16, 408), "Delete note? This cannot be undone.", "bright"), ("keys", "\n"),
+            ("keys", ["delete"]), text(at(1, 16, 408), "Delete note? This cannot be undone.", "bright"), ("keys", "\n"),
             text(at(1, 44, 78), "note", "bright", "chosen"), ("keys", ["delete"]), ("keys", "\t\n"),
             text(at(1, 16, 364), "Deleted note", "dim"), ("keys", "\b"), text(at(1, 16, 14), "/", "bright"),
             combo("alt", "w"), tabs("1 console"), ("keys", "off\n")],
-            after=left_on_disk({"/home/note2": None}, ["/home/note", "/home/work"])),
+            files=[("/home/other", b"keep me\n")], after=left_on_disk({"/home/note2": None, "/home/other": b"keep me\n"}, ["/home/note", "/home/work"])),
         app("app-editor", [
             *launch("files"), tabs("1 console 2 files"), ("keys", ["down"]), ("keys", "\n"), text(at(1, 16, 14), "/home", "bright"), ("keys", "\n"),
             tabs("1 console 2 files 3 editor"), text(at(2, 64, 52), "ne", "text", "raised"), text(at(2, 56, 70), "two"),
@@ -201,6 +207,7 @@ def scenarios(clean: list[str], fault: list[str]) -> list[dict]:
             *launch("files"), tabs("1 console 2 files"),
             # By the title to another place: what was under it comes back.
             move(300, 105), button(True), move(420, 255), button(False), text((276, 253), "files", "text", "raised"),
+            shows(r"\ASE OpenOS generic AArch64 kernel\nBuild: .*\nThis is a generic QEMU kernel, not iPhone firmware\.\n"),
             move(430, 262), pointer_at(430, 262), *click(200, 700), pixel(45, 99, T["C_ACCENT"]), pixel(276, 260, T["C_PANEL"]),
             *click(340, 20), text((276, 253), "files", "text", "raised"),
             # The corner makes it larger; the buttons in the title hide and close it.
@@ -234,24 +241,24 @@ def scenarios(clean: list[str], fault: list[str]) -> list[dict]:
             shows(spin, "side"), ("keys", "\t\n"), ("keys", "\t\n"), text(at(1, 20, 368), "Stopped.", "dim"),
             combo("alt", "1"), ("keys", "\n"), ("wait", r"\[pid 1\] Killed"), ("keys", "off\n")]),
         app("app-from-disk", [
-            ("keys", "run /bin/clock &\n"), tabs("1 console 2 clock"), text(at(1, 36, 102), "since the system started", "dim"),
+            ("keys", "run /apps/clock &\n"), tabs("1 console 2 clock"), text(at(1, 36, 102), "since the system started", "dim"),
             shows(r"(?m)^  1  clock ", "side"), combo("alt", "w"), tabs("1 console"),
             *launch("clock"), tabs("1 console 2 clock"), combo("alt", "w"), tabs("1 console"),
-            ("keys", "run /bin/bad\n"), ("wait", "/bin/bad: not a program this system can run"), ("keys", "run /home\n"), ("wait", "error -"),
-            *launch("/bin/bad"), text((964 + 14, 776 - 4 - 80 + 28), "This is not a program that can", "text", "raised"),
-            ("keys", "run /bin/none\n"), ("wait", "No program called '/bin/none'"), ("keys", "off\n")],
-            files=[*clock, ("/bin/bad", b"\x7fELF" + bytes(500))]),
+            ("keys", "run /apps/bad\n"), ("wait", "/apps/bad: not a program this system can run"), ("keys", "run /home\n"), ("wait", "error -"),
+            *launch("/apps/bad"), text((964 + 14, 776 - 4 - 80 + 28), "This is not a program that can", "text", "raised"),
+            ("keys", "run /apps/none\n"), ("wait", "No program called '/apps/none'"), ("keys", "off\n")],
+            files=[*clock, ("/apps/bad", b"\x7fELF" + bytes(500))]),
         # A file called monitor is not the monitor: it cannot stop other programs.
         app("app-impostor", [
-            ("keys", "run spin &\n"), ("wait", "Started as pid 1"), ("keys", "run /bin/monitor\n"), tabs("1 console 2 monitor"), text(at(1, 76, 54), "spin", "bright", "chosen"),
+            ("keys", "run spin &\n"), ("wait", "Started as pid 1"), ("keys", "run /apps/monitor\n"), tabs("1 console 2 monitor"), text(at(1, 76, 54), "spin", "bright", "chosen"),
             ("keys", "\t\n"), ("keys", "\t\n"), text(at(1, 20, 368), "It could not be stopped.", "dim"), combo("alt", "w"),
             ("wait", "status 0"), ("keys", "off\n")],
-            files=[("/bin/monitor", MONITOR.read_bytes() if MONITOR.is_file() else b"missing")]),
+            files=[("/apps/monitor", MONITOR.read_bytes() if MONITOR.is_file() else b"missing")]),
         app("app-messages", [
             ("keys", "run apptest die\n"), ("wait", "Stopped by a fault"), text((964 + 14, 776 - 4 - 80 + 28), "apptest stopped because of a", "text", "raised"),
-            text((964 + 14, 776 - 4 - 80 + 46), "fault.", "text", "raised"), combo("alt", "n"), tabs("1 console 2 notices"),
+            text((964 + 14, 776 - 4 - 80 + 46), "fault.", "text", "raised"), pixel(1100, 700, RAISED), combo("alt", "n"), tabs("1 console 2 notices"),
             text(at(1, 20 + 14 * 8, 12), "apptest stopped because of a fault.", "bright", "chosen"),
-            pixel(960, 700, T["C_PANEL"]), ("keys", ["esc"]), tabs("1 console"), ("keys", "off\n")]),
+            pixel(1100, 700, T["C_PANEL"]), ("keys", ["esc"]), tabs("1 console"), ("keys", "off\n")]),
         # Everything on the screen while a program draws as fast as it can.
         app("app-flood", [
             ("keys", "run apptest flood &\n"), tabs("1 console 2 apptest"), move(1100, 700), combo("alt", "1"), ("keys", "echo\n"), shows("(?m)^echo: command not found$"),

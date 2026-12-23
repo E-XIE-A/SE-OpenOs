@@ -1,4 +1,4 @@
-/* The launcher: type a few letters, press Enter. Programs in /bin on the disk are listed too. */
+/* The launcher: type a few letters, press Enter. Programs in /apps on the disk are listed too. */
 #include "app.h"
 struct item { char name[PATH_MAX], what[48]; };
 static struct item all[40];
@@ -55,9 +55,9 @@ int main(const char *arg, uint64_t leftovers) {
     add("settings", "accent colour, clock, pointer speed");
     add("notices", "messages from programs and the system");
     struct dirent d;
-    for (uint64_t i = 0; sys_list("/bin", i, &d) == 1; i++) {
-        char path[PATH_MAX] = "/bin/";
-        app_copy(path + 5, d.name, sizeof path - 5);
+    for (uint64_t i = 0; sys_list("/apps", i, &d) == 1; i++) {
+        char path[PATH_MAX] = "/apps/";
+        app_copy(path + 6, d.name, sizeof path - 6);
         if (d.type == FILE_REGULAR) add(path, "from the disk");
     }
     if (!app_open(&a, "launcher", 520, 404, APP_CENTRED)) return 1;
