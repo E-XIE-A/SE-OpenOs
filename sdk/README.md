@@ -36,6 +36,8 @@ Now `greet world` works in the shell and gets what you allowed when you signed i
 
 If a program is built into the kernel under the same name, that one starts; `/bin/greet` always means the one on the disk.
 
+To give it a place in the launcher and a name in the shell, make it [an add-on](../documentation/ADD-ONS.md).
+
 ## What a program looks like
 
 Start with `template/greet.c`. `main(arg, leftovers)` gets one text of at most 255 characters; its result, 0 to 255, is the exit status, and 0 means success. Include `openos.h` for system calls only, or `lib/tool.h` for the library:

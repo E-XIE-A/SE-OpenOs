@@ -17,8 +17,12 @@ FLAGS = ["-O1", "-g", "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-fsanitize=a
 
 
 def names(root=ROOT):
-    """The programs for the disk, as the build has them."""
+    """The programs for /bin, as the build has them."""
     return re.search(r"(?m)^TOOLS = (.*)$", (root / "kernel" / "tools.mk").read_text())[1].split()
+
+
+def addons(root=ROOT):
+    return re.search(r"(?m)^ADDONS = (.*)$", (root / "kernel" / "tools.mk").read_text())[1].split()
 
 
 class Programs:

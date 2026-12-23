@@ -35,7 +35,7 @@ In the desktop, `Alt+Space` or `F1` opens the launcher. In the console, type `he
 | --- | --- | --- |
 | The operating system | `kernel/` | [Kernel](kernel/README.md), [windows and programs](documentation/APPLICATIONS.md), [shell and services](documentation/IPC-AND-SHELL.md) |
 | Permissions, signed programs and the network | `kernel/perm.c`, `kernel/net.c`, `tools/sign.py` | [Permissions and signing](documentation/PERMISSIONS-AND-SIGNING.md), [networking](documentation/NETWORKING.md) |
-| Kit for writing programs | `sdk/` | [Write a program](sdk/README.md) |
+| Kit for writing programs | `sdk/` | [Write a program](sdk/README.md), [make it an add-on](documentation/ADD-ONS.md) |
 | Windows app and launchers | `app/`, `windows/` | Above |
 | Demo of a phone interface as a web app | `install-site/`, source in `ui-pwa/` | [Put it on your Home Screen](install-site/INSTALL-ON-IPHONE.md) |
 | The same demo as a SwiftUI app | `native-ios/` | Below |

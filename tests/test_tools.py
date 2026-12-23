@@ -431,7 +431,7 @@ def test_edit_with_random_keys(programs, disk):
 
 
 # ---- add-ons ----
-ADDONS = {"/addons": None, "/addons/on": "lamps\n\ngone\nlantern\r\n", "/addons/lamps": None, "/addons/lamps/lamps": "p", "/addons/lamps/about": "a light game\nmore",
+ADDONS = {"/addons": None, "/addons/on": "lamps\n\nmineral\nlantern\r\n", "/addons/lamps": None, "/addons/lamps/lamps": "p", "/addons/lamps/about": "a light game\nmore",
           "/addons/lantern": None, "/addons/lantern/lantern": "p", "/addons/empty": None, "/addons/dir": None, "/addons/dir/dir": None, "/addons/mine": None, "/addons/mine/mine": "p"}
 
 
@@ -441,8 +441,8 @@ def test_addons(programs, tmp_path):
     def run(arg):
         return text(programs.run("addons", arg, image=disk.path))
     assert run("") == (0, "on   lamps            a light game\non   lantern          \noff  mine             \n")
-    assert run("off lamps") == (0, "") and disk.tree()["/addons/on"] == b"gone\nlantern\n"
-    assert run("on mine lamps mine") == (0, "") and disk.tree()["/addons/on"] == b"gone\nlantern\nlamps\nmine\n"
+    assert run("off lamps") == (0, "") and disk.tree()["/addons/on"] == b"mineral\nlantern\n"
+    assert run("on mine lamps mine") == (0, "") and disk.tree()["/addons/on"] == b"mineral\nlantern\nlamps\nmine\n"
     before = disk.tree()
     for bad in ("on none", "on empty", "on dir", "on lamps/lamps", "on ../addons/lamps", "on ''", "remove none", "off " + "x" * 60, "on on"):
         status, out = run(bad)
@@ -452,7 +452,7 @@ def test_addons(programs, tmp_path):
     assert disk.tree() == before
     assert run("remove lamps none mine")[0] == 1
     left = disk.tree()
-    assert left["/addons/on"] == b"gone\nlantern\n" and "/addons/lamps" not in left and "/addons/mine" not in left and "/addons/lantern/lantern" in left
+    assert left["/addons/on"] == b"mineral\nlantern\n" and "/addons/lamps" not in left and "/addons/mine" not in left and "/addons/lantern/lantern" in left
     assert text(programs.run("addons", "", image=Disk(tmp_path / "none.img", {"/a": "x"}).path)) == (0, "There are no add-ons on this disk.\n")
     Disk(tmp_path / "long.img", {**ADDONS, "/addons/on": "x" * 5000 + "\nlamps\n"})          # a damaged list does no harm
     assert text(programs.run("addons", "", image=tmp_path / "long.img"))[1].startswith("on   lamps")
@@ -483,7 +483,7 @@ FAILURES = [
 @pytest.mark.parametrize("name, arg, stdin", FAILURES, ids=[f"{n} {a}" for n, a, _ in FAILURES])
 def test_failures_are_reported_and_do_no_harm(programs, tmp_path, name, arg, stdin):
     files = {"/a": "one\ntwo\n", "/b": "b", "/d": None, "/d/x": "x", "/d/e": None, "/d/e/y": "y", "/big": b"0123456\n" * 700, "/old": "old contents",
-             "/addons": None, "/addons/on": "q\n", "/addons/q": None, "/addons/q/q": "program", "/addons/q/about": "words\n"}
+             "/addons": None, "/addons/on": "q\nother\n", "/addons/q": None, "/addons/q/q": "program", "/addons/q/about": "words\n"}
     path = tmp_path / "disk.img"
     good = Disk(path, files)
     before = good.tree()

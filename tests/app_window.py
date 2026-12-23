@@ -230,7 +230,7 @@ def disk_page():
     app.pick_file = lambda *a, **k: str(source)
     only_yes_does_it(app.b_in, "Name in SE OpenOS")
     press(app.b_in, ("Name in SE OpenOS", yes))
-    assert app.store.files("My disk") == [("apps", True, 4096), ("bin", True, 4096), ("home", True, 4096), ("Unicode_name.txt", False, 5)]
+    assert app.store.files("My disk") == [*((name, True, 4096) for name in ("addons", "apps", "bin", "home")), ("Unicode_name.txt", False, 5)]
     source = home / "plain.txt"
     source.write_text("one")
     press(app.b_in)
@@ -276,7 +276,7 @@ def strange_names():
     app.show("disks")
     app.refresh_disks("Strange")
     idle()
-    started_with = ["apps", "bin", "home"]                           # every new disk has these folders
+    started_with = ["addons", "apps", "bin", "home"]                           # every new disk has these folders
     assert sorted(app.file_list.keys.values()) == sorted([*names, *started_with]) and len(app.file_list.get_children()) == len(names) + len(started_with)
     press(app.b_check)
     assert "two entries named twice" in note(), note()

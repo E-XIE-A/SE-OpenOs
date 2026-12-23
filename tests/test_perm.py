@@ -303,7 +303,8 @@ def test_no_private_key_and_no_trusted_key_in_the_project():
     assert re.search(r"(?m)^PERM_TRUSTED_KEY \?=$", (ROOT / "kernel" / "perm.mk").read_text())
 
 
-PROGRAMS = sorted(p for folder in ("bin", "apps") for p in (ROOT / "kernel" / folder).iterdir())
+PROGRAMS = sorted([*(p for folder in ("bin", "apps") for p in (ROOT / "kernel" / folder).iterdir()),
+                   *(p / p.name for p in (ROOT / "kernel" / "addons").iterdir())])
 
 
 def test_the_kernel_knows_the_programs_that_are_next_to_it():

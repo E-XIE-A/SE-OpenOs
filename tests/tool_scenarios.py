@@ -20,7 +20,7 @@ def tree(path):
         folder = todo.pop()
         for name, kind, _ in image.listing(folder or "/"):
             full = f"{folder}/{name}"
-            if full in ("/apps", "/bin"):
+            if full in ("/addons", "/apps", "/bin"):
                 continue
             found[full] = None if kind == sefs.DIRECTORY else image.read(full)
             if kind == sefs.DIRECTORY:
@@ -29,7 +29,7 @@ def tree(path):
 
 
 def leaves(want):
-    """Everything that must be on the disk apart from /bin and /apps: path -> contents, None for a directory."""
+    """Everything that must be on the disk apart from /bin, /apps and /addons: path -> contents, None for a directory."""
     def after(path):
         problems = storage_scenarios.clean(path)
         found = {} if problems else tree(path)
@@ -85,7 +85,7 @@ def scenarios(scenario, forbid):
                "sort: input: not enough memory", r"tail -1\n0999999\n(?s:.*)tail -1\n0099999\n"],
               disk=with_programs(8, [("/big", b"".join(b"%07d\n" % (i % 1000000) for i in range(600_000, 1_000_000))), ("/half", b"".join(b"%07d\n" % (i * 7919 % 100_000) for i in range(100_000)))])),
         tools("full-disk", ["cp /fill /old", "cp /fill /new", "cat /fill > /out", "cat /old", "rm /out", "ls /", "edit /old", b"r 1 changed\r", b"w\r", b"q\r", "cat /old"],
-              ["cp: /old: the disk is full", "cp: /new: the disk is full", r"> /out\nsh: cat: status 1", r"cat /old\nkeep me\n", r"ls /\napps/\nbin/\nfill\nold\n", r"cat /old\nchanged\n"],
+              ["cp: /old: the disk is full", "cp: /new: the disk is full", r"> /out\nsh: cat: status 1", r"cat /old\nkeep me\n", r"ls /\naddons/\napps/\nbin/\nfill\nold\n", r"cat /old\nchanged\n"],
               disk=full, after=leaves({"/fill": bytes(360_000), "/old": b"changed\n"})),
         tools("read-only", ["mkdir /x", "echo a > /x", "cp /note /x", "rm /note", "mv /note /x", "cat /note", "edit /note", b"d 1\r", b"w\r", b"q!\r"],
               ["mkdir: /x: damaged or read-only", "sh: /x: damaged or read-only", "cp: /note: damaged or read-only", "rm: /note: damaged", "mv: /note: damaged", r"cat /note\ntext\n", "NOT saved"],

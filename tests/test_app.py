@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-NEW = [("apps", True, 4096), ("bin", True, 4096), ("home", True, 4096)]         # what every new disk starts with, see tools/new_disk.py
+NEW = [(name, True, 4096) for name in ("addons", "apps", "bin", "home")]         # what every new disk starts with, see tools/new_disk.py
 USED = sorted([*NEW, ("audit", True, 4096)])              # and after the first start: the kernel keeps its audit log there
 from app import checks, disks, host, machine  # noqa: E402
 import manifest  # noqa: E402  (tools/, put on the path by app.checks)
@@ -314,7 +314,7 @@ def current(path):
 
 def test_an_older_disk_gets_the_programs_of_this_version(store):
     older(store.path("Old"))
-    assert sorted(store.refresh("Old")) == sorted(disks.new_disk.programs()) and current(store.path("Old"))
+    assert sorted(store.refresh("Old")) == sorted([*disks.new_disk.programs(), "/addons/on"]) and current(store.path("Old"))
     was = store.path("Old").stat()
     assert store.refresh("Old") == []                       # nothing to do: nothing is written
     now = store.path("Old").stat()
