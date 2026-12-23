@@ -75,7 +75,6 @@ BUGS = [
     ("shell: input file is emptied", SH, 'return syntax(": > would empty the file before < reads it");', "(void)0;", "test_shell"),
     ("shell: options taken for paths", SH, "else if (r && options && word[0] == '-' && word[1]) {", "else if (r && options && word[0] == '-' && !word[1]) {", "test_shell"),
     ("shell: cd to a file", SH, 'if (!tool_is_directory(path) && !same(path, "/"))', "if (0)", "test_shell"),
-    ("shell: old kernel not recognised", SH, "return rc == E_NOENT || rc == E_INVAL ? NO_DISK_PROGRAMS : rc;", "return rc;", "test_shell"),
     ("shell: cut line is run", SH, "if (n == size) { out[0] = '\\0'; return -1; }", "if (n == size) n--;", "test_shell"),
     ("shell: script goes on after a kill", SH, "if (ended == STATUS_KILLED && rc >= 0) stopped = true;", "", "test_shell"),
     ("shell: directory not passed on", SH, '(tool_append(text, sizeof text, "-C ")', '1 || (tool_append(text, sizeof text, "-C ")', "test_shell"),

@@ -82,10 +82,11 @@ def app_window() -> None:
     user32 = ctypes.windll.user32
     home = OUT / "SE OpenOS home ünïcode"
     home.mkdir(parents=True, exist_ok=True)
-    started = subprocess.run(["cmd", "/c", str(ROOT / "windows" / "SE-OpenOS.bat")], cwd="C:\\", stdin=subprocess.DEVNULL,
-                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120,
-                             env=dict(os.environ, SE_OPENOS_HOME=str(home)))
-    text = started.stdout.decode("utf-8", "replace")
+    log = OUT / "SE-OpenOS.bat.txt"                         # a file: the app stays open, so a pipe to it would never end
+    with open(log, "wb") as output:
+        started = subprocess.run(["cmd", "/c", str(ROOT / "windows" / "SE-OpenOS.bat")], cwd="C:\\", stdin=subprocess.DEVNULL,
+                                 stdout=output, stderr=subprocess.STDOUT, timeout=120, env=dict(os.environ, SE_OPENOS_HOME=str(home)))
+    text = log.read_text(encoding="utf-8", errors="replace")
     assert started.returncode == 0, f"SE-OpenOS.bat ended with {started.returncode}:\n{text}"
     window, end = 0, time.monotonic() + 60
     while not window and time.monotonic() < end:
