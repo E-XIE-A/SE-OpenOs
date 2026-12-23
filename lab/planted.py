@@ -26,7 +26,7 @@ FAULTS = [
      "static int n; if (old.ops->release && ++n % 64) old.ops->release(old.obj);", ["stress:1:80"], "left open|memory pages lost|hang|never ended"),
     ("hang: the storage lock is not given back", "file.c", "    int64_t rc = 0;\n    if (out", "    int64_t rc = 0;\n    static int turn;\n    if (++turn == 300) return E_IO;\n    if (out",
      ["stress:1:80"], "hang|never ended"),
-    ("hang: a wake-up is lost", "pipe.c", "if (n) thread_wake(&p->writers);", "static int c; if (n && ++c % 50) thread_wake(&p->writers);", ["stress:1:80"], "hang|never ended"),
+    ("hang: a wake-up is lost", "pipe.c", "if (n) thread_wake(&p->writers);", "static int c; if (n && ++c % 1000 > 40) thread_wake(&p->writers);", ["stress:1:80"], "hang|never ended"),
     ("crash: a pipe is used although its page is missing", "pipe.c", "if (!pa) { process_pipes(owner, -1); return E_NOMEM; }", "",
      ["shortage:1:60", "shortage:2:60", "shortage:3:60"], "crash"),
     ("crash: only without a disk", "fs.c", "    if (!mounted) return E_IO;\n    if (!fs_path_ok", "    if (!mounted) return *(volatile int *)8;\n    if (!fs_path_ok", ["missing:1"], "crash"),
@@ -59,12 +59,12 @@ FAULTS = [
      ") return false;\n        (void)w; (void)h;", ["windows:%d:160" % i for i in range(1, 13)], "nobody closed it"),
     ("devices: the keyboard stops after a while", "kbd.c", "    give((unsigned)id);\n    REG(NOTIFY) = 0;", "    static int n; if (++n < 400) give((unsigned)id);\n    REG(NOTIFY) = 0;",
      ["desktop:1:10", "desktop:2:10"], "keyboard no longer"),
-    ("devices: the pointer stops after a while", "app_pointer.c", "        if (!give(buffer_of[id])) {", "        static int n; if (++n < 200 && !give(buffer_of[id])) {",
+    ("devices: the pointer stops after a while", "app_pointer.c", "        if (!give(buffer_of[id])) {", "        static int n; if (++n < 60 && !give(buffer_of[id])) {",
      ["desktop:1:10", "desktop:2:10"], "the pointer is not at"),
     ("program: sizes in a file are believed", "elf.c", "        if (s.filesz > s.memsz || s.offset > size || s.filesz > size - s.offset) return false;\n", "",
      ["program:%d:60" % i for i in range(1, 9)], "crash"),
     ("program: a copy of the file is not given back", "proc.c", "if (!p) { app_image_free(&file); return E_AGAIN; }", "if (!p) return E_AGAIN;", ["stress:%d:80" % i for i in range(1, 7)], "memory pages lost"),
-    ("settings: noise is believed", "app_note.c", "&& *value >= '1' && *value < '1' + APP_SPEEDS)", "&& *value >= '1')", ["settings:13", "settings:22", "settings:38", "settings:40"], "was saved as|crash"),
+    ("settings: the end of the file is not respected", "app_note.c", "app_look_parse(text, (size_t)n, &look)", "app_look_parse(text, (size_t)n * 64, &look)", ["settings:1"], "crash"),
     ("big: the kernel image is twice as large", "log.c", "/* ", 'const char lab_ballast[1500000] __attribute__((used)) = "x";\n/* ', ["measure:0"], "fail size: "),
 ]
 

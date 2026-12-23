@@ -154,11 +154,33 @@ static void open_something(void) {
     for (uint64_t i = below(4); i && !below(3); i--) tap(DOWN);
     tap(ENTER);
 }
+static const unsigned arrows[] = { UP, LEFT, RIGHT, DOWN };
+static void to_the_limit(void) {            /* one window: as far as it goes, then as large or small as it gets, a few times */
+    for (uint64_t round = 1 + below(3); round; round--) {
+        unsigned there = arrows[below(4)], size = arrows[below(4)];
+        for (int i = 0; i < 45; i++) with(ALT, there);
+        for (int i = 0; i < 40; i++) with_both(ALT, SHIFT, size);
+        for (int i = 0; i < 20 && app_focused() > 0 && app_windows[app_focused()].waiting; i++) let_others(1);     /* its program answers */
+        inspect();
+    }
+}
+static void shuffle(void) {                 /* the order of the windows, and who has the keyboard */
+    for (uint64_t i = 3 + below(8); i; i--) {
+        switch (below(6)) {
+        case 0: with(ALT, TAB); break;
+        case 1: case 2: with_both(SHIFT, ALT, TAB); break;
+        case 3: case 4: with(ALT, M); break;
+        default: with(ALT, 2 + (unsigned)below(9));
+        }
+        inspect();
+    }
+}
 static void arrange(void) {                 /* with keys */
-    static const unsigned arrows[] = { UP, LEFT, RIGHT, DOWN };
     unsigned arrow = arrows[below(4)];
     uint64_t times = below(4) ? 1 + below(4) : 20 + below(30);
-    switch (below(9)) {
+    switch (below(12)) {
+    case 9: case 10: to_the_limit(); break;
+    case 11: shuffle(); break;
     case 0: case 1: while (times--) with(ALT, arrow); break;
     case 2: case 3: while (times--) { with_both(ALT, SHIFT, arrow); if (!below(4)) { let_others(below(3)); } } break;
     case 4: with(ALT, TAB); break;
@@ -327,7 +349,8 @@ static struct rect part(void) {
     int x = w->x - 14 + (int)below((uint64_t)APP_FRAME_W(w) + 28), y = w->y - 4 + (int)below((uint64_t)APP_FRAME_H(w) + 18);
     if (below(2)) x = w->x + (below(2) ? APP_FRAME_W(w) - 16 : 0) + (int)below(16);
     if (below(2)) y = w->y + (below(3) ? APP_FRAME_H(w) - 16 : below(2) ? TITLE_H - 4 : 0) + (int)below(16);
-    return (struct rect){ x, y, 1 + (int)below(below(3) ? 12 : 400), 1 + (int)below(below(3) ? 12 : 200) };
+    int size = (int)below(4);
+    return (struct rect){ x, y, 1 + (int)below(size > 1 ? 4 : size ? 12 : 400), 1 + (int)below(size > 1 ? 4 : size ? 12 : 200) };
 }
 static bool differs(const uint32_t *was, const char *when) {
     const struct surface *f = screen_front();
