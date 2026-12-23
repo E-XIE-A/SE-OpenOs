@@ -68,7 +68,7 @@ def test_every_program_is_in_the_folder_and_in_the_table():
 def test_the_kernel_accepts_the_program_files(tmp_path):
     if not (gcc := shutil.which("gcc")) or not has_llvm() or not sys.platform.startswith("linux"):
         pytest.skip("needs gcc, clang and lld on Linux")
-    subprocess.run([*BUILD, str(ROOT / "sdk" / "template" / "hello.c"), "-o", str(tmp_path / "hello")], check=True)
+    subprocess.run([*BUILD, str(ROOT / "sdk" / "template" / "greet.c"), "-o", str(tmp_path / "greet")], check=True)
     check = tmp_path / "check.c"
     check.write_text('''#include <stdio.h>
 #include <string.h>
@@ -86,7 +86,7 @@ int main(int n, char **names) {
     return 0;
 }''')
     subprocess.run([gcc, "-w", "-I", str(ROOT / "kernel"), "-include", "string.h", str(check), str(ROOT / "kernel" / "elf.c"), "-o", str(tmp_path / "check")], check=True)
-    files = [str(p) for p in (ROOT / "kernel" / "bin").iterdir()] + [str(tmp_path / "hello")]
+    files = [str(p) for p in (ROOT / "kernel" / "bin").iterdir()] + [str(tmp_path / "greet")]
     result = subprocess.run([str(tmp_path / "check"), *files], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout
 

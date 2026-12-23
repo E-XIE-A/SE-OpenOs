@@ -5,22 +5,22 @@ You need Python 3 and LLVM (`clang` and `ld.lld`). Linux: install the packages `
 ## Build and copy
 
 ```sh
-sdk/build.sh sdk/template/hello.c                        # makes build/hello
-sdk/build.sh sdk/template/hello.c --install disk.img     # and copies it to /bin/hello
+sdk/build.sh sdk/template/greet.c                        # makes build/greet
+sdk/build.sh sdk/template/greet.c --install disk.img     # and copies it to /bin/greet
 ```
 
 On Windows use `sdk\build.bat` in the same way. Do not change `disk.img` while QEMU is using it. Files can also be copied by hand:
 
 ```sh
-python3 tools/sefs.py put disk.img build/hello /bin/hello
+python3 tools/sefs.py put disk.img build/greet /bin/greet
 python3 tools/sefs.py putdir disk.img kernel/bin /bin    # the supplied programs, for an older disk
 ```
 
-Then start the kernel, type `run sh`, and `hello world` or `/bin/hello world`. A built-in program with the same name wins, so `/bin/hello` is the sure way for this one. If the shell says "this kernel cannot start programs from the disk", the kernel is too old for this.
+Then start the kernel and type `run sh` and `greet world`. If a program is built into the kernel under the same name, that one starts; `/bin/greet` always means the one on the disk. If the shell says "this kernel cannot start programs from the disk", the kernel is too old for this.
 
 ## What a program looks like
 
-Start with `template/hello.c`. `main(arg, leftovers)` gets one text of at most 255 characters; its result, 0 to 255, is the exit status, and 0 means success. Include `openos.h` for system calls only, or `lib/tool.h` for the library:
+Start with `template/greet.c`. `main(arg, leftovers)` gets one text of at most 255 characters; its result, 0 to 255, is the exit status, and 0 means success. Include `openos.h` for system calls only, or `lib/tool.h` for the library:
 
 | Header | Contents |
 | --- | --- |

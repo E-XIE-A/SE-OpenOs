@@ -81,7 +81,7 @@ To add a program, write `kernel/user/NAME.c`, add NAME to `PROGRAMS` in the Make
 
 A new `disk.img` has these in `/bin`: `ls cp mv rm mkdir head tail grep sort uniq find hexdump date uptime calc edit`, the games `lantern` and `lamps`, and `tooltest`, which checks the library. A wrong option prints how to use a program. For an older disk: `python3 tools/sefs.py putdir disk.img kernel/bin /bin`.
 
-`date` says that there is no real clock. `sort`, `tail` and `edit` hold text in memory, and a process has 4 MiB. If memory is short they say so and change nothing.
+`date` says that there is no real clock. `sort`, `tail` and `edit` hold text in memory, and a process has 4 MiB. If memory is short they say so and change nothing. `cp` and `edit` write a new file and then rename it; if they are killed in between, a file named `.new-` and a number stays behind.
 
 To write your own, see [the developer kit](../sdk/README.md). Tests: `python3 -m pytest tests/test_tools.py tests/test_sdk.py`, `python3 tests/run_kernel_qemu.py --only tools`, and `python3 tests/tool_planted_bugs.py`. The build also makes `kernel-tools.elf`, which has the same programs built in, for tests on a kernel that cannot start programs from the disk.
 

@@ -11,3 +11,4 @@ kernel/user/bin/*.o
 kernel/kernel-tools.elf
 kernel/tools.map
 kernel/user/lib/*.o
+/build/

@@ -1,5 +1,5 @@
 /* Sorts lines by their bytes. -n: by the whole number at the start first, -r: backwards, -u: drop
- * repeated lines. Everything is held in memory, about 1.5 MB at most. */
+ * repeated lines. Everything is held in memory: 800 KB of short lines fit, 3 MB do not. */
 #include "../lib/tool.h"
 #define USAGE "sort [-n] [-r] [-u] [FILE ...]"
 static struct tool_text all;                /* each line as its length in 4 bytes, then its bytes */
