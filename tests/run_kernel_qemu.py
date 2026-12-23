@@ -106,7 +106,8 @@ LONG = b"".join(b"%07d\n" % i for i in range(200000)) + b"last line\n"
 SCENARIOS.append(dict(screen_qemu.screen("whole-cat-keys", steps=[
     ("wait", "openos> "), ("keys", "cat /long\n"), ("wait", "0000100"), ("keys", "\x03"), ("wait", "openos> "),
     ("serial", "cat /long\r"), ("wait", "0000100"), ("serial", "\x03"), ("wait", "openos> "),
-    ("serial", "cat /short\r"), ("wait", "0000100"), ("serial", "version\r"), ("wait", "the end\nopenos> version\nSE OpenOS Alpha"),
+    ("serial", "cat /short\r"), ("wait", "0000100"), *[("serial", "version\r"), ("pause", 0.02)] * 25,
+    ("wait", r"the end\n(openos> version\nSE OpenOS Alpha.*\n){25}openos> "),
     ("serial", "off\r")], want=["Shutting down"], forbid=CLEAN + ["last line"]),
     disk=storage_scenarios.formatted(8, [("/long", LONG), ("/short", LONG[:400000] + b"the end\n")])))
 SCENARIOS.append(dict(screen_qemu.screen("whole-selftest", "test=all", want=SUITE + [r"\[ok\] disk", r"\[ok\] keyboard"], forbid=CLEAN),

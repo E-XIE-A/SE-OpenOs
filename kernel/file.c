@@ -7,12 +7,13 @@ struct file { int refs; uint32_t ino; uint64_t flags, position; };      /* refs 
 static struct file files[MAX_OPEN_FILES];
 static bool locked;
 static int waiting;
+uint64_t storage_turns;
 
 bool storage_lock(bool must) {
     uint64_t flags = irq_save();
     while (locked && (must || !process_killed())) { waiting++; thread_block(&locked); waiting--; }
     bool got = !locked;
-    if (got) locked = true;
+    if (got) { locked = true; storage_turns++; }
     irq_restore(flags);
     return got;
 }

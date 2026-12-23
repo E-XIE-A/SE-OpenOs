@@ -140,20 +140,26 @@ void test_storage(void (*check)(bool ok, const char *name)) {
     for (int i = 0; i < 200 && proc_count(); i++) thread_sleep(1);
     check(ok && !rc && was >= 60 && !files_open(), "files: the console can open a file while programs hold all they can get");
 
-    /* A program that uses the disk without a pause must let others have a turn. */
-    hog = proc_spawn("fstest", "hammer-A", 0);
-    thread_sleep(5);
-    uint64_t longest = 0;
-    for (int i = 0; i < 30; i++) {
-        uint64_t t = ticks();
+    /* A program that uses the disk without a pause must let others have a turn. This counts how
+     * often it goes first while we wait. Time would say more about the computer than the kernel. */
+    hog = proc_spawn("fstest", "busy", 0);  /* stops by itself after five seconds */
+    uint64_t most = 0, turns = storage_turns;
+    int rounds = 0;
+    while (rounds < 30 && !proc_finished((uint64_t)hog)) {
+        if (storage_turns == turns) { thread_sleep(1); continue; }      /* until it has been at work again */
+        uint64_t flags = irq_save();        /* nothing gets in between counting and waiting */
+        turns = storage_turns;
         storage_lock(true);
+        if (storage_turns - turns - 1 > most) most = storage_turns - turns - 1;     /* without our own */
+        turns = storage_turns;
+        irq_restore(flags);
         storage_unlock();
-        if (ticks() - t > longest) longest = ticks() - t;
+        rounds++;
     }
     proc_kill((uint64_t)hog, 0);
     proc_wait((uint64_t)hog, 0);
-    kprintf("      longest wait for the disk: %lu ticks\n", longest);
-    check(longest < 50, "files: a busy program does not keep others from the disk");
+    kprintf("      in %d waits a busy program went first at most %lu times\n", rounds, most);
+    check(rounds > 4 && most < 3, "files: a busy program does not keep others from the disk");
 
     ok = true;                              /* files, pipes, children and kills in random mixtures */
     for (int i = 0; i < MIX_ROUNDS && ok; i++) {

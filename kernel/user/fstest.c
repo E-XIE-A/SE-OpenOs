@@ -228,10 +228,10 @@ static int full(void) {
     return 0;
 }
 /* Several copies of this run at once and are killed at random moments. */
-static int hammer(uint8_t who) {
+static int hammer(uint8_t who, int64_t end) {
     char mine[] = T "/h?", temp[] = T "/t?";
     mine[sizeof mine - 2] = temp[sizeof temp - 2] = (char)who;
-    for (uint64_t round = 0;; round++) {
+    for (uint64_t round = 0; sys_ticks() < end; round++) {
         int64_t h = sys_open(temp, OPEN_WRITE | OPEN_CREATE | OPEN_TRUNCATE);
         STEP(1, h >= 0);
         for (int i = 0; i < 1500; i++) buf[i] = pattern((uint64_t)i, who + round);
@@ -241,6 +241,7 @@ static int hammer(uint8_t who) {
         for (int i = 0; i < 1500; i++) STEP(5, other[i] == buf[i]);
         if (round % 5 == 4) STEP(6, sys_remove(mine) == 0);
     }
+    return 0;
 }
 /* A family of these opens as many files as it can and keeps them. */
 static int hog(void) {
@@ -342,7 +343,8 @@ int main(const char *arg, uint64_t leftovers) {
     if (same(arg, "share")) return share();
     if (same(arg, "hog")) return hog();
     if (arg[0] == 'm' && arg[3] == '-') return mix((uint8_t)arg[4]);
-    if (same(arg, "hammer-A") || same(arg, "hammer-B") || same(arg, "hammer-C")) return hammer((uint8_t)arg[7]);
+    if (same(arg, "hammer-A") || same(arg, "hammer-B") || same(arg, "hammer-C")) return hammer((uint8_t)arg[7], INT64_MAX);
+    if (same(arg, "busy")) return hammer('D', sys_ticks() + 500);
     if (same(arg, "cut-work")) return cut_work();
     if (same(arg, "cut-check")) return cut_check();
     if (same(arg, "close-error")) {         /* the disk fails while close makes the contents permanent */
