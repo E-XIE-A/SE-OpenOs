@@ -83,11 +83,23 @@ def fits():
     assert not cut, cut
 
 
+def key(widget, name):
+    """Press a key. Tk drops it while another program has the keyboard, as the QEMU window may for a moment."""
+    end = time.monotonic() + 10
+    while root.focus_get() is not widget:
+        assert time.monotonic() < end, "another program keeps the keyboard: this test needs the app in front"
+        widget.focus_force()
+        root.update()
+        time.sleep(.01)
+    widget.event_generate(name)
+    root.update()
+
+
 # Ways to answer a question.
 def yes(d): d.do.invoke()                                               # noqa: E704
 def cancel(d): d.cancel.invoke()                                        # noqa: E704
-def escape(d): d.top.event_generate("<Escape>")                         # noqa: E704
-def habit(d): root.focus_get().event_generate("<Return>")               # noqa: E704  Enter, without reading
+def escape(d): key(d.top.focus_lastfor(), "<Escape>")                   # noqa: E704
+def habit(d): key(d.top.focus_lastfor(), "<Return>")                    # noqa: E704  Enter, without reading
 
 
 questions, answered = [], [None]
@@ -150,13 +162,6 @@ def tab_order(first):
     return seen
 
 
-def key(widget, name):
-    widget.focus_force()
-    root.update()
-    widget.event_generate(name)
-    root.update()
-
-
 def keyboard():
     """Tab goes through every control that is on, the way the eye goes, and comes back. Arrow keys choose."""
     for page, _ in ui.PAGES:
@@ -171,19 +176,19 @@ def keyboard():
             assert row == sorted(row), (page, [str(w) for w in order])
     app.show("start")
     key(app.nav["start"], "<Down>")
-    assert app.page.get() == "check" and app.pages["check"].winfo_ismapped() and root.focus_get() is app.nav["check"]
+    assert app.page.get() == "check" and app.pages["check"].winfo_ismapped() and root.focus_lastfor() is app.nav["check"]
     root.event_generate("<Alt-Key-3>")
     root.update()
     assert app.page.get() == "disks"
     app.show("start")
     key(app.modes[0], "<Right>")
-    assert app.mode.get() == "text" and root.focus_get() is app.modes[1]
+    assert app.mode.get() == "text" and root.focus_lastfor() is app.modes[1]
 
 
 def without_qemu():
     assert "QEMU is not installed" in status() and app.go.instate(["disabled"]) and app.fix.winfo_ismapped()
     app.go.invoke()
-    assert not app.machine.running and not app.busy and root.focus_get() is app.fix
+    assert not app.machine.running and not app.busy and root.focus_lastfor() is app.fix
     fits()
     shot("missing-first")
     app.fix.invoke()
@@ -285,7 +290,7 @@ def run_it():
     press(app.go)
     until(lambda: app.machine.ready and status().startswith("Running"), "SE OpenOS starts")
     assert app.machine.disk == "My disk" and "memory: 256 MiB" in app.machine.text
-    assert app.go.cget("text") == "Shut down" and root.focus_get() is app.entry
+    assert app.go.cget("text") == "Shut down" and root.focus_lastfor() is app.entry
     for line, expect in (("cat /plain.txt", "two two"), ("write /made here", "openos> "), ("version", "SE OpenOS Alpha")):
         before = len(app.machine.text)
         app.line.set(line)
@@ -313,7 +318,7 @@ def run_it():
     until(lambda: app.go.cget("text") == "Start", "it shuts down")
     idle()
     assert not app.machine.running and status() == "SE OpenOS shut down.", status()
-    assert root.focus_get() is app.go and "Shutting down" in app.log.get("1.0", "end")
+    assert root.focus_lastfor() is app.go and "Shutting down" in app.log.get("1.0", "end")
     assert ("made", False, 5) in app.store.files("My disk")
     app.show("disks")
     idle()
@@ -364,7 +369,7 @@ try:
     if "--no-qemu" in sys.argv:
         without_qemu()
     else:
-        assert status() == "Ready. Press Start." and root.focus_get() is app.go
+        assert status() == "Ready. Press Start." and root.focus_lastfor() is app.go
         if (ROOT / checks.manifest.NAME).exists():                      # a release: nothing at all to remark
             words = [w.cget("text") for w in walk(app.pages["check"]) if isinstance(w, tk.Label)]
             assert "[ok]" in words and "[note]" not in words and "[fix]" not in words, words

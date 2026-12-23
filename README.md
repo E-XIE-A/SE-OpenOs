@@ -55,7 +55,8 @@ The native app is an ordinary app shell; it cannot replace SpringBoard, the real
 
 `kernel/` is a small ARM64 kernel for QEMU's generic `virt` machine. It runs protected user programs with system calls and memory limits, a disk filesystem, a shell with pipelines, and a desktop screen with keyboard input. It is not iPhone firmware. **Never flash `kernel/kernel.elf` to the phone.**
 
-- Windows 11: install QEMU, then double-click `windows/Run-Desktop.bat` for the desktop, or `windows/Run-Kernel.bat` for text only.
+- Windows 11: double-click `windows/SE-OpenOS.bat`. The app checks your PC, tells you what is missing and where to get it, starts and stops SE OpenOS, and looks after its virtual disks. It downloads and installs nothing, and it never talks to a phone. Disks, their backups and the log are kept in `SE OpenOS` in your user folder, so a new release does not touch them. The `Alt` key with 1 to 4 changes the page. Windows screen readers cannot read this app yet.
+- The older launchers still work: `windows/Run-Desktop.bat` for the desktop, `windows/Run-Kernel.bat` for text only.
 - Linux or WSL: `bash kernel/run-qemu-test.sh`
 
 See `kernel/README.md` for commands, layout and limits.

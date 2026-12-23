@@ -113,7 +113,7 @@ class Dialog:
         self.app, self.title, self.yes, self.check = app, title, False, check
         self.value = self.choice = ""
         self.field, self.pick = tk.StringVar(value=entry or ""), tk.StringVar(value=choices[0] if choices else "")
-        before = app.root.focus_get()
+        before = app.root.focus_lastfor()
         top = self.top = tk.Toplevel(app.root, bg=PANEL, highlightthickness=1, highlightbackground=EDGE, highlightcolor=EDGE)
         top.withdraw()
         top.title("SE OpenOS")
@@ -588,7 +588,7 @@ class App:
             else:
                 self.say("Ready. Press Start.")
         self._buttons()
-        if self.root.focus_get() in (None, self.root):
+        if self.root.focus_lastfor() is self.root:      # nothing was chosen yet
             (self.fix if wrong else self.go).focus_set()
         self.refresh_disks()
 
@@ -974,7 +974,7 @@ class App:
             self.say(text, bad=bad)
             self.meter.configure(text="")
             self._buttons()
-            if self.root.focus_get() in (self.entry, self.send, self.interrupt):
+            if self.root.focus_lastfor() in (self.entry, self.send, self.interrupt):
                 self.go.focus_set()         # these are off now; the keyboard should not be stuck on them
             self.refresh_disks()
 
