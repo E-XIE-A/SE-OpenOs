@@ -73,7 +73,7 @@ BUGS = [
     ("shell: >> empties the file", SH, "(t->append ? OPEN_APPEND : OPEN_TRUNCATE)", "OPEN_TRUNCATE", "test_shell"),
     ("shell: file handle left open", SH, "        if (file_out >= 0) sys_close(file_out);\n", "", "test_shell"),
     ("shell: input file is emptied", SH, 'return syntax(": > would empty the file before < reads it");', "(void)0;", "test_shell"),
-    ("shell: options taken for paths", SH, "else if (r && options && word[0] == '-' && word[1]) {", "else if (0) {", "test_shell"),
+    ("shell: options taken for paths", SH, "else if (r && options && word[0] == '-' && word[1]) {", "else if (r && options && word[0] == '-' && !word[1]) {", "test_shell"),
     ("shell: cd to a file", SH, 'if (!tool_is_directory(path) && !same(path, "/"))', "if (0)", "test_shell"),
     ("shell: old kernel not recognised", SH, "return rc == E_NOENT || rc == E_INVAL ? NO_DISK_PROGRAMS : rc;", "return rc;", "test_shell"),
     ("shell: cut line is run", SH, "if (n == size) { out[0] = '\\0'; return -1; }", "if (n == size) n--;", "test_shell"),
@@ -103,8 +103,8 @@ def notices(tree, who):
     r = subprocess.run([sys.executable, "-m", "pytest", "-xq", "-p", "no:cacheprovider", "tests/test_tools.py", "tests/test_sdk.py", "-k", f"({who}) and not qemu"],
                        capture_output=True, text=True, cwd=tree)
     assert r.returncode in (0, 1), r.stdout + r.stderr       # nothing chosen or a broken test is not "caught"
-    if "error:" in r.stdout and "tool_build.py" in r.stdout and "in compile" in r.stdout:
-        return "BUILD " + next(line for line in r.stdout.splitlines() if "error:" in line)
+    if "DOES NOT COMPILE" in r.stdout:
+        return "BUILD " + next((line for line in r.stdout.splitlines() if "error:" in line), "")
     return next((line[4:160] for line in r.stdout.splitlines() if line.startswith("E  ")), "?").strip() if r.returncode else None
 
 

@@ -42,7 +42,7 @@ class Programs:
 
     def compile(self, *arguments):
         result = subprocess.run([self.gcc, *FLAGS, *map(str, arguments)], capture_output=True, text=True)
-        assert result.returncode == 0, result.stderr
+        assert result.returncode == 0, "DOES NOT COMPILE\n" + result.stderr
 
     def build(self, name):
         test = ROOT / "tests" / f"{name}.c"             # tests that are written in C come from there
