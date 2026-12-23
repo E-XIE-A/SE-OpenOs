@@ -63,6 +63,11 @@ def scenarios(scenario, forbid):
               [r"\n      2 1\n      1 2\n      2 10\n", r"\n2 2 9\n", r"tail -2 /list\n10\n1\n", r"head -1\n10\n", r"00000000  31 30 0a 32 0a {38}|10\.2\.\|", r"grep -c bin/\n\d\d\n", r"cat /list \| head -1\n10\n",
                r"\n4611686018427387903\n", r"calc: the result is too large, at character 22", r"\n1024\n", r"calc: division by zero", r"\nThu 29 Feb 2024 23:59:\d\d UTC\n|\nFri 1 Mar 2024 00:0\d:\d\d UTC\n", r"up 0 days 00:0\d:\d\d\.\d\d", r"\nstatus 1\n"],
               disk=with_programs(1, [("/list", b"10\n2\n1\n10\n1\n")]), extra=("-rtc", "base=2024-02-29T23:59:00")),
+        # Switched off, it is not found by its name; its path still works. Removed, it is gone.
+        tools("addons", ["addons", "lamps 5", b"q\r", "addons off lamps", "lamps 5", "/addons/lamps/lamps 5", b"q\r", "addons", "addons on lamps", "lamps 5", b"q\r", "addons remove lantern", "lantern",
+                         "cp /bin/calc /addons/lamps/lamps", "lamps", "cp /bin/calc /addons/on", "lamps 5"],
+              [r"sh> addons\non   lamps            nine lamps.*\non   lantern          find", r"(?s)sh> lamps 5\nLAMPS.*sh> addons off lamps\nsh> lamps 5\nsh: lamps: no such program\n.*/lamps 5\nLAMPS",
+               r"addons\noff  lamps ", r"addons on lamps\nsh> lamps 5\nLAMPS", r"addons remove lantern\nsh> lantern\nsh: lantern: no such program", r"sh> lamps\nsh: lamps: not from this build", r"calc /addons/on\nsh> lamps 5\nsh: lamps: no such program"]),
         tools("shell", ["/home/s.sh 'one two' x", "echo $?", "source /home/s2.sh", "pwd", "cat < /home/s2.sh > /copy", "/home/wait.sh", CTRL_C, "echo 'a | b' \"> c\" \\; d", "spin; echo not here", CTRL_C,
                         "sleep 0 &", "sleep 1", "sh 'ls /home; pwd'", "!7", "history", "echo 'open", "cat < /copy < /copy", "sh /home/self.sh", "ls | cat | cat | cat | cat | wc", "/limit.sh", "/home/wait.sh | cat", CTRL_C],
               [r"\nscript one two of 2\n42\n", r"\nsh: /home/s.sh: status 7|\nsh: probe: status 7\n(?s:.*)echo \$\?\n7\n", r"sh> pwd\n/home\n", r"sh> /home/wait\.sh\n\^C\nsh: /home/wait\.sh: killed\nsh> ", r"\na \| b > c ; d\n", r"spin; echo not here\n\^C\nsh: spin: killed\nsh> ",

@@ -47,6 +47,7 @@ P(mv,       CONSOLE | R | W,                   "/", R | W)
 P(rm,       CONSOLE | R | W,                   "/", R | W)
 P(mkdir,    CONSOLE | R | W,                   "/", R | W)
 P(edit,     CONSOLE | R | W,                   "/", R | W)
+P(addons,   CONSOLE | R | W,                   "/addons", R | W)
 /* text: the network */
 P(ping,     CONSOLE | NETWORK,                 "",  0)
 P(fetch,    CONSOLE | NETWORK,                 "",  0)

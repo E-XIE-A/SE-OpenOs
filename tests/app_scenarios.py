@@ -19,6 +19,8 @@ MOUSE = [*screen_qemu.DEVICES, "-device", "virtio-mouse-device"]
 RAISED, STEEL, EDGE_ON = 0x171B1F, 0x7FA6C2, 0x3B434A          # as in app_screen.c and app_note.c
 UPTIME = ROOT / "kernel" / "bin" / "uptime"
 CLOCK = ROOT / "kernel" / "apps" / "clock"
+LAMPS = ROOT / "kernel" / "addons" / "lamps"
+ADDON = 400, 264                                                # the first line of the launcher's list
 
 
 def built_in(words: bytes) -> bytes:
@@ -38,6 +40,10 @@ def combo(*keys):
         qmp.run("send-key", **{"keys": [{"type": "qcode", "data": k} for k in keys], "hold-time": 20})
         time.sleep(0.08)
     return "do", do
+
+
+def read(path):
+    return path.read_bytes() if path.is_file() else b"missing"
 
 
 def move(x, y):
@@ -269,6 +275,15 @@ def scenarios(clean: list[str], fault: list[str]) -> list[dict]:
             text(at(3, 14 + 4 * 8, 28), "/bin/uptime", "bright"), text(at(3, 14, 46), "up 0 days 00:0"), text(at(3, 14, 64), "sh>", "accent"),
             ("keys", "exit\n"), tabs("1 console 2 terminal 3 files"), *LAST],
             files=[("/bin", None), ("/bin/uptime", UPTIME.read_bytes() if UPTIME.is_file() else b"missing")]),
+        # Add-ons have a name and a line of text in the launcher, unless they are switched off.
+        app("app-addons", [
+            combo("alt", "spc"), ("see", launcher_open), ("keys", "lam"), text(ADDON, "lamps", "bright", "chosen"), text((ADDON[0] + 18 * 8, ADDON[1]), "nine lamps, nine switches", "dim", "chosen"),
+            ("keys", "\n"), tabs("1 console 2 terminal"), text(at(1, 14 + 4 * 8, 28), "/addons/lamps/lamps", "bright"), text(at(1, 14, 46), "LAMPS"),
+            combo("alt", "w"), tabs("1 console"), ("keys", "run /bin/addons off lamps\n"), ("wait", "status 0"),
+            combo("alt", "spc"), ("see", launcher_open), ("keys", "lam"), text(ADDON, "Nothing with that name.", "dim"), combo("alt", "spc"),
+            *launch("clock"), tabs("1 console 2 clock"), combo("alt", "w"), *LAST],                # "window" in its second line: no terminal
+            files=[("/bin", None), ("/bin/addons", read(ROOT / "kernel" / "bin" / "addons")), ("/addons", None), ("/addons/on", b"lamps\nclock\n"), ("/addons/lamps", None), ("/addons/lamps/lamps", read(LAMPS / "lamps")), ("/addons/lamps/about", read(LAMPS / "about")),
+                   ("/addons/clock", None), ("/addons/clock/clock", read(CLOCK)), ("/addons/clock/about", b"the time of day\nwindow\n")]),
         # A copy of the monitor that is not from this build. tests/perm_scenarios.py has signed ones.
         app("app-impostor", [
             ("keys", "run /apps/monitor\n"), ("wait", "/apps/monitor: not from this build"), ("keys", "run-unsigned /apps/monitor\n"), ("wait", "status 1"), tabs("1 console"),

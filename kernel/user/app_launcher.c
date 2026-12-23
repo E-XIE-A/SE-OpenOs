@@ -1,7 +1,7 @@
 /* The launcher: type a few letters, press Enter. Programs on the disk are listed too: those in /apps
  * have a window, those in /bin get a terminal. */
 #include "app.h"
-struct item { char name[PATH_MAX], what[48]; };
+struct item { char path[PATH_MAX], what[48]; const char *name; };       /* name: the part of path that is shown */
 #define MOST 80
 static struct item all[MOST];
 static int total, shown[MOST], count;
@@ -9,10 +9,13 @@ static struct app a;
 static struct app_field field;
 static struct app_list list;
 
-static void add(const char *name, const char *what) {
-    if (total == MOST) return;
-    app_copy(all[total].name, name, sizeof all[0].name);
-    app_copy(all[total++].what, what, sizeof all[0].what);
+static struct item *add(const char *path, const char *what) {
+    if (total == MOST) return NULL;
+    struct item *it = &all[total++];
+    app_copy(it->path, path, sizeof it->path);
+    app_copy(it->what, what, sizeof it->what);
+    it->name = it->path;
+    return it;
 }
 static bool contains(const char *in, const char *part) {
     for (;; in++) {
@@ -59,6 +62,28 @@ static void list_folder(const char *folder, const char *what) {
         if (d.type == FILE_REGULAR) add(path, what);
     }
 }
+/* The add-ons that are switched on: /addons/on has their names, one in each line. */
+static void list_addons(void) {
+    static char on[2048];
+    app_read_text("/addons/on", on, sizeof on);
+    for (char *at = on; *at;) {
+        char name[32], path[PATH_MAX], words[48];
+        int n = 0;
+        for (; *at && *at != '\n'; at++) if (n < (int)sizeof name - 1) name[n++] = *at;
+        if (*at) at++;
+        name[n] = '\0';
+        struct app_str s = {0};
+        app_add(&s, "/addons/"); app_add(&s, name); app_add(&s, "/"); app_add(&s, name);
+        app_copy(path, s.s, sizeof path);
+        struct file_stat st;
+        if (!n || sys_stat(path, &st) || st.type != FILE_REGULAR) continue;
+        app_copy(path + 9 + n, "about", 6);
+        app_read_text(path, words, sizeof words);
+        for (int i = 0; words[i]; i++) if (words[i] == '\n') words[i] = '\0';
+        struct item *it = add(s.s, words[0] ? words : "an add-on");
+        if (it) it->name = it->path + 9 + n;
+    }
+}
 int main(const char *arg, uint64_t leftovers) {
     (void)arg; (void)leftovers;
     add("terminal", "a shell in a window");
@@ -68,6 +93,7 @@ int main(const char *arg, uint64_t leftovers) {
     add("settings", "accent colour, clock, pointer speed");
     add("notices", "messages from programs and the system");
     list_folder("/apps", "from the disk");
+    list_addons();
     list_folder("/bin", "from the disk, in a terminal");
     if (!app_open(&a, "launcher", 520, 404, APP_CENTRED)) return 1;
     app_field_set(&field, "");
@@ -83,7 +109,7 @@ int main(const char *arg, uint64_t leftovers) {
         bool path = field.text[0] == '/' && !count;
         if (enter && count) opened = list.selected;
         if (!count) app_text_fit(&a, 20, 60, 60, path ? "Enter runs this file." : "Nothing with that name.", C_DIM);
-        const char *chosen = opened >= 0 && opened < count ? all[shown[opened]].name : enter && path ? field.text : NULL;
+        const char *chosen = opened >= 0 && opened < count ? all[shown[opened]].path : enter && path ? field.text : NULL;
         if (chosen) { start(chosen); return 0; }
         app_line(&a, 280);
         static const char *const keys[][2] = {

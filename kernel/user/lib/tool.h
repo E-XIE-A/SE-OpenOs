@@ -6,6 +6,7 @@
  *   tool_heap.h  allocate and free, with checks   tool_walk.h  walking through directories
  *   tool_io.h    buffered input and output        tool_match.h simple patterns
  *   tool_line.h  lines and files of any length    tool_sort.h  sorting
+ *   tool_addon.h which add-ons are switched on
  *
  * A program's main ends with "return tool_done(status);", which writes out what is buffered. */
 #ifndef OPENOS_TOOL_H
@@ -21,4 +22,5 @@
 #include "tool_walk.h"
 #include "tool_match.h"
 #include "tool_sort.h"
+#include "tool_addon.h"
 #endif

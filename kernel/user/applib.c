@@ -45,10 +45,33 @@ int64_t app_start(const char *program, const char *arg) {
     for (int i = 0; pid > 0 && i < 12; i++) if (!started[i]) { started[i] = pid; break; }
     return pid;
 }
+static bool inside(const char *path, const char *folder) {
+    while (*folder && *path == *folder) { path++; folder++; }
+    return !*folder;
+}
+/* The start of a small text file, always with an end. */
+int app_read_text(const char *path, char *text, int size) {
+    int64_t handle = sys_open(path, OPEN_READ), n = handle < 0 ? 0 : sys_read(handle, text, (size_t)size - 1);
+    if (handle >= 0) sys_close(handle);
+    text[n > 0 ? n : 0] = '\0';
+    return n > 0 ? (int)n : 0;
+}
+/* Programs that print text need a terminal: those in /bin, and add-ons whose file "about" does not say
+ * "window" in its second line (user/lib/tool_addon.h). */
 int64_t app_start_file(const char *path) {
-    static const char text[] = "/bin/";
-    for (int i = 0; text[i]; i++) if (path[i] != text[i]) return app_start(path, "");
-    return app_start("terminal", path);
+    bool text = inside(path, "/bin/");
+    if (inside(path, "/addons/")) {
+        char about[PATH_MAX + 6], words[160];
+        app_copy(about, path, PATH_MAX);
+        int n = app_length(about);
+        while (about[n - 1] != '/') n--;
+        app_copy(about + n, "about", 6);
+        app_read_text(about, words, sizeof words);
+        const char *second = words;
+        while (*second && *second != '\n') second++;
+        text = !*second || !inside(second + 1, "window");
+    }
+    return text ? app_start("terminal", path) : app_start(path, "");
 }
 static void collect(void) { for (int i = 0; i < 12; i++) if (started[i] && sys_wait_now(started[i]) != E_AGAIN) started[i] = 0; }
 
