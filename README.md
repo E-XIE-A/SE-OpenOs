@@ -1,4 +1,4 @@
-# SE OpenOS Engineering Lab 2.5
+# SE OpenOS Engineering Lab 3.0
 
 **Target:** iPhone SE (2nd generation, 2020), product type `iPhone12,8`, A13 Bionic, `arm64e`, iOS 16.5, 4.7-inch 1334 × 750 display.
 

@@ -1,4 +1,4 @@
-# SE OpenOS Mobile Interface — Alpha 2.5
+# SE OpenOS Mobile Interface — Alpha 3.0
 
 This is a phone-style Progressive Web App for the iPhone SE (2nd generation, 2020). Deploy this folder as a static HTTPS site, then open it in Safari and use Share → Add to Home Screen.
 
