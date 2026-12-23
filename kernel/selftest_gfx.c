@@ -153,7 +153,7 @@ static void test_keyboard(void (*check)(bool, const char *)) {
     ok = ok && key_event(&k, 30, 1) == 'A' && key_event(&k, 2, 1) == '1';
     key_event(&k, 58, 1);
     key_event(&k, 29, 1);                   /* control */
-    ok = ok && key_event(&k, 46, 1) == 3 && key_event(&k, 28, 1) == '\r' && key_event(&k, 14, 1) == '\b';
+    ok = ok && key_event(&k, 46, 1) == 3 && key_event(&k, 43, 1) == 28 && key_event(&k, 28, 1) == '\r' && key_event(&k, 14, 1) == '\b';
     key_event(&k, 29, 0);
     check(ok && key_event(&k, 46, 1) == 'c', "keyboard: shift, caps lock, control, enter and backspace");
     ok = true;

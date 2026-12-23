@@ -28,6 +28,20 @@ SIZE = (1280, 800)
 COLS, ROWS, LINE_H = 109, 36, 18
 
 
+def type_into(stdin, data: bytes) -> None:
+    """Type into QEMU's serial port. On Windows, QEMU drops a piped carriage return, and
+    also any character that arrives while the serial port is full, so type at a human pace."""
+    if sys.platform != "win32":
+        stdin.write(data)
+        stdin.flush()
+        return
+    data = data.replace(b"\r", b"\n")
+    for i in range(0, len(data), 4):
+        stdin.write(data[i:i + 4])
+        stdin.flush()
+        time.sleep(0.04)
+
+
 def theme() -> dict[str, int]:
     values: dict[str, int] = {}
     for name, text in re.findall(r"(?m)^#define (\w+) +(.+?)(?: +/\*.*)?$", (ROOT / "kernel" / "theme.h").read_text(encoding="utf-8")):
@@ -195,7 +209,7 @@ def text_problem(where: str, pattern: str):
 
 
 def run_screen(qemu, s, elf, base_command, version, timeout=90):
-    """Steps: ("wait", serial pattern), ("keys", text or [names]), ("serial", text), ("see", check), ("save", png path)."""
+    """Steps: ("wait", serial pattern), ("keys", text or [names]), ("serial", text), ("see", check), ("save", png path), ("do", function of the QMP connection)."""
     start = time.monotonic()
     port = free_port()
     cmd = [*base_command, *(DEVICES if s["devices"] is None else s["devices"]), "-qmp", f"tcp:127.0.0.1:{port},server=on,wait=off"]
@@ -227,7 +241,7 @@ def run_screen(qemu, s, elf, base_command, version, timeout=90):
                     for char in value:
                         qmp.press(char)
                 elif kind == "serial":
-                    proc.stdin.write(value.encode())
+                    type_into(proc.stdin, value.encode())
                     proc.stdin.flush()
                 elif kind == "see":                         # drawing lags printing a little, so look again for a while
                     patience = time.monotonic() + 8
@@ -239,6 +253,8 @@ def run_screen(qemu, s, elf, base_command, version, timeout=90):
                     qmp.picture(Path(folder)).save_png(Path(value))
                 elif kind == "pause":
                     time.sleep(value)
+                elif kind == "do":                          # anything else, such as the pointer: a function of the connection
+                    value(qmp)
         except (OSError, RuntimeError, ValueError) as problem:
             problems.append(str(problem))
             try:
@@ -246,7 +262,7 @@ def run_screen(qemu, s, elf, base_command, version, timeout=90):
             except (OSError, ValueError):
                 pass
         try:
-            code = proc.wait(timeout=0.1 if problems else 20)
+            code = proc.wait(timeout=0.1 if problems else max(20, limit - time.monotonic()))
             if code:
                 problems.append(f"QEMU exited with status {code}")
         except subprocess.TimeoutExpired:

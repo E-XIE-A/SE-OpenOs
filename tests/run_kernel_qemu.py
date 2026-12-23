@@ -21,7 +21,10 @@ import screen_qemu
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
+import new_disk  # noqa: E402
+import app_scenarios  # noqa: E402
 import storage_scenarios  # noqa: E402
+import tool_scenarios  # noqa: E402
 ELF = ROOT / "kernel" / "kernel.elf"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 PROMPT = b"openos> "
@@ -63,6 +66,7 @@ SCENARIOS = [
     scenario("overflow-main", "test=overflow", want=FAULT + ["STACK OVERFLOW in thread 'main'"]),
     scenario("overflow-thread", "test=thread-overflow", want=FAULT + ["STACK OVERFLOW in thread 'deep'"]),
     scenario("panic", "test=panic", want=["KERNEL PANIC: requested by the test runner", "System halted"]),
+    scenario("panic-broken", "test=panic-broken", want=["Removing the serial port"], forbid=["nobody"]),
     scenario("bad-boot-argument", "test=nonsense", want=["KERNEL PANIC: unknown boot argument"]),
     scenario("cpu-without-16K-pages", "test=all", cpu="cortex-a53", want=["KERNEL PANIC: CPU has no 16K page support"]),
     scenario("wrong-exception-level", "test=all", machine="virt,virtualization=on", want=["KERNEL PANIC: expected to start at EL1"]),
@@ -87,9 +91,13 @@ SCENARIOS = [
     scenario("shell-escape", send=["run sh", "spin &", "sh", "cat", b"\x1c", "ticks", "ps", "run cat", b"hello\r", b"\x04", "run cat &", "ps", "kill 6", "run init", CTRL_C, "ticks", "ps", "off"],
              want=[r"cat\n\^\\\nKilled", r"openos> ps\nPID.*\nopenos> ", r"\[init\] steady: running", r"\[init\] crash-test: will restart, starts 1", r"\^C\nKilled",
                    r"hello\nhello\nFinished with status 0", r"cat +alive", r"\[pid 6\] Killed", r"openos> ps\nPID.*\nopenos> off", "Shutting down"], forbid=CLEAN),
+    # A program's line holds 255 characters. The rest is dropped and never written past the end of the buffer.
+    scenario("long-line", send=["run cat", b"y" * 300 + b"\r", b"\x04", "run cat", b"after\r", b"\x04", "off"],
+             want=[r"[^y]y{255}\ny{255}\n(?!y)", r"\nafter\nafter\nFinished with status 0", "Shutting down"], forbid=CLEAN + ["y{256}"]),
     scenario("console-crash", send=["crash"], want=FAULT + ["write at 0x0000000000000008"]),
 ] + screen_qemu.scenarios(SUITE, CLEAN, FAULT)
 SCENARIOS += storage_scenarios.scenarios(scenario, SUITE, CLEAN)
+SCENARIOS += tool_scenarios.scenarios(scenario, CLEAN)
 # Everything at once: typed on the virtual keyboard, shown on the screen, kept on the disk.
 WHOLE = screen_qemu.screen("whole-system", steps=[
     ("wait", "openos> "), ("keys", "mkdir /home\n"), ("wait", "openos> "), ("keys", "write /home/note it works\n"), ("wait", "openos> "),
@@ -100,8 +108,18 @@ WHOLE = screen_qemu.screen("whole-system", steps=[
     ("keys", "exit\n"), ("wait", "status 0"), ("keys", "kill 1\n"), ("wait", "Killed"), ("keys", "off\n")],
     want=[r"\[ok\] disk", r"\[ok\] keyboard", "Shutting down"], forbid=CLEAN)
 SCENARIOS.append(dict(WHOLE, disk=storage_scenarios.formatted(8)))
+# While the kernel console shows a long file: Ctrl+C on either keyboard stops it, and other typing waits for the prompt.
+LONG = b"".join(b"%07d\n" % i for i in range(200000)) + b"last line\n"
+SCENARIOS.append(dict(screen_qemu.screen("whole-cat-keys", steps=[
+    ("wait", "openos> "), ("keys", "cat /long\n"), ("wait", "0000100"), ("keys", "\x03"), ("wait", "openos> "),
+    ("serial", "cat /long\r"), ("wait", "0000100"), ("serial", "\x03"), ("wait", "openos> "),
+    ("serial", "cat /short\r"), ("wait", "0000100"), *[("serial", "version\r"), ("pause", 0.02)] * 25,
+    ("wait", r"the end\n(openos> version\nSE OpenOS Alpha.*\n){25}openos> "),
+    ("serial", "off\r")], want=["Shutting down"], forbid=CLEAN + ["last line"]),
+    disk=storage_scenarios.formatted(8, [("/long", LONG), ("/short", LONG[:400000] + b"the end\n")])))
 SCENARIOS.append(dict(screen_qemu.screen("whole-selftest", "test=all", want=SUITE + [r"\[ok\] disk", r"\[ok\] keyboard"], forbid=CLEAN),
                       disk=storage_scenarios.formatted(8)))
+SCENARIOS += app_scenarios.scenarios(CLEAN, FAULT)
 
 
 def find_qemu() -> str | None:
@@ -132,7 +150,11 @@ def run(qemu, s, elf=ELF, timeout=90):
             if disk:
                 s["disk"](disk)
             base = command(qemu, s["cpu"], s["ram"], s["cpus"], s["args"], elf, s["machine"], s.get("extra", ()), disk)
-            return screen_qemu.run_screen(qemu, s, elf, base, VERSION, timeout)
+            result, text = screen_qemu.run_screen(qemu, s, elf, base, VERSION, timeout)
+            if s.get("after"):                      # look at the disk it leaves behind
+                result["problems"] += s["after"](disk)
+                result["passed"] = not result["problems"]
+            return result, text
     if not s["disk"]:
         return boot(qemu, s, elf, timeout)
     with tempfile.TemporaryDirectory() as folder:
@@ -159,8 +181,11 @@ def boot(qemu, s, elf, timeout, disk=None):
     out = bytearray()
     ready = threading.Condition()
 
+    # The self-tests run a shell too, so its prompts count only when the scenario itself starts one.
+    shell = "run sh" in s["send"]
+
     def prompts():
-        return out.count(PROMPT) + out.count(SHELL_PROMPT)
+        return out.count(PROMPT) + (out.count(SHELL_PROMPT) if shell else 0)
 
     def reader():
         while chunk := proc.stdout.read1(4096):
@@ -177,7 +202,7 @@ def boot(qemu, s, elf, timeout, disk=None):
     for line in s["send"]:                          # type only when a prompt is waiting
         if line == CTRL_C or isinstance(line, bytes):   # except Ctrl+C and bytes, which go to a running program
             time.sleep(0.5)
-            proc.stdin.write(b"\x03" if line == CTRL_C else line)
+            screen_qemu.type_into(proc.stdin, b"\x03" if line == CTRL_C else line)
             proc.stdin.flush()
             continue
         index += 1
@@ -186,7 +211,7 @@ def boot(qemu, s, elf, timeout, disk=None):
                     or prompts() < index:
                 problems.append(f"no prompt before sending {line[:20]!r}")
                 break
-        proc.stdin.write(line.encode() + b"\r")
+        screen_qemu.type_into(proc.stdin, line.encode() + b"\r")
         proc.stdin.flush()
     try:
         code = proc.wait(timeout=5 if problems else timeout)
@@ -241,10 +266,10 @@ def main() -> int:
     if opts.screen or opts.interactive:
         disk = None if opts.no_disk else (opts.disk or ROOT / "disk.img").resolve()
         if disk and not disk.exists():
-            storage_scenarios.formatted(16)(disk)
+            new_disk.image(16).save(disk)
             print(f"Made a new 16 MB disk: {disk}")
     if opts.screen:
-        cmd = command(qemu, elf=opts.elf, disk=disk) + screen_qemu.DEVICES + ["-name", "SE OpenOS"]
+        cmd = command(qemu, elf=opts.elf, disk=disk) + app_scenarios.DEVICES + ["-name", "SE OpenOS"]
         at = cmd.index("-display")                  # leave it out: QEMU then opens its usual window
         return subprocess.call(cmd[:at] + cmd[at + 2:])
     if opts.interactive:

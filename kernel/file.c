@@ -6,12 +6,14 @@
 struct file { int refs; uint32_t ino; uint64_t flags, position; };      /* refs 0 = free */
 static struct file files[MAX_OPEN_FILES];
 static bool locked;
+static int waiting;
+uint64_t storage_turns;
 
 bool storage_lock(bool must) {
     uint64_t flags = irq_save();
-    while (locked && (must || !process_killed())) thread_block(&locked);
+    while (locked && (must || !process_killed())) { waiting++; thread_block(&locked); waiting--; }
     bool got = !locked;
-    if (got) locked = true;
+    if (got) { locked = true; storage_turns++; }
     irq_restore(flags);
     return got;
 }
@@ -19,6 +21,7 @@ void storage_unlock(void) {
     uint64_t flags = irq_save();
     locked = false;
     thread_wake(&locked);
+    if (waiting) thread_yield();            /* or a busy program takes it back before they can run */
     irq_restore(flags);
 }
 #define KILLED_WHILE_WAITING E_AGAIN        /* never seen: the process exits before user mode */
@@ -28,7 +31,7 @@ int file_open(const char *path, uint64_t flags, void **obj) {
     if (!storage_lock(false)) return KILLED_WHILE_WAITING;
     int rc = E_LIMIT;
     struct file *f = NULL;
-    for (int i = 0; i < MAX_OPEN_FILES && !f; i++) if (!files[i].refs) f = &files[i];
+    for (int i = current_process() ? KERNEL_FILES : 0; i < MAX_OPEN_FILES && !f; i++) if (!files[i].refs) f = &files[i];
     uint32_t ino;
     if (f && !(rc = fs_open(path, flags, &ino))) {
         *f = (struct file){ 1, ino, flags, 0 };
@@ -90,10 +93,11 @@ int64_t file_syscall(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2) {
     if (rc) return rc;
     if (nr == SYS_OPEN) {
         void *f;
+        uint64_t h = 0;                     /* look for room first: opening may create or empty the file */
+        while (h < MAX_HANDLES && handle_get(current_process(), h)) h++;
+        if (h == MAX_HANDLES) return E_LIMIT;
         if ((rc = file_open(path, a1, &f))) return rc;
-        rc = handle_install(current_process(), &file_ops, f);
-        if (rc < 0) file_release(f);
-        return rc;
+        return handle_install(current_process(), &file_ops, f);
     }
     struct dirent entry;
     struct file_stat info;

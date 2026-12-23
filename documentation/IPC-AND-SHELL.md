@@ -43,6 +43,19 @@ The last 128 messages of up to 79 characters: boot steps, program faults and kil
 
 ## Shell and services
 
-Start the shell with `run sh`. It takes `PROGRAM [ARGUMENT] [| PROGRAM ...] [&]` with up to 6 programs in a pipeline. `help`, `exit` and `kill` are built in. `kill` is not a separate program because a process may only kill its own children. There are no quotes, variables or files yet.
+Start the shell with `run sh`. It takes `PROGRAM [ARGUMENT] [| PROGRAM ...] [&]` with up to 6 programs in a pipeline.
+
+- Built in: `help`, `cd`, `pwd`, `exit [STATUS]`, `history`, `source FILE` and `kill`. `kill` is not a separate program because a process may only kill its own children.
+- `< FILE`, `> FILE` and `>> FILE` work on every program of a pipeline.
+- `;`, `&&` and `||` join pipelines. `$?` is the last status: 137 for killed, 139 for a fault, 127 if it could not start.
+- `'text'` keeps everything as it is. In `"text"` and outside quotes, `\` keeps the next character.
+- A file that starts with `#!` or ends in `.sh` runs as a script; `$1` to `$9` and `$#` are its words, `#` starts a comment. It stops at a line with a mistake and when a program in it is killed.
+- `!!` repeats the last line, `!5` line 5 of `history`. The arrow keys do not work: the kernel's line editor does not pass them on.
+
+A name without `/` is first looked up among the built-in programs, then in `/bin`.
+
+The kernel accepts only absolute paths and gives a program one text as its argument. So the shell itself keeps the current directory, and makes paths absolute before it starts a program. It knows which words are paths for the supplied programs (the list `rules` in `user/sh.c`); for other programs it changes only words that start with `./` or `../`. The text can have at most 255 characters after this. Quotes are passed on, and the program's library removes them.
+
+A program has no separate output for error messages, so with `> FILE` they end up in the file.
 
 `run init` starts the services listed in `user/init.c` and reports every change. A service that fails is restarted after 0.5, 1, 2 and 4 seconds, and given up after 5 failures in a row. Running for 10 seconds clears the count. If `init` itself is killed with `kill`, its services keep running; Ctrl+C stops them too.

@@ -1,4 +1,4 @@
-# SE OpenOS Virtual Device Lab — Alpha 2.5
+# SE OpenOS Virtual Device Lab — Alpha 3.0
 
 Open `index.html` in Edge or Chrome on Windows 11. No installation, WSL, GitHub, server, or internet connection is required.
 

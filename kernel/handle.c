@@ -1,5 +1,5 @@
 /* Per-process handle tables. Only the owning process changes its own table. */
-#include "handle.h"
+#include "file.h"
 
 static int64_t console_out(void *obj, const char *buf, size_t n) {
     (void)obj;
@@ -24,7 +24,7 @@ int handle_close(struct process *p, uint64_t h) {
     struct handle old = *slot;
     *slot = (struct handle){ 0 };
     if (old.ops->release) old.ops->release(old.obj);
-    return 0;
+    return old.ops == &file_ops && !storage_ready() ? E_IO : 0;     /* closed, but the contents may be lost */
 }
 void handle_close_all(struct process *p) {
     for (uint64_t i = 0; i < MAX_HANDLES; i++) handle_close(p, i);

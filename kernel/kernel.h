@@ -16,6 +16,7 @@
 /* QEMU virt physical addresses. None of these are iPhone addresses. */
 #define RAM_BASE      0x40000000UL
 #define UART_BASE     P2V(0x09000000UL)
+#define RTC_BASE      P2V(0x09010000UL)
 #define GICD_BASE     P2V(0x08000000UL)
 #define GICC_BASE     P2V(0x08010000UL)
 
@@ -127,6 +128,7 @@ void thread_sleep(uint64_t n);
 void thread_exit(void) __attribute__((noreturn));
 void thread_join(int id);
 void thread_block(const void *channel);    /* call with interrupts masked; recheck the condition and the kill flag before and after */
+void thread_block_for(const void *channel, uint64_t n);     /* the same, for at most n ticks */
 void thread_wake(const void *channel);
 void thread_interrupt(int id);             /* end a sleep or block early, and refuse all later sleeps */
 void thread_drop_user(void);               /* stop using the current user address space */
@@ -147,6 +149,7 @@ bool elf_parse(const uint8_t *file, size_t size, struct elf_image *out);
 #define PROC_PAGE_LIMIT 256u               /* 4 MiB each, including page tables and kernel stack */
 void proc_init(void);
 int proc_spawn(const char *name, const char *arg, uint64_t parent);     /* pid or error */
+int proc_spawn_detached(const char *name, const char *arg);             /* nobody waits for it */
 int proc_wait(uint64_t pid, uint64_t parent);                           /* status or error */
 bool proc_finished(uint64_t pid);
 int proc_kill(uint64_t pid, uint64_t parent);                           /* parent 0 = the kernel: any pid */
@@ -169,11 +172,13 @@ int process_pipes(uint64_t pid, int by);    /* count a pipe for pid: 0 or E_LIMI
 int proc_foreground(uint64_t pid);          /* from the kernel console: a pid it started, or 0 to take the input back */
 bool proc_foreground_active(void);
 bool proc_is_foreground(void);              /* may the current thread read the console? */
+int proc_interrupt_below(uint64_t pid, uint64_t parent);    /* stop everything a child has started, not the child; how many */
 bool proc_interrupt(bool everything);       /* stop the foreground job (or all of them); false if a shell is in front */
 
 /* input.c */
 void input_init(void);
 void input_push(char c);                    /* any driver, any context */
+extern volatile bool input_stop;            /* Ctrl+C was typed at the kernel console; its commands clear it first */
 void input_foreground_changed(void);
 void input_line(char *buf, size_t size);
 

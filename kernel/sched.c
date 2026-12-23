@@ -122,10 +122,18 @@ void thread_block(const void *channel) {
     schedule();
     threads[current].channel = NULL;
 }
+void thread_block_for(const void *channel, uint64_t n) {
+    uint64_t now = ticks();
+    threads[current].channel = channel;
+    threads[current].wake = n > UINT64_MAX - now ? UINT64_MAX : now + n;
+    if (!threads[current].interrupted) threads[current].state = SLEEPING;
+    schedule();
+    threads[current].channel = NULL;
+}
 void thread_wake(const void *channel) {
     uint64_t flags = irq_save();
     for (int i = 0; i < MAX_THREADS; i++)
-        if (threads[i].state == BLOCKED && threads[i].channel == channel) threads[i].state = READY;
+        if ((threads[i].state == BLOCKED || threads[i].state == SLEEPING) && threads[i].channel == channel) threads[i].state = READY;
     irq_restore(flags);
 }
 void thread_interrupt(int id) {

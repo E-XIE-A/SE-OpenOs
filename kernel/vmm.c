@@ -76,6 +76,7 @@ void vmm_init(uint64_t ram_base, uint64_t ram_size) {
     vmm_unmap(ADDR(__boot_guard));
     vmm_unmap(ADDR(__fault_guard));
     vmm_map(UART_BASE, VM_DEVICE);
+    vmm_map(RTC_BASE, VM_DEVICE);
     vmm_map(GICD_BASE, VM_DEVICE);
     vmm_map(GICC_BASE, VM_DEVICE);
     __asm__ volatile("dsb ish");

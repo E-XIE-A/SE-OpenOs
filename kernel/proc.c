@@ -1,6 +1,7 @@
 /* User processes: one thread and one private address space each. */
 #include "handle.h"
 #include "file.h"
+#include "app.h"
 
 enum proc_state { FREE, LOADING, RUNNING, ZOMBIE };
 #define ORPHAN UINT64_MAX
@@ -17,6 +18,9 @@ struct process {
     uint64_t job, outer;                    /* console job, and the job that lent it the console */
     bool shell;                             /* gives every child its own job */
     int pipes;
+    char label[NAME_MAX];                   /* the name of a program from the disk */
+    bool built_in;                          /* part of the kernel's image, so its name can be trusted */
+    uint64_t started;
 };
 struct program { const char *name; const uint8_t *start, *end; };
 extern const struct program programs[];     /* programs.S, ends with a null name */
@@ -110,7 +114,14 @@ static bool may_spawn(const struct process *self) {
 }
 int proc_spawn_io(const char *name, const char *arg, uint64_t parent, uint64_t in, uint64_t out) {
     const struct program *prog = programs;
-    while (prog->name && !streq(prog->name, name)) prog++;
+    struct program loaded;
+    struct app_image file = {0};
+    if (name[0] == '/') {                   /* our own copy: later changes to the file mean nothing to us */
+        int bad = app_image_read(name, &file);
+        if (bad) return bad;
+        loaded = (struct program){ app_base_name(name), file.data, file.data + file.size };
+        prog = &loaded;
+    } else while (prog->name && !streq(prog->name, name)) prog++;
     if (!prog->name) return E_NOENT;
 
     uint64_t flags = irq_save();
@@ -123,9 +134,14 @@ int proc_spawn_io(const char *name, const char *arg, uint64_t parent, uint64_t i
         p->tree = self ? self->tree : p->pid;
         p->job = self && !self->shell ? self->job : p->pid;
         p->outer = !self ? 0 : self->shell ? self->job : self->outer;
+        p->built_in = prog != &loaded;
+        if (!p->built_in) {
+            for (int i = 0; i < NAME_MAX - 1 && loaded.name[i]; i++) p->label[i] = loaded.name[i];
+            p->name = p->label;
+        }
     }
     irq_restore(flags);
-    if (!p) return E_AGAIN;
+    if (!p) { app_image_free(&file); return E_AGAIN; }
 
     int rc = E_NOMEM;
     p->root = uvm_create();
@@ -136,20 +152,42 @@ int proc_spawn_io(const char *name, const char *arg, uint64_t parent, uint64_t i
             handle_inherit(p, self, in, out);
             flags = irq_save();             /* the thread must not run before RUNNING is set */
             p->tid = thread_create_for(p, p->root | asid_of(p) << 48, p->name, user_thread, p);
+            p->started = ticks();
             if (p->tid < 0) rc = E_NOMEM; else p->state = RUNNING;
             irq_restore(flags);
             if (rc) handle_close_all(p);
         }
         if (rc) uvm_destroy(p->root, asid_of(p));
     }
+    app_image_free(&file);
     if (rc) { p->state = FREE; return rc; }
     return (int)p->pid;
 }
+int proc_spawn_detached(const char *name, const char *arg) {
+    int pid = proc_spawn(name, arg, 0);
+    uint64_t flags = irq_save();
+    struct process *p = pid > 0 ? find((uint64_t)pid) : NULL;
+    if (p) p->parent = ORPHAN;              /* the reaper collects it, also if it has already ended */
+    thread_wake(&reaper_channel);
+    irq_restore(flags);
+    return pid;
+}
+bool app_builtin(const char *name, struct app_image *out) {
+    const struct program *prog = programs;
+    while (prog->name && !streq(prog->name, name)) prog++;
+    if (prog->name) *out = (struct app_image){ (uint8_t *)(uintptr_t)prog->start, (size_t)(prog->end - prog->start) };
+    return prog->name;
+}
+uint64_t app_process_pid(const struct process *p) { return p->pid; }
+uint64_t app_process_started(const struct process *p) { return p->started; }
+const char *app_process_name(const struct process *p) { return p->name; }
+bool app_process_is(const struct process *p, const char *name) { return p->built_in && streq(p->name, name); }
 
 static void proc_exit(int status) __attribute__((noreturn));
 static void proc_exit(int status) {
     struct process *p = current_process();
     handle_close_all(p);
+    app_process_exit(p, status);
     thread_drop_user();
     uvm_destroy(p->root, asid_of(p));
     irq_save();
@@ -314,10 +352,11 @@ static int64_t sys_read(struct process *p, uint64_t h, uint64_t buf, uint64_t le
     return rc;
 }
 static int64_t sys_spawn(struct process *p, uint64_t uname, uint64_t uarg, uint64_t in, uint64_t out) {
-    char name[NAME_MAX], arg[ARG_MAX];
+    char name[PATH_MAX], arg[ARG_MAX];
     struct handle *hin = handle_get(p, in), *hout = handle_get(p, out);
     if ((in != ~0UL && !(hin && hin->ops->read)) || (out != ~0UL && !(hout && hout->ops->write))) return E_BADH;
     int rc = copy_string(p, name, uname, sizeof name);
+    for (size_t i = 0; !rc && name[0] != '/' && name[i]; i++) if (i == NAME_MAX - 1) rc = E_INVAL;
     if (!rc) rc = copy_string(p, arg, uarg, sizeof arg);
     return rc ? rc : proc_spawn_io(name, arg, p->pid, in, out);
 }
@@ -408,18 +447,30 @@ bool proc_is_foreground(void) {
     struct process *p = current_process();
     return foreground == (p ? p->job : 0);
 }
-static void kill_job(uint64_t job) {                /* its members and all their descendants */
-    bool hit[MAX_PROCS] = {0}, more = true;
+static int kill_below(bool hit[MAX_PROCS], uint64_t job, uint64_t keep) {      /* those hit or in job, and their descendants */
+    int n = 0;
+    bool more = true;
     while (more) {
         more = false;
         for (int i = 0; i < MAX_PROCS; i++) {
             if (hit[i] || !alive(&procs[i])) continue;
-            hit[i] = procs[i].job == job;
+            hit[i] = job && procs[i].job == job;
             for (int k = 0; k < MAX_PROCS; k++) if (hit[k] && procs[k].pid == procs[i].parent) hit[i] = true;
             more = more || hit[i];
         }
     }
-    for (int i = 0; i < MAX_PROCS; i++) if (hit[i]) proc_kill(procs[i].pid, 0);
+    for (int i = 0; i < MAX_PROCS; i++) if (hit[i] && procs[i].pid != keep) { proc_kill(procs[i].pid, 0); n++; }
+    return n;
+}
+static void kill_job(uint64_t job) { bool hit[MAX_PROCS] = {0}; kill_below(hit, job, 0); }
+int proc_interrupt_below(uint64_t pid, uint64_t parent) {
+    bool hit[MAX_PROCS] = {0};
+    uint64_t flags = irq_save();
+    struct process *p = find(pid);
+    int rc = p && p->parent == parent ? 0 : E_CHILD;
+    if (!rc && alive(p)) { hit[p - procs] = true; rc = kill_below(hit, 0, pid); }
+    irq_restore(flags);
+    return rc;
 }
 bool proc_interrupt(bool everything) {
     uint64_t flags = irq_save();
@@ -484,6 +535,7 @@ int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2, uin
     case SYS_YIELD:  thread_yield(); return 0;
     case SYS_SLEEP:  return sys_sleep(p, a0);
     case SYS_TICKS:  return (int64_t)ticks();
+    case SYS_TIME:   return app_clock_seconds();
     case SYS_SPAWN:  return sys_spawn(p, a0, a1, a2, a3);
     case SYS_WAIT:   return sys_wait(p, a0, a1);
     case SYS_KILL:   return proc_kill(a0, p->pid);
@@ -498,6 +550,7 @@ int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2, uin
     case SYS_FOREGROUND: return sys_foreground(p, a0);
     case SYS_OPEN: case SYS_LIST: case SYS_REMOVE: case SYS_MKDIR: case SYS_RENAME: case SYS_STAT:
                      return file_syscall(nr, a0, a1, a2);
+    case SYS_APP_OPEN ... SYS_APP_STOP: return app_syscall(p, nr, a0, a1, a2);
     default:         return E_NOSYS;
     }
 }

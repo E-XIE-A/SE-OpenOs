@@ -8,6 +8,8 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "tools"))
+import manifest  # noqa: E402
 OUT = ROOT.parent
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 
@@ -40,11 +42,15 @@ with ZipFile(engineering, "w", compression=ZIP_DEFLATED, compresslevel=9) as zf:
         if not path.is_file():
             continue
         rel = path.relative_to(ROOT)
-        if any(part in {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "release-output"} for part in rel.parts):
+        if any(part in {".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "release-output"} for part in rel.parts):
+            continue
+        if rel.as_posix() == manifest.NAME:                     # from the release this tree came from; a new one is made below
             continue
         if path.suffix in {".pyc", ".pyo", ".o", ".img"}:       # .img: the user's own virtual disk
             continue
         zf.write(path, Path(f"SE-OpenOS-Engineering-Lab-{VERSION}") / rel)
+    # Only in the ZIP: a list left in the source tree would be wrong after the next kernel build.
+    zf.writestr(f"SE-OpenOS-Engineering-Lab-{VERSION}/{manifest.NAME}", manifest.build(ROOT))
 write_hash(engineering)
 
 # Verify both archives and the root-level install page.
@@ -52,6 +58,10 @@ for path in (mobile, engineering):
     with ZipFile(path) as zf:
         bad = zf.testzip()
         assert bad is None, (path.name, bad)
+with ZipFile(engineering) as zf:
+    top = f"SE-OpenOS-Engineering-Lab-{VERSION}/"
+    for name, digest in manifest.parse(zf.read(top + manifest.NAME).decode("utf-8"))["files"].items():
+        assert hashlib.sha256(zf.read(top + name)).hexdigest() == digest, name
 with ZipFile(mobile) as zf:
     names = set(zf.namelist())
     required = {"index.html", "app.js", "styles.css", "sw.js", "manifest.webmanifest", "_headers", "assets/icon-180.png"}

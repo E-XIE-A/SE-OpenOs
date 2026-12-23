@@ -15,7 +15,7 @@ def formatted(size_mb, files=()):
     def make(path):
         image = sefs.Image.create(size_mb * MB)
         for name, content in files:
-            image.write(name, content)
+            image.mkdir(name) if content is None else image.write(name, content)
         image.save(path)
     return make
 
@@ -76,6 +76,12 @@ def broken_disks(scenario, forbid):
         scenario("disk-flush-error", disk=formatted(1), after=consistent, forbid=forbid,
                  errors='[inject-error]\nevent = "flush_to_disk"\nerrno = "5"\nonce = "off"\n',
                  send=["write /note x", "ls", "off"], want=["filesystem: disk error, files are off", "/note: no usable disk", "/: no usable disk"]),
+        # The third flush is the first one of the close; creating the file took two.
+        scenario("disk-close-error", disk=formatted(1), after=consistent, forbid=forbid,
+                 errors='[set-state]\nstate = "1"\nevent = "flush_to_disk"\nnew_state = "2"\n'
+                        '[set-state]\nstate = "2"\nevent = "flush_to_disk"\nnew_state = "3"\n'
+                        '[inject-error]\nstate = "3"\nevent = "flush_to_disk"\nerrno = "5"\nonce = "off"\n',
+                 send=["run fstest close-error", "off"], want=["filesystem: disk error, files are off", "Finished with status 0"]),
     ]
 
 
@@ -99,6 +105,8 @@ def scenarios(scenario, suite, forbid):
         scenario("disk-full", disk=formatted(1, [("/big", bytes(MB - 36 * 4096))]), after=clean, forbid=forbid,
                  send=["df", "write /a 1", "write /b 2", "write /c 3", "write /d 4", "cat /a", "rm /big", "write /c 3", "cat /c", "off"],
                  want=["(/[abcd]: the disk is full\n[^/]*)+", r"cat /a\n1\n", r"cat /c\n3\n"]),
+        scenario("disk-write-nothing", disk=formatted(1), forbid=forbid, after=holds("/a", b"\n"),
+                 send=["x" * 63, "write /a", "ls", "write", "off"], want=[r"write /a\nopenos> ls\n +1  a\n", r"openos> write\n: bad path"]),
         scenario("disk-none", send=["ls", "cat /a", "write /a b", "df", "off"], want=[r"\[--\] no disk; files are off", "/: no usable disk", "/a: no usable disk", "No usable disk", "Shutting down"], forbid=forbid),
         scenario("disk-blank", "test=all", disk=raw(bytes(MB)), want=suite + ["no SEFS filesystem on it", "SKIP: files: no usable disk"], forbid=forbid),
         scenario("disk-noise", disk=raw(noise), send=["ls", "off"], want=["no SEFS filesystem on it", "/: no usable disk"], forbid=forbid),

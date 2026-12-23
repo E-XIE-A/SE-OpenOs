@@ -124,7 +124,9 @@ void power_off(void) {
     for (;;) __asm__ volatile("wfe");
 }
 void panic(const char *fmt, ...) {
+    static volatile int entered;
     __asm__ volatile("msr daifset, #0xf");
+    if (++entered > 3) power_off();         /* printing itself faults, again and again */
     va_list ap;
     va_start(ap, fmt);
     kprintf("\nKERNEL PANIC: ");

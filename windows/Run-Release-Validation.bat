@@ -5,7 +5,7 @@ if not exist TEST-RESULTS\LOCAL-WINDOWS mkdir TEST-RESULTS\LOCAL-WINDOWS
 where py >nul 2>nul || (echo Python launcher 'py' is missing. Install Python 3.11+ first. & exit /b 2)
 py -3 -m pytest --version >nul 2>nul || (echo pytest is missing. Run: py -3 -m pip install pytest & exit /b 2)
 echo ========================================================
-echo SE OpenOS Alpha 2.5 - offline release validation
+echo SE OpenOS Alpha 3.0 - offline release validation
 echo No phone, USB, backup, personal-data, erase or flash operations.
 echo ========================================================
 for /L %%R in (1,1,5) do (

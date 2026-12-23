@@ -10,6 +10,30 @@ permissions:
   contents: read
 
 jobs:
+  # The whole Python suite five times, each on a machine of its own because one run takes minutes.
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm make binutils qemu-system-arm xvfb
+          python -m pip install --upgrade pip pytest pillow
+      - name: Run the Python suite, time ${{ matrix.run }} of 5
+        run: python -m pytest -q --disable-warnings
+
   offline-validation:
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -33,19 +57,11 @@ jobs:
           sudo apt-get install -y clang lld llvm make binutils qemu-system-arm
           python -m pip install --upgrade pip pytest
 
-      - name: Run Python regression suite five times
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p TEST-RESULTS/GITHUB-ACTIONS
-          for run in 1 2 3 4 5; do
-            python -m pytest -q --disable-warnings 2>&1 | tee "TEST-RESULTS/GITHUB-ACTIONS/pytest-${run}.txt"
-          done
-
       - name: Run 500,000 main-model fault cases
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p TEST-RESULTS/GITHUB-ACTIONS
           for run in 1 2 3 4 5; do
             seed=$((20261220 + run))
             python simulator.py campaign 100000 "$seed" > "TEST-RESULTS/GITHUB-ACTIONS/main-campaign-${run}.json"

@@ -11,6 +11,7 @@ static size_t queue_start, queue_count;
 static size_t length, taken;                /* of the line being typed or handed out */
 static bool complete;
 static char channel;
+volatile bool input_stop;
 
 static void drop_line(void) { length = taken = 0; complete = false; }
 /* Safe to call from an interrupt handler. Extra characters are dropped when the queue is full. */
@@ -25,6 +26,8 @@ void input_push(char c) {
             length = 1;
             complete = true;
         }
+    } else if (c == CTRL_C) {
+        input_stop = true;
     } else if (queue_count < sizeof queue) {
         queue[(queue_start + queue_count++) % sizeof queue] = c;
     }
@@ -71,6 +74,11 @@ void input_line(char *buf, size_t size) {   /* kernel console: one line without 
     int64_t n;
     do n = read(buf, size, size - 1); while (n <= 0);
     if (buf[n - 1] == '\n') n--;
+    else {                                  /* cut to fit: the rest must not become the next command */
+        uint64_t flags = irq_save();
+        if (taken) drop_line();
+        irq_restore(flags);
+    }
     if ((size_t)n == size) n--;
     buf[n] = '\0';
 }

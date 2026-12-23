@@ -1,4 +1,4 @@
-# Install SE OpenOS Alpha 2.5 on iPhone SE 2
+# Install SE OpenOS Alpha 3.0 on iPhone SE 2
 
 1. Publish this `install-site` folder to a static HTTPS host (for example Netlify Drop at https://app.netlify.com/drop). The resulting site is public by URL.
 2. Open the HTTPS address in Safari on the iPhone.
