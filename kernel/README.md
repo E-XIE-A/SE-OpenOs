@@ -1,4 +1,4 @@
-# Generic AArch64 kernel (Alpha 2.0)
+# Generic AArch64 kernel (Alpha 2.5)
 
 This kernel runs on QEMU's generic `virt` machine. It is **not an iPhone boot image** and has no A13 support. Never write `kernel.elf` to a phone.
 
@@ -12,7 +12,10 @@ Linux or WSL:
 bash kernel/install-qemu-deps-ubuntu.sh   # once
 bash kernel/run-qemu-test.sh              # build and run every test
 python3 tests/run_kernel_qemu.py --interactive
+python3 tests/run_kernel_qemu.py --screen  # in a window, with a keyboard
 ```
+
+On Windows, `windows/Run-Desktop.bat` opens the window. Page Up and Page Down look back through the console. If the kernel panics, the report stays on the screen until you press a key.
 
 At the `openos>` prompt, type `help`. Type `off` to shut down.
 
@@ -32,7 +35,18 @@ At the `openos>` prompt, type `help`. Type `off` to shut down.
 | `timer.c` | GICv2 interrupt controller, 100 Hz timer |
 | `sched.c` | Preemptive round-robin threads, each with a stack guard page |
 | `console.c` | Serial diagnostic console |
+| `virtio.c`, `blk.c` | Virtio devices and the disk |
+| `fs.c`, `fs.h` | The SEFS filesystem; its on-disk format is described in `fs.h` |
+| `file.c`, `filecmd.c` | Open files, file system calls, console file commands |
+| `selftest_fs.c` | Storage tests that run inside the kernel |
 | `selftest.c` | Tests that run inside the kernel |
+| `handle.c`, `pipe.c` | Handles and pipes |
+| `input.c` | Console input: line editing and who may read |
+| `log.c` | Kernel log |
+| `desktop.c`, `theme.h` | The screen: status bar, console, memory graph, process list, panic report |
+| `term.c` | Text terminal; stores everything printed, with history |
+| `gfx.c`, `font.c` | Clipped drawing and the font (drawn in `tools/make_font.py`) |
+| `fwcfg.c`, `kbd.c` | QEMU's `ramfb` display and virtio keyboard; both are optional |
 | `lib.c` | Serial port, printing, power off |
 
 ## Programs
@@ -45,6 +59,7 @@ run counter &
 ps
 run spin            (stop it with Ctrl+C)
 run probe read-kernel
+run sh              (then: echo hello | upper)
 ```
 
 The last one attacks the kernel. It is stopped, and the kernel keeps running.
@@ -58,6 +73,32 @@ To add a program, write `kernel/user/NAME.c`, add NAME to `PROGRAMS` in the Make
 | `spawn`, `wait`, `kill` | Start a program, collect its status, stop it (own children only) |
 | `map`, `unmap` | Get and release memory |
 | `info` | Own memory, CPU time and call counts |
+| `pipe`, `procs`, `log_read`, `foreground` | See [pipes, input, shell and services](../documentation/IPC-AND-SHELL.md) |
+| `read`, `close` | Use an open file; `write` works on files too |
+| `open`, `stat`, `list`, `mkdir`, `rename`, `remove` | Files and directories |
+
+## Files
+
+`--interactive` creates a 16 MB disk, `disk.img`, in the project folder and keeps it between runs. The kernel also works without one (`--no-disk`).
+
+```
+mkdir /home
+write /home/note remember this
+cat /home/note
+ls /home
+```
+
+Also: `rm`, `df`. Copy files in and out while the kernel is not running:
+
+```sh
+python3 tools/sefs.py put disk.img photo.jpg /photo.jpg
+python3 tools/sefs.py get disk.img /home/note note.txt
+python3 tools/sefs.py check disk.img
+```
+
+Names have up to 31 printable characters, files up to 4 MiB, disks up to 1 GiB. A power cut never breaks the filesystem, but what a program wrote since it last closed the file may be missing. To replace a file safely, write a new one and rename it over the old.
+
+Storage tests: `python3 -m pytest tests/test_storage.py` on the host, `python3 tests/run_kernel_qemu.py --only disk` in QEMU, and `--cuts 1` to cut the power after every sector (several minutes).
 
 ## Physical memory
 
@@ -65,6 +106,7 @@ To add a program, write `kernel/user/NAME.c`, add NAME to `PROGRAMS` in the Make
 | --- | --- |
 | `0x08000000` | Interrupt controller |
 | `0x09000000` | PL011 serial port |
+| `0x0a000000` | Virtio devices, including the disk |
 | `0x40000000` | Start of RAM; QEMU puts the device tree here (mapped read-only) |
 | `0x40200000` | Kernel: code (read-only), constants (read-only), data (no-execute) |
 | after the kernel | Free pages |
@@ -73,4 +115,4 @@ The kernel sees all of this at its physical address plus `0xfffffff000000000`. E
 
 ## Limits
 
-One CPU, first RAM bank only, at most 4 GiB. Up to 16 processes with one thread and 4 MiB each. Programs are built into the kernel and cannot use floating point or read input. There is no storage or network. Cache maintenance has only been exercised in QEMU, which does not model caches.
+One CPU, first RAM bank only, at most 4 GiB. Up to 16 processes with one thread and 4 MiB each. Programs are built into the kernel and cannot use floating point. There is no network, no file permissions or dates, and one disk. Programs cannot be started from the disk. Cache maintenance has only been exercised in QEMU, which does not model caches.

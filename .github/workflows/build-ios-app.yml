@@ -14,7 +14,12 @@ jobs:
   build-and-test:
     # macOS 26 currently includes Xcode 26.6 and iOS 26.2/26.4/26.5 runtimes.
     # The selected simulator is a general iOS test target, not an A13/SE2 emulator.
-    runs-on: macos-26
+    # GitHub's Macs are often all busy, so ask for three kinds. One success is a valid build.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
       - name: Check out source
@@ -124,7 +129,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: SEOpenOS-native-validation
+          name: SEOpenOS-native-validation-${{ matrix.os }}
           path: |
             native-ios/SEOpenOS-unsigned-DEVELOPMENT-ONLY.ipa
             native-ios/SEOpenOS-unsigned-DEVELOPMENT-ONLY.ipa.sha256

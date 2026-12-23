@@ -97,7 +97,7 @@ uint64_t uvm_none(void);                            /* TTBR0 value with nothing 
 void sync_icache(uint64_t va, size_t n);
 
 /* trap.c */
-struct trapframe { uint64_t x[31], sp, elr, spsr, esr, far, kind, pad; };
+struct trapframe { uint64_t x[31], sp, elr, spsr, esr, far, kind, pad; } __attribute__((aligned(16)));   /* becomes SP */
 _Static_assert(sizeof(struct trapframe) == 304, "must match FRAME_SIZE in entry.S");
 void trap_init(void);
 void panic(const char *fmt, ...) __attribute__((noreturn, format(printf, 1, 2)));
@@ -113,6 +113,7 @@ void timer_init(void);
 void irq_handler(struct trapframe *frame);
 uint64_t ticks(void);
 uint64_t timer_irqs(void);
+void timer_pause(void);                    /* wait about 20 ms with interrupts masked; panic only */
 
 /* sched.c */
 #define MAX_THREADS 32
@@ -125,9 +126,9 @@ void thread_yield(void);
 void thread_sleep(uint64_t n);
 void thread_exit(void) __attribute__((noreturn));
 void thread_join(int id);
-void thread_block(const void *channel);    /* call with interrupts masked; recheck the condition after */
+void thread_block(const void *channel);    /* call with interrupts masked; recheck the condition and the kill flag before and after */
 void thread_wake(const void *channel);
-void thread_interrupt(int id);             /* end a sleep or block early */
+void thread_interrupt(int id);             /* end a sleep or block early, and refuse all later sleeps */
 void thread_drop_user(void);               /* stop using the current user address space */
 void sched_tick(void);
 bool sched_info(int id, struct thread_info *out);
@@ -150,11 +151,48 @@ int proc_wait(uint64_t pid, uint64_t parent);                           /* statu
 bool proc_finished(uint64_t pid);
 int proc_kill(uint64_t pid, uint64_t parent);                           /* parent 0 = the kernel: any pid */
 int proc_count(void);
+extern uint64_t proc_next_pid;             /* changed only by tests */
 void proc_list(void);
 void proc_programs(void);
-int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1);
+struct proc_row { uint64_t pid, pages; int tid; char name[16]; };
+bool proc_row(int slot, struct proc_row *out);          /* false for an unused slot */
+int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3);
+int copy_user_string(char *dst, uint64_t src, size_t max);     /* from the current process; 0 or error */
+
+#define PROC_TREE_LIMIT 12                  /* everything descended from one kernel-started process */
+#define PROC_RESERVED   2                   /* slots only the kernel console can use */
+#define PIPES_PER_PROCESS 8                 /* live pipes created by one process, one page each */
+int proc_spawn_io(const char *name, const char *arg, uint64_t parent, uint64_t in, uint64_t out);   /* handles of the caller, ~0 = inherit */
+bool process_killed(void);                  /* the current process must stop waiting and return */
+int process_pipes(uint64_t pid, int by);    /* count a pipe for pid: 0 or E_LIMIT */
+/* Jobs: which processes own the console input. Job 0 is the kernel console. */
+int proc_foreground(uint64_t pid);          /* from the kernel console: a pid it started, or 0 to take the input back */
+bool proc_foreground_active(void);
+bool proc_is_foreground(void);              /* may the current thread read the console? */
+bool proc_interrupt(bool everything);       /* stop the foreground job (or all of them); false if a shell is in front */
+
+/* input.c */
+void input_init(void);
+void input_push(char c);                    /* any driver, any context */
+extern volatile bool input_stop;            /* Ctrl+C was typed at the kernel console; its commands clear it first */
+void input_foreground_changed(void);
+void input_line(char *buf, size_t size);
+
+/* log.c */
+void klog(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+uint64_t log_read(uint64_t from, struct log_entry *out);
+void log_show(void);
+int64_t sys_log_read(uint64_t root, uint64_t from, uint64_t out);
+uint64_t process_root(struct process *p);
+/* desktop.c, term.c: the rest is in screen.h */
+void screen_init(void);
+void screen_putc(char c);
+void screen_panic(void);
+int input_pop(void);
 
 /* selftest.c / console.c */
+void selftest_check(bool ok, const char *name);
+void selftest_ipc(void);                    /* selftest_ipc.c */
 int selftest_run(void);                    /* number of failures */
 void crash_overflow(void);
 void console_run(void) __attribute__((noreturn));

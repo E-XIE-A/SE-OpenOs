@@ -5,7 +5,8 @@ SECTIONS
   . = 0x400000;
   .text : { *(.text.start) *(.text .text.*) } :text
   .rodata : ALIGN(16384) { *(.rodata .rodata.*) } :rodata
-  .data : ALIGN(16384) { *(.data .data.*) } :data
+  . = ALIGN(16384);                       /* also when a program has only .bss */
+  .data : { *(.data .data.*) } :data
   .bss : { *(.bss .bss.* COMMON) } :data
   /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }
 }

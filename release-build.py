@@ -42,7 +42,7 @@ with ZipFile(engineering, "w", compression=ZIP_DEFLATED, compresslevel=9) as zf:
         rel = path.relative_to(ROOT)
         if any(part in {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "release-output"} for part in rel.parts):
             continue
-        if path.suffix in {".pyc", ".pyo", ".o"}:
+        if path.suffix in {".pyc", ".pyo", ".o", ".img"}:       # .img: the user's own virtual disk
             continue
         zf.write(path, Path(f"SE-OpenOS-Engineering-Lab-{VERSION}") / rel)
 write_hash(engineering)

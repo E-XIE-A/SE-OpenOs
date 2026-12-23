@@ -1,5 +1,6 @@
 /* SE OpenOS generic AArch64 QEMU-virt kernel. NOT an iPhone kernel: never flash it. */
 #include "kernel.h"
+#include "file.h"
 
 static struct boot_info info;
 
@@ -19,11 +20,18 @@ void kernel_main(void) {
     kprintf("[ok] virtual memory: 16 KiB pages, code read-only, data no-execute\n");
     sched_init();
     proc_init();
+    input_init();
     timer_init();
     irq_enable();
     kprintf("[ok] scheduler and %u Hz timer\n", TICK_HZ);
 
     kprintf("[ok] processes: up to %d, %lu KiB each\n", MAX_PROCS, PROC_PAGE_LIMIT * PAGE_SIZE / 1024);
+
+    klog("boot: SE OpenOS Alpha " OPENOS_VERSION);
+    klog("boot: memory %lu MiB, %lu pages free", info.ram_size >> 20, pmm_free_count());
+    klog("boot: scheduler, timer, console input and processes started");
+    storage_init();
+    screen_init();
 
     const char *mode = info.bootargs;
     if (streq(mode, "test=all")) {
@@ -40,6 +48,12 @@ void kernel_main(void) {
         thread_join(thread_create("deep", overflow_thread, NULL));
     } else if (streq(mode, "test=panic")) {
         panic("requested by the test runner");
+    } else if (streq(mode, "test=panic-broken")) {
+        kprintf("Removing the serial port, then stopping.\n");
+        vmm_unmap(UART_BASE);               /* every attempt to report anything now faults again */
+        panic("nobody can read this");
+    } else if (storage_boot_test(mode)) {
+        power_off();
     } else if (mode[0]) {
         panic("unknown boot argument '%s'", mode);
     }

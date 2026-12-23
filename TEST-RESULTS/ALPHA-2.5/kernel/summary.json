@@ -1,0 +1,356 @@
+{
+  "version": "2.5",
+  "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)",
+  "passed": 58,
+  "total": 58,
+  "results": [
+    {
+      "name": "selftest-512M",
+      "passed": true,
+      "problems": [],
+      "seconds": 5.1
+    },
+    {
+      "name": "selftest-128M-1cpu",
+      "passed": true,
+      "problems": [],
+      "seconds": 4.2
+    },
+    {
+      "name": "selftest-2G",
+      "passed": true,
+      "problems": [],
+      "seconds": 6.6
+    },
+    {
+      "name": "selftest-exact-timing",
+      "passed": true,
+      "problems": [],
+      "seconds": 7.5
+    },
+    {
+      "name": "fault-bad-write",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "fault-undefined",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "overflow-main",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "overflow-thread",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "panic",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "bad-boot-argument",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "cpu-without-16K-pages",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.1
+    },
+    {
+      "name": "wrong-exception-level",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.1
+    },
+    {
+      "name": "console-programs",
+      "passed": true,
+      "problems": [],
+      "seconds": 1.0
+    },
+    {
+      "name": "console",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "shell",
+      "passed": true,
+      "problems": [],
+      "seconds": 4.5
+    },
+    {
+      "name": "shell-escape",
+      "passed": true,
+      "problems": [],
+      "seconds": 2.4
+    },
+    {
+      "name": "console-crash",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "screen-selftest-512M",
+      "passed": true,
+      "problems": [],
+      "seconds": 4.9
+    },
+    {
+      "name": "screen-selftest-128M-1cpu",
+      "passed": true,
+      "problems": [],
+      "seconds": 4.3
+    },
+    {
+      "name": "screen-desktop",
+      "passed": true,
+      "problems": [],
+      "seconds": 5.6
+    },
+    {
+      "name": "screen-scrollback",
+      "passed": true,
+      "problems": [],
+      "seconds": 2.3
+    },
+    {
+      "name": "screen-panic",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.4
+    },
+    {
+      "name": "screen-fault",
+      "passed": true,
+      "problems": [],
+      "seconds": 1.7
+    },
+    {
+      "name": "screen-overflow",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.4
+    },
+    {
+      "name": "screen-only",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "keyboard-only",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.7
+    },
+    {
+      "name": "keyboard-old-interface",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "mouse-is-not-a-keyboard",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "selftest-disk",
+      "passed": true,
+      "problems": [],
+      "seconds": 8.3
+    },
+    {
+      "name": "selftest-disk-16M-1cpu",
+      "passed": true,
+      "problems": [],
+      "seconds": 8.1
+    },
+    {
+      "name": "disk-persist",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.6
+    },
+    {
+      "name": "disk-full",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.4
+    },
+    {
+      "name": "disk-none",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "disk-blank",
+      "passed": true,
+      "problems": [],
+      "seconds": 4.9
+    },
+    {
+      "name": "disk-noise",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-one-sector",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "disk-bad-superblock",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-cut-short",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "disk-bad-root",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "disk-bad-file",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "disk-read-only",
+      "passed": true,
+      "problems": [],
+      "seconds": 5.0
+    },
+    {
+      "name": "disk-old-interface",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "disk-read-error",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "disk-flush-error",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.4
+    },
+    {
+      "name": "disk-cut-0",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-cut-1",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-cut-9",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-cut-33",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-cut-34",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-cut-35",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-cut-60",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-cut-100",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-cut-150",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-cut-300",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-cut-500",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-cut-700",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "whole-system",
+      "passed": true,
+      "problems": [],
+      "seconds": 5.7
+    },
+    {
+      "name": "whole-selftest",
+      "passed": true,
+      "problems": [],
+      "seconds": 8.9
+    }
+  ]
+}

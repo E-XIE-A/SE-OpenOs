@@ -4,7 +4,7 @@
   const RAM_MB = 512;
   const SERVICES = ['init', 'console', 'settings', 'files', 'launcher'];
   const FILES = {
-    '/etc/os-release': 'NAME="SE OpenOS"\nVERSION="2.0.0-virtual"\nTARGET="A13 concept model; not device firmware"\n',
+    '/etc/os-release': 'NAME="SE OpenOS"\nVERSION="2.5.0-virtual"\nTARGET="A13 concept model; not device firmware"\n',
     '/etc/motd': 'Welcome to the SE OpenOS virtual development shell.\n',
     '/proc/cpuinfo': 'Processor: simulated AArch64 profile\nCores: 6 (model only)\n',
     '/proc/meminfo': m => `MemTotal: ${RAM_MB * 1024} kB\nMemAvailable: ${(RAM_MB - m.memoryUsed) * 1024} kB\n`

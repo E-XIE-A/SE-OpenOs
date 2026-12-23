@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME = 'se-openos-alpha2.0-static-v1';
+const CACHE_NAME = 'se-openos-alpha2.5-static-v1';
 const ASSETS = [
   './',
   './index.html',

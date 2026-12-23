@@ -47,6 +47,14 @@ _start:
     str  x0, [x2, #(4 * 8)]
     ldr  x0, =(0x40000000 | PTE_AF | PTE_SH | (1 << 2) | 1)
     str  x0, [x2, #(32 * 8)]
+    /* These writes bypassed the caches. Drop any stale lines before the caches go on. */
+    dsb  sy
+    adrp x0, __bss_start
+    adrp x1, __bss_end
+1:  dc   ivac, x0
+    add  x0, x0, #16
+    cmp  x0, x1
+    b.lo 1b
     mov  x0, #0xff00                /* MAIR 0: device, 1: normal write-back */
     msr  mair_el1, x0
     /* 36-bit halves, 16 KiB pages, write-back walks, 36-bit physical, ASID from TTBR0 */
@@ -56,7 +64,15 @@ _start:
     msr  ttbr1_el1, x2
     msr  cpacr_el1, xzr             /* no floating point anywhere */
     msr  cntkctl_el1, xzr           /* user code cannot read the timer */
-    msr  tpidr_el0, xzr
+    mov  x0, #(1 << 12)
+    msr  mdscr_el1, x0              /* no debug channel for user code, no debug events */
+    mrs  x0, id_aa64dfr0_el1        /* no performance counters for user code, if there are any */
+    ubfx x0, x0, #8, #4
+    sub  x0, x0, #1
+    cmp  x0, #14
+    b.hs 1f
+    msr  pmuserenr_el0, xzr
+1:  msr  tpidr_el0, xzr
     msr  tpidrro_el0, xzr
     dsb  sy
     isb
@@ -67,7 +83,10 @@ _start:
     mrs  x0, sctlr_el1
     ldr  x1, =(1 | 1 << 2 | 1 << 3 | 1 << 4 | 1 << 12)          /* MMU, caches, SP checks */
     orr  x0, x0, x1
-    /* Off for user code: DAIF, cache ops, WFI/WFE. SPAN off: PAN returns on every trap. */
+    /* Off for user code: DAIF, cache ops, WFI/WFE. SPAN off: PAN returns on every trap.
+     * Alignment checks, WXN and big-endian data have no fixed reset value: off here. */
+    ldr  x1, =(1 << 1 | 1 << 19 | 1 << 24 | 1 << 25)
+    bic  x0, x0, x1
     ldr  x1, =(1 << 9 | 1 << 14 | 1 << 15 | 1 << 16 | 1 << 18 | 1 << 19 | 1 << 23 | 1 << 26)
     bic  x0, x0, x1
     msr  sctlr_el1, x0

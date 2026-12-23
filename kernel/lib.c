@@ -20,8 +20,11 @@ static void putc_raw(char c) {
 static void putc(char c) {
     if (c == '\n') putc_raw('\r');
     putc_raw(c);
+    screen_putc(c);
 }
 int uart_getc(void) {
+    int key = input_pop();                  /* typed on the screen's keyboard */
+    if (key >= 0) return key;
     if (UART(0x18) & (1u << 4)) return -1;  /* FR.RXFE */
     return (int)(UART(0x00) & 0xff);
 }
@@ -121,12 +124,15 @@ void power_off(void) {
     for (;;) __asm__ volatile("wfe");
 }
 void panic(const char *fmt, ...) {
+    static volatile int entered;
     __asm__ volatile("msr daifset, #0xf");
+    if (++entered > 3) power_off();         /* printing itself faults, again and again */
     va_list ap;
     va_start(ap, fmt);
     kprintf("\nKERNEL PANIC: ");
     kvprintf(fmt, ap);
     kprintf("\nSystem halted.\n");
     va_end(ap);
+    screen_panic();
     power_off();
 }

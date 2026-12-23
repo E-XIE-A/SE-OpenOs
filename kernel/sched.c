@@ -10,6 +10,7 @@ struct thread {
     const void *channel;
     const char *name;
     enum state state;
+    bool interrupted;                       /* being killed: never sleep again */
 };
 static struct thread threads[MAX_THREADS];
 static int current;
@@ -88,7 +89,8 @@ void thread_sleep(uint64_t n) {
     uint64_t flags = irq_save();
     uint64_t now = ticks();
     threads[current].wake = n > UINT64_MAX - now ? UINT64_MAX : now + n;
-    threads[current].state = SLEEPING;
+    /* The kill may have arrived just before this point, when there was no sleep to end. */
+    if (!threads[current].interrupted) threads[current].state = SLEEPING;
     schedule();
     irq_restore(flags);
 }
@@ -128,7 +130,10 @@ void thread_wake(const void *channel) {
 }
 void thread_interrupt(int id) {
     uint64_t flags = irq_save();
-    if (id > 1 && id < MAX_THREADS && (threads[id].state == BLOCKED || threads[id].state == SLEEPING)) threads[id].state = READY;
+    if (id > 1 && id < MAX_THREADS) {
+        threads[id].interrupted = true;
+        if (threads[id].state == BLOCKED || threads[id].state == SLEEPING) threads[id].state = READY;
+    }
     irq_restore(flags);
 }
 void thread_drop_user(void) {
@@ -137,7 +142,13 @@ void thread_drop_user(void) {
     uvm_activate(uvm_none());
     irq_restore(flags);
 }
-void sched_tick(void) { if (started) schedule(); }
+void sched_tick(void) {
+    /* A thread switched in less than half a tick ago keeps the CPU until the next tick. Otherwise
+     * a program that always yields just before the tick leaves the others almost no time. */
+    if (current != 1 && threads[current].state == RUNNING &&
+        read_sysreg(cntvct_el0) - switched_at < read_sysreg(cntfrq_el0) / TICK_HZ / 2) return;
+    if (started) schedule();
+}
 
 bool sched_info(int id, struct thread_info *out) {
     static const char *const names[] = {"unused", "ready", "running", "sleeping", "blocked", "dead"};

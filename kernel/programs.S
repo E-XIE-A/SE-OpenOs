@@ -17,5 +17,17 @@ PROGRAM hello
 PROGRAM counter
 PROGRAM spin
 PROGRAM probe
+PROGRAM sh
+PROGRAM echo
+PROGRAM cat
+PROGRAM upper
+PROGRAM wc
+PROGRAM ps
+PROGRAM sleep
+PROGRAM log
+PROGRAM init
+PROGRAM service
+PROGRAM ipctest
+PROGRAM fstest
 .section .rodata.table, "a"
     .quad 0, 0, 0

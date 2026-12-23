@@ -1,16 +1,7 @@
 /* Serial diagnostic console. */
 #include "kernel.h"
+#include "file.h"
 
-static void read_line(char *buf, size_t size) {
-    size_t n = 0;
-    for (;;) {
-        int c = uart_getc();
-        if (c < 0) { thread_sleep(1); continue; }
-        if (c == '\r' || c == '\n') { kprintf("\n"); buf[n] = '\0'; return; }
-        if ((c == 8 || c == 127) && n) { n--; kprintf("\b \b"); }
-        else if (c >= 32 && c < 127 && n < size - 1) { buf[n++] = (char)c; kprintf("%c", c); }
-    }
-}
 static bool prefix(const char *s, const char *p) {
     while (*p) if (*s++ != *p++) return false;
     return true;
@@ -61,10 +52,9 @@ static void run_program(char *line) {
     if (pid == E_NOENT) { kprintf("No program called '%s'. Try 'programs'.\n", line); return; }
     if (pid < 0) { kprintf("Could not start it (error %d).\n", pid); return; }
     if (background) { note_background((uint64_t)pid); kprintf("Started as pid %d.\n", pid); return; }
-    while (!proc_finished((uint64_t)pid)) {
-        if (uart_getc() == 3) proc_kill((uint64_t)pid, 0);      /* Ctrl+C */
-        thread_sleep(1);
-    }
+    proc_foreground((uint64_t)pid);         /* Ctrl+C now stops it */
+    while (!proc_finished((uint64_t)pid)) thread_sleep(1);
+    proc_foreground(0);
     show_status(proc_wait((uint64_t)pid, 0));
 }
 void console_run(void) {
@@ -73,12 +63,13 @@ void console_run(void) {
     for (;;) {
         collect_background();
         kprintf("openos> ");
-        read_line(line, sizeof line);
+        input_line(line, sizeof line);
         if (!line[0]) continue;
         if (streq(line, "help")) {
             kprintf("help      this list\nversion   kernel version\nmem       memory use\n"
                     "ticks     time since boot\nthreads   running threads\nselftest  run every kernel test\n"
-                    "crash     cause a real fault to see the report\noff       shut down\n");
+                    "log       kernel messages\ncrash     cause a real fault to see the report\noff       shut down\n");
+            file_help();
         } else if (streq(line, "version")) {
             kprintf("SE OpenOS Alpha " OPENOS_VERSION " (generic QEMU kernel, not iPhone firmware)\n");
         } else if (streq(line, "mem")) {
@@ -100,14 +91,18 @@ void console_run(void) {
             uint64_t pid;
             if (!number(line + 5, &pid) || !pid || proc_kill(pid, 0)) kprintf("No such pid.\n");
             else thread_sleep(2);
+        } else if (streq(line, "log")) {
+            log_show();
         } else if (streq(line, "selftest")) {
-            selftest_run();
+            if (proc_count()) kprintf("Stop the running programs first ('ps', 'kill'): the tests count memory and processes.\n");
+            else selftest_run();
         } else if (streq(line, "crash")) {
             *(volatile uint64_t *)8 = 1;
         } else if (streq(line, "off")) {
+            storage_sync();
             kprintf("Shutting down.\n");
             power_off();
-        } else {
+        } else if (!file_command(line)) {
             kprintf("%s: command not found\n", line);
         }
     }
