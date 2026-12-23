@@ -60,7 +60,7 @@ There is no way to install SE OpenOS on an iPhone, and the project contains no s
 - Orchard, the closest project, says on its iPhone SE 2020 page: should work, untested, make a backup first. It changes the partitions of the phone.
 - Dopamine lists A12 and A13 devices on iOS 15.0 to 18.7.1. It changes a running iOS and does not start another system. Nothing here runs a jailbreak.
 
-Before any test on a real phone, the project would need a proven boot route, a recovery plan and the owner's consent. See `DEVICE-READINESS.md`.
+Before any test on a real phone, the project would need a proven boot route, a recovery plan and the owner's consent. See `DEVICE-READINESS.md`, and [what would have to happen first](documentation/A13-FEASIBILITY.md).
 
 ## Tests
 
