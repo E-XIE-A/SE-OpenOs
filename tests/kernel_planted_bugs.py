@@ -355,6 +355,8 @@ M+=[("review35: send queue used with interrupts on","net_dev.c","    bool good =
 ("review35: a long web address runs past its buffer",'user/fetch.c','request[ARG_MAX + 96];','request[256];','net-odd-answers'),
 ("review35: a full disk stops the audit log",'perm.h','#define PERM_KERNEL_BLOCKS 40 ','#define PERM_KERNEL_BLOCKS 16 ','perm-audit-full-disk'),
 ("review35: a stopped audit log looks complete",'perm_audit.c','if (can_check && !disk) kprintf(','if (0) kprintf(','perm-audit-blocked'),
+("review35: a full editor never ends a tab",'user/app_editor.c','while (!problem && column_of(caret) % TAB);','while (column_of(caret) % TAB);','app-editor-full'),
+("review35: the file manager forgets its 13th program",'user/applib.c','static int64_t started[16];','static int64_t started[12];','app-files-many'),
 ]
 if len(sys.argv)>1: M=[m for m in M if any(w in m[0]+' '+m[1] for w in sys.argv[1:])]     # optional: only names or files containing these
 if not M: raise SystemExit('no planted bug has a name or file like that')

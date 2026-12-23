@@ -1,6 +1,7 @@
 """Windows and programs, driven like a person would: real key presses and pointer moves through QEMU,
 checked by reading the pixels. For run_kernel_qemu.py."""
 from __future__ import annotations
+import re
 import struct
 import sys
 import time
@@ -125,6 +126,14 @@ def tabs(words):
     return "see", check
 
 
+def windows(count):
+    """So many windows are open, by the numbers in the status bar (names do not fit when there are many)."""
+    def check(p, _version):
+        found = {int(n) for n in re.findall(r"\d+", p.read(T["GAP"] + 26 + 24 * 8, 12, 63, T["C_PANEL"]))}
+        return None if found == set(range(1, count + 1)) else f"the status bar lists the windows {sorted(found)}, not 1 to {count}"
+    return "see", check
+
+
 def launch(name):
     """The launcher, a few letters and Enter; the next window takes the lowest free slot."""
     return [combo("alt", "spc"), ("see", launcher_open), ("keys", name + "\n")]
@@ -135,6 +144,7 @@ def launcher_open(p, _version):
     return None if p.drawn(x + 16, y + 11, "launcher", T["C_TEXT"], RAISED) else "the launcher is not open"
 
 
+FULL = "The file cannot get any larger than 256 KiB."
 LAST = [combo("alt", "1"), ("keys", "off\n")]
 QUIT = [("serial", "off\r")]
 
@@ -206,6 +216,17 @@ def scenarios(clean: list[str], fault: list[str]) -> list[dict]:
             text(at(2, 28, 423), "That file exists. Once more replaces it.", "alert", "raised"), ("keys", "2"), ("keys", "\n"),
             text(at(2, 16, 14), "/home/note2", "bright"), ("keys", "x"), combo("alt", "w"), ("keys", "\t\n"), tabs("1 console 2 files"),
             *LAST], after=left_on_disk({"/home/note": b"one\ntwo!\nthree\n", "/home/note2": b"new"})),
+        # A file of the largest size: there is no room for a tab, and the editor must say so and go on.
+        app("app-editor-full", [
+            ("keys", "run editor /home/full\n"), tabs("1 console 2 editor"), ("keys", ["right"]), text(at(1, 16, 470), "line 1, column 2", "dim"),
+            ("keys", "\t"), text(at(1, 720 - 16 - len(FULL) * 8, 470), FULL, "alert"), ("keys", ["right"]), text(at(1, 16, 470), "line 1, column 3", "dim"),
+            combo("alt", "w"), tabs("1 console"), ("keys", "off\n")], files=[("/home/full", b"a" * 262144)], after=left_on_disk({"/home/full": b"a" * 262144})),
+        # As many programs as the system can hold, all from the file manager: it notices when the last one ends.
+        app("app-files-many", [
+            ("keys", "run files &\n"), tabs("1 console 2 files"), ("keys", ["down"]), ("keys", "\n"), text(at(1, 16, 14), "/home", "bright"),
+            *[step for i in range(13) for step in (("keys", "\n"), windows(3 + i), combo("alt", "2"))],
+            combo("alt", "shift", "tab"), combo("alt", "w"), windows(14), ("pause", 2), ("serial", "ps\r"), ("wait", "editor +alive"), ("serial", "off\r")],
+            forbid=clean + ["editor +finished"], want=[r"(?s)(editor +alive.*){12}", "Shutting down"]),
         app("app-terminal", [
             *launch("terminal"), tabs("1 console 2 terminal"), text(at(1, 14, 10), "SE OpenOS shell. Type 'help'."), text(at(1, 14, 28), "sh>", "accent"),
             ("keys", "echo from a window | upper\n"), text(at(1, 14, 46), "FROM A WINDOW"),
