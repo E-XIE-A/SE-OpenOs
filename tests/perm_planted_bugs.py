@@ -85,7 +85,7 @@ BUGS = [
     ("programs of the system can be changed", "perm.c", '!(set->bits & PERM_SYSTEM) && (perm_path_covers("/bin", path)', '0 && (perm_path_covers("/bin", path)', "perm-known-programs"),
     ("windows of the system can be changed", "perm.c", ' || perm_path_covers("/apps", path))) return false;', ")) return false;", DISK),
     ("any file can be started", "proc.c", "    if (parent && !perm_check_path(path, PERM_FILES_READ)) return E_PERM;\n", "", RAM),
-    ("everything opened from the launcher is one family", "proc.c", "self && !opens_for_user(self) ? self->tree", "self ? self->tree", RAM),
+    ("everything opened from the launcher is one family", "proc.c", 'return app_process_is(p, "launcher") || app_process_is(p, "files"); }', "(void)p; return false; }", RAM),
     ("other programs' messages need no permission", "perm.c", "LISTED | PERM_SCREEN | PERM_INSPECT, ", "LISTED | PERM_SCREEN, ", RAM),
     ("other programs' connections need no permission", "perm.c", "[SYS_NET_LIST] = LISTED | PERM_INSPECT,", "[SYS_NET_LIST] = FREE,", RAM),
     ("windows need no permission", "perm.c", "[SYS_APP_OPEN] = LISTED | PERM_SCREEN,", "[SYS_APP_OPEN] = FREE,", RAM),

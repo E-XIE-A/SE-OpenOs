@@ -33,6 +33,7 @@ Earlier protections are kept and still tested.
 - **Starting a file did not need the right to read it**, and the answer told whether it existed.
 - **Everything opened from the launcher shared one set of limits**, so one program could use up the open files of all others.
 - **Network numbers came from the clock.** They now come from the kernel's random numbers.
+- **A release could have contained a private key.** `tools/sign.py` keeps keys in the project folder, and the release builder packed everything it found there. It now leaves keys out, stops if it finds one elsewhere, and refuses a kernel that trusts a key.
 
 ## Weaknesses that exist only because the parts are together
 

@@ -315,7 +315,9 @@ def test_an_older_disk_gets_the_programs_of_this_version(store):
     older(store.path("Old"))
     assert sorted(store.refresh("Old")) == sorted(disks.new_disk.programs()) and current(store.path("Old"))
     was = store.path("Old").stat()
-    assert store.refresh("Old") == [] and store.path("Old").stat() == was               # nothing to do: nothing is written
+    assert store.refresh("Old") == []                       # nothing to do: nothing is written
+    now = store.path("Old").stat()
+    assert (now.st_ino, now.st_mtime_ns) == (was.st_ino, was.st_mtime_ns)
     store.create("New", 16)
     assert store.refresh("New") == [] and not list(store.home.rglob("*.partial"))
 

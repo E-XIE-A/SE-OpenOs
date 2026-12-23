@@ -22,7 +22,7 @@ A web address can have at most about 60 characters, because program arguments ar
 
 ## Who can reach whom
 
-- Programs in SE OpenOS can reach whatever your computer can reach. This includes services that only listen on your own computer: the guest sees them at `10.0.2.2`. Use `--no-net` if you do not want that.
+- Programs in SE OpenOS can reach whatever your computer can reach. This includes services that only listen on your own computer: the guest sees them at `10.0.2.2`. If you do not want that, switch Network off in the Windows app, or start with `--no-net` (also `windows\Run-Desktop.bat --no-net`).
 - Nothing can reach SE OpenOS from outside. The runner forwards no port, so `serve` can only be visited from inside. Some tests forward one port, on `127.0.0.1` only.
 - `127.0.0.1` inside SE OpenOS is SE OpenOS itself and works without a network device.
 

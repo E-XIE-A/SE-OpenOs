@@ -316,6 +316,8 @@ def main() -> int:
         disk = None if opts.no_disk else (opts.disk or ROOT / "disk.img").resolve()
         if disk:
             prepare(disk)
+        print("The network is off." if opts.no_net else
+              "The network is on: programs in SE OpenOS can reach the internet, this computer and your home network. --no-net leaves it out.")
         sys.stdout.flush()                          # before QEMU writes to the same place
     # Programs in the guest can reach what this computer can reach, its own services (as 10.0.2.2)
     # included. Nothing can reach the guest: no port is forwarded.

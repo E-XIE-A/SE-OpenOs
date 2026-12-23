@@ -108,7 +108,9 @@ def programs_unchanged(path):
         there = {n: image.read(f"{folder}/{n}") if kind == sefs.FILE else None for n, kind, _ in image.listing(folder)}
         if there != {p.name: p.read_bytes() for p in source.iterdir()}:
             problems.append(f"{folder} was changed: {sorted(there)}")
-    return problems + ([] if image.read("/home/keep") == b"x\n" else ["/home/keep was changed"])
+    if not image.lookup("/home/keep")[3] or image.read("/home/keep") != b"x\n":
+        problems.append("/home/keep was changed")
+    return problems
 
 
 REFUSED = ("flipped", "bad-sig", "more", "wider", "swapped", "swap-sig", "short", "longer", "other")

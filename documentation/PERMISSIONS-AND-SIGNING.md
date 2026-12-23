@@ -31,8 +31,8 @@ Each program has a set of permissions. The kernel checks them at every system ca
 
 A program and everything started from it form a family. What you open from the launcher or the file manager begins a family of its own, so one program cannot use up the limits of another.
 
-- **Disk space.** A family can make the disk at most a set amount fuller. Deleting files gives that room back. Each file also counts as one 4 KiB block.
-- **Open files.** The number of files open at once is limited for the whole family.
+- **Disk space.** A signed program and its family can make the disk at most a set amount fuller. Deleting files gives that room back. Each file also counts as one 4 KiB block. The programs of the system have no such limit.
+- **Open files.** The number of files open at once is limited for the whole family: 24 for the programs of the system.
 - **Kernel reserve.** 2 open files and 16 disk blocks stay free for the kernel, so the console works whatever programs do.
 
 The disk limit is counted while the family runs. It is not stored, so a program that is started again gets a new allowance.
@@ -73,14 +73,14 @@ python3 tools/sefs.py put disk.img app /app
 ```
 
 - **The default kernel trusts no key.** Every signed program is refused until you build a kernel with your public key.
-- **The private key stays on your computer.** `keys/` and `*.key` are ignored by git, and the tool refuses to write a key where git could pick it up. Tests make new keys each time.
+- **The private key stays on your computer.** `keys/` and `*.key` are ignored by git, and the tool refuses to write a key where git could pick it up. `release-build.py` leaves them out of the ZIP and refuses a kernel that trusts a key. Tests make new keys each time.
 - **The signature covers everything:** the program, its name and version, its permissions, folders and limits.
 
 The file format is described at the top of `kernel/perm_sign.c`.
 
 ## Audit log
 
-The kernel records refusals, bad signatures, programs started from the disk, first use of the network, screen and system permissions, kills, crashes and limits that were reached.
+The kernel records refusals, bad signatures, starts of signed and unsigned programs from the disk, the first use of the network, screen and system permissions, kills, crashes and limits that were reached.
 
 | Command | What it does |
 | --- | --- |
