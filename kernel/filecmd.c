@@ -34,7 +34,8 @@ static void show(const char *path) {
     char buf[HANDLE_IO_MAX], last = '\n';
     int64_t n = file_open(path, OPEN_READ, &f);
     if (n < 0) { report(path, n); return; }
-    while ((n = file_ops.read(f, buf, sizeof buf)) > 0 && uart_getc() != 3) {   /* Ctrl+C stops it */
+    input_stop = false;
+    while ((n = file_ops.read(f, buf, sizeof buf)) > 0 && !input_stop) {        /* Ctrl+C stops it */
         console_write(buf, (size_t)n);
         last = buf[n - 1];
     }
@@ -46,12 +47,11 @@ static void write_text(const char *path, char *text) {
     void *f;
     size_t n = 0;
     while (text[n]) n++;
-    text[n++] = '\n';                       /* the end marker's place; the length is known */
     int64_t rc = file_open(path, OPEN_WRITE | OPEN_CREATE | OPEN_TRUNCATE, &f);
     if (rc < 0) { report(path, rc); return; }
     rc = file_ops.write(f, text, n);
+    if (rc >= 0) rc = (size_t)rc < n ? E_NOSPC : file_ops.write(f, "\n", 1);
     file_ops.release(f);
-    if (rc >= 0 && (size_t)rc < n) rc = E_NOSPC;
     report(path, rc);
 }
 static void usage(void) {

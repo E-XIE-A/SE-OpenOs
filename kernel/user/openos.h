@@ -23,6 +23,7 @@ static inline int64_t sys_write(const void *p, size_t n) { return sys_hwrite(1, 
 static inline int64_t sys_read(int64_t h, void *p, size_t n) { return syscall4(SYS_READ, (uint64_t)h, (uintptr_t)p, n, 0); }
 static inline int64_t sys_close(int64_t h) { return syscall(SYS_CLOSE, (uint64_t)h, 0); }
 static inline int64_t sys_getpid(void) { return syscall(SYS_GETPID, 0, 0); }
+static inline int64_t sys_yield(void) { return syscall(SYS_YIELD, 0, 0); }
 static inline int64_t sys_sleep(uint64_t ticks) { return syscall(SYS_SLEEP, ticks, 0); }
 static inline int64_t sys_ticks(void) { return syscall(SYS_TICKS, 0, 0); }
 static inline int64_t sys_spawn(const char *name, const char *arg) { return syscall4(SYS_SPAWN, (uintptr_t)name, (uintptr_t)arg, ~0UL, ~0UL); }

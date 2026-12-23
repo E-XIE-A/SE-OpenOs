@@ -1,6 +1,7 @@
 """Plant one bug at a time in a temporary copy of the kernel; the QEMU or host tests must catch each one.
 
 Needs clang, gcc, lld, make and QEMU. Run: python3 tests/kernel_planted_bugs.py [FILE.c or BUG NAME ...]
+On a busy computer, LIMIT=90 gives each start more than the usual 40 seconds.
 """
 import os,shutil,subprocess,sys,tempfile
 from pathlib import Path
@@ -139,7 +140,7 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("shared handle not counted","file.c","((struct file *)obj)->refs++;","(void)obj;","selftest-disk"),
 ("append ignored","file.c","if (out && (f->flags & OPEN_APPEND)) {","if (0) {","selftest-disk"),
 ("read-only handle can write","file.c","return f->flags & OPEN_WRITE ?","return 1 ?","selftest-disk"),
-("file leaked when handles run out","file.c","if (rc < 0) file_release(f);","","selftest-disk"),
+("open empties the file, then finds no free handle","file.c","if (h == MAX_HANDLES) return E_LIMIT;","","selftest-disk"),
 ("disk request too long","blk.c","count <= BLK_MAX_SECTORS && ","","selftest-disk"),
 ("disk errors ignored","blk.c","return status == 0 ? 0 : E_IO;","return 0;","disk-read-error"),
 ("flush never sent","blk.c","return can_flush ? request(T_FLUSH, 0, 0) : 0;","return 0 * (int)can_flush;","disk-flush-error"),
@@ -175,13 +176,28 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("keyboard: caps lock changes digits","kbd.c","(letter ? shift != k->caps : shift)","(shift != k->caps)","screen","keyboard"),
 ("keyboard: buffers not given back","kbd.c","    give((unsigned)id);\n    REG(NOTIFY) = 0;\n","","screen","keyboard"),
 ("keyboard: typing goes nowhere","kbd.c","            input_push((char)key);\n","","screen","keyboard"),
-("keyboard: a mouse is taken for a keyboard","kbd.c"," || !has_letter_keys()"," || (0 && !has_letter_keys())","mouse")]
-if sys.argv[1:]: M=[m for m in M if any(w in m[0] for w in sys.argv[1:])]
+("keyboard: a mouse is taken for a keyboard","kbd.c"," || !has_letter_keys()"," || (0 && !has_letter_keys())","mouse"),
+# Independent review of 2.5
+("review: a busy program keeps the disk","file.c","if (waiting) thread_yield();","(void)waiting;","selftest-disk"),
+("review: programs can take every open file","file.c","current_process() ? KERNEL_FILES : 0","0","selftest-disk"),
+("review: last handle left open at exit","handle.c","for (uint64_t i = 0; i < MAX_HANDLES; i++) handle_close(p, i);","for (uint64_t i = 0; i < MAX_HANDLES - 1; i++) handle_close(p, i);","selftest-disk"),
+("review: input file of a child not counted","handle.c","if (to[i].ops && to[i].ops->retain)","if (to[i].ops && to[i].ops->retain && (i || to[i].ops != &file_ops))","selftest-disk"),
+("review: write without text runs past its path","filecmd.c","while (text[n]) n++;\n","while (text[n]) n++;\n    text[n] = '\\n';\n","disk-write-nothing"),
+("review: close hides a disk error","handle.c","old.ops == &file_ops && !storage_ready() ? E_IO : 0;","0;","disk-close-error"),
+("review: Ctrl+C does not stop cat","filecmd.c"," && !input_stop","","whole-cat-keys"),
+("review: cat swallows typed characters","filecmd.c","&& !input_stop","&& uart_getc() != 3 && !input_stop","whole-cat-keys"),
+("review: end of a long line runs as a command","input.c","        if (taken) drop_line();\n        irq","        irq"),
+("review: shell forgets its last background program","user/sh.c","#define MAX_JOBS 16","#define MAX_JOBS 10"),
+("review: no Ctrl+backslash on the keyboard","kbd.c","(letter || c == '\\\\')","letter"),
+("review: a fault while panicking never ends","lib.c","if (++entered > 3) power_off();","(void)entered;","panic-broken")]
 if len(sys.argv)>1: M=[m for m in M if any(w in m[0]+' '+m[1] for w in sys.argv[1:])]     # optional: only names or files containing these
+if not M: raise SystemExit('no planted bug has a name or file like that')
 part,parts=map(int,os.environ.get('PART','1/1').split('/')); M=M[part-1::parts]     # PART=1/2 runs every second bug
 # First prove that the unchanged kernel passes under the same time limit. Without this, a
 # broken tree or a slow machine would make every planted bug look caught.
-M.insert(0,("",'main.c',"kernel_main","kernel_main"))
+# It must pass every test that the chosen bugs rely on, not only the usual ones.
+USUAL=('selftest-512M','selftest-exact','overflow','fault','console-programs','shell')
+M.insert(0,("",'main.c',"kernel_main","kernel_main",*dict.fromkeys(t for m in M for t in (m[4:] or USUAL))))
 missed=0
 for name,f,a,b,*how in M:
     shutil.rmtree(W,ignore_errors=True); shutil.copytree(SRC,W,ignore=shutil.ignore_patterns('TEST-RESULTS','native-ios'))
@@ -191,13 +207,13 @@ for name,f,a,b,*how in M:
     p.write_text(s)
     r=subprocess.run(['make','-C',str(W/'kernel'),'all'],capture_output=True,text=True)
     if r.returncode: print("BUILD?",name,r.stderr[-300:]); missed+=1; continue
-    src=(W/'tests/run_kernel_qemu.py'); src.write_text(src.read_text().replace('timeout=90','timeout=40'))
+    src=(W/'tests/run_kernel_qemu.py'); src.write_text(src.read_text().replace('timeout=90','timeout='+os.environ.get('LIMIT','40')))
     caught=None
-    if how==[HOST]:
+    if HOST in how:
         r=subprocess.run([sys.executable,'-m','pytest','-xq',str(W/'tests/test_storage.py')],capture_output=True,text=True,cwd=W)
         assert 'skipped' not in r.stdout,'the host tests need gcc on Linux'
         if r.returncode: caught='host: '+([l for l in r.stdout.splitlines() if l.startswith('E  ')] or ['?'])[0][4:150].strip()
-    for only in how or ('selftest-512M','selftest-exact','overflow','fault','console-programs','shell'):
+    for only in how or USUAL:
         if only==HOST: continue
         r=subprocess.run([sys.executable,str(src),'--only',only],capture_output=True,text=True)
         if r.returncode:

@@ -5,6 +5,9 @@
 #include "fs.h"
 #include "virtio.h"
 
+#ifndef MIX_ROUNDS
+#define MIX_ROUNDS 8                        /* a long run: make CFLAGS+=... with more */
+#endif
 static int run(const char *arg) {
     int pid = proc_spawn("fstest", arg, 0);
     return pid < 0 ? pid : proc_wait((uint64_t)pid, 0);
@@ -124,6 +127,62 @@ void test_storage(void (*check)(bool ok, const char *name)) {
         ok = a > 0 && b > 0 && proc_wait((uint64_t)a, 0) == STATUS_KILLED && proc_wait((uint64_t)b, 0) == STATUS_KILLED && !files_open();
     }
     check(ok && ready(), "files: programs killed in the middle of file work leave nothing locked or open");
+    /* One family of programs must not keep the console from using files. */
+    int hog = proc_spawn("fstest", "hog", 0), was = 0;
+    proc_foreground((uint64_t)hog);
+    for (int i = 0; i < 1000 && (files_open() < 60 || files_open() != was); i++) { was = files_open(); thread_sleep(5); }
+    void *f;
+    int rc = file_open("/selftest/hog", OPEN_READ, &f);
+    if (!rc) file_ops.release(f);
+    input_push(3);
+    ok = proc_wait((uint64_t)hog, 0) == STATUS_KILLED;
+    proc_foreground(0);
+    for (int i = 0; i < 200 && proc_count(); i++) thread_sleep(1);
+    check(ok && !rc && was >= 60 && !files_open(), "files: the console can open a file while programs hold all they can get");
+
+    /* A program that uses the disk without a pause must let others have a turn. This counts how
+     * often it goes first while we wait. Time would say more about the computer than the kernel. */
+    hog = proc_spawn("fstest", "busy", 0);  /* stops by itself after five seconds */
+    uint64_t most = 0, turns = storage_turns;
+    int rounds = 0;
+    while (rounds < 30 && !proc_finished((uint64_t)hog)) {
+        if (storage_turns == turns) { thread_sleep(1); continue; }      /* until it has been at work again */
+        uint64_t flags = irq_save();        /* nothing gets in between counting and waiting */
+        turns = storage_turns;
+        storage_lock(true);
+        if (storage_turns - turns - 1 > most) most = storage_turns - turns - 1;     /* without our own */
+        turns = storage_turns;
+        irq_restore(flags);
+        storage_unlock();
+        rounds++;
+    }
+    proc_kill((uint64_t)hog, 0);
+    proc_wait((uint64_t)hog, 0);
+    kprintf("      in %d waits a busy program went first at most %lu times\n", rounds, most);
+    check(rounds > 4 && most < 3, "files: a busy program does not keep others from the disk");
+
+    ok = true;                              /* files, pipes, children and kills in random mixtures */
+    for (int i = 0; i < MIX_ROUNDS && ok; i++) {
+        char arg[] = "mix-?";
+        arg[4] = (char)('0' + i % 75);
+        int pid = proc_spawn("fstest", arg, 0);
+        thread_sleep(1 + (uint64_t)i % 9);
+        proc_kill((uint64_t)pid, 0);
+        int status = proc_wait((uint64_t)pid, 0);
+        for (int k = 0; k < 500 && proc_count(); k++) {
+            struct proc_row row;
+            for (int j = 0; j < MAX_PROCS; j++) if (proc_row(j, &row)) proc_kill(row.pid, 0);
+            thread_sleep(1);
+        }
+        storage_lock(true);
+        fs_remove("/selftest/m3/x");
+        storage_unlock();
+        bool empty = ready();
+        ok = pid > 0 && (status == 0 || status == STATUS_KILLED) && !proc_count() && !files_open() && empty;
+        if (!ok) kprintf("      round %d: status %d, %d running, %d files open, emptied %d\n", i, status, proc_count(), files_open(), empty);
+    }
+    check(ok, "files: random mixtures of files, pipes, children and kills leave nothing behind");
+
     storage_lock(true);
     struct file_stat s;
     ok = clean("/selftest") && fs_remove("/selftest") == 0 && fs_stat("/selftest", &s) == E_NOENT;
