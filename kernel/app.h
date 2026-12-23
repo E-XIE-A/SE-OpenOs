@@ -62,7 +62,8 @@ void app_damage_window(const struct window *w);
 void app_screen_init(struct surface *front, struct surface *desk, uint32_t *scene);
 void app_present(void);                                         /* draw what has changed */
 void app_draw_tabs(struct surface *desk);                       /* the list of windows in the status bar */
-int app_tab_at(int x);                                          /* window number, or -1 */
+#define APP_TAB_NAME (-2)
+int app_tab_at(int x);                                          /* window number, APP_TAB_NAME for the name of the system, or -1 */
 int app_tool_at(const struct window *w, int x, int y);          /* the buttons in a title: 0 none, 1 minimise, 2 close */
 extern bool app_tabs_changed;
 extern uint32_t app_cursor;                 /* term.c: colour of the console's cursor */

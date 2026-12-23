@@ -221,7 +221,7 @@ def scenarios(clean: list[str], fault: list[str]) -> list[dict]:
             move(1100, 700), pointer_at(1100, 700), shows(r"(?m)^openos>$"),
             *click(340, 20), *click(260 + 652 - 5 - 14, 260), tabs("1 console"), shows("no programs running", "side"),
             # With everything hidden the desktop says how to go on.
-            combo("alt", "m"), text((360, 412), "Alt+Space opens the launcher.", "dim", "desk"), combo("alt", "spc"), ("see", launcher_open),
+            combo("alt", "m"), text((256, 412), "Alt+Space, or a click on SE OpenOS, opens the launcher.", "dim", "desk"), *click(40, 20), ("see", launcher_open),
             combo("alt", "spc"), tabs("1 console"), combo("alt", "1"), ("keys", "off\n")],
             want=[r"\[ok\] pointer: tablet", "Shutting down"]),
         app("app-mouse", [
