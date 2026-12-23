@@ -83,8 +83,14 @@ static void test_attacks(void) {
 
     int pid[4];
     for (int i = 0; i < 4; i++) pid[i] = proc_spawn("apptest", "fill", 0);
-    thread_sleep(30);
     int total = 0, id;
+    for (int wait = 0; wait < 1000 && total != APP_WINDOWS - 2; wait++) {   /* until it is full, however busy the machine is */
+        thread_sleep(1);
+        total = 0;
+        for (int i = 0; i < 4; i++) total += windows_of(pid[i], &id);
+    }
+    thread_sleep(5);                        /* and it must not get fuller */
+    total = 0;
     for (int i = 0; i < 4; i++) total += windows_of(pid[i], &id);
     ok = total == APP_WINDOWS - 2 && run("apptest", "hold") == 1;           /* number 0 is the console, one is held */
     for (int i = 0; i < 4; i++) stop(pid[i]);

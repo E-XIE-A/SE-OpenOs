@@ -16,15 +16,9 @@ import sefs  # noqa: E402
 DEVICES = [*screen_qemu.DEVICES, "-device", "virtio-tablet-device"]
 MOUSE = [*screen_qemu.DEVICES, "-device", "virtio-mouse-device"]
 RAISED, STEEL, EDGE_ON = 0x171B1F, 0x7FA6C2, 0x3B434A          # as in app_screen.c and app_note.c
-CLOCK, MONITOR = (ROOT / "kernel" / "user" / f"app_{name}.elf" for name in ("clock", "monitor"))
+CLOCK, MONITOR = ROOT / "kernel" / "bin" / "clock", ROOT / "kernel" / "user" / "app_monitor.elf"
 INK = {"accent": T["C_ACCENT"], "bright": T["C_BRIGHT"], "text": T["C_TEXT"], "dim": T["C_DIM"], "alert": T["C_ALERT"], "steel": STEEL}
 GROUND = {"desk": T["C_DESK"], "panel": T["C_PANEL"], "raised": RAISED, "chosen": T["C_EDGE"]}
-
-
-def starter_files() -> list:
-    """For a new disk.img: something to look at, and a program to run."""
-    files = [("/home", None), ("/home/welcome", b"This file is on the disk of SE OpenOS.\nChange it, then press Ctrl+S.\n"), ("/bin", None)]
-    return files + ([("/bin/clock", CLOCK.read_bytes())] if CLOCK.is_file() else [])
 
 
 # ---- input ----

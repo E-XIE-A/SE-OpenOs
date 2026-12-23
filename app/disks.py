@@ -19,6 +19,7 @@ from pathlib import Path
 from app import host
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import new_disk  # noqa: E402
 import sefs  # noqa: E402
 
 CHUNK = 1 << 20
@@ -320,7 +321,10 @@ class Disks:
         target = self.path(name)
         if size_mb not in SIZES_MB:
             raise DiskError(f"Choose one of these sizes: {', '.join(map(str, SIZES_MB))} MB.")
-        data = sefs.Image.create(size_mb << 20).data
+        try:
+            data = new_disk.image(size_mb).data
+        except new_disk.NotBuilt as error:
+            raise DiskError(str(error)) from error
         write_file(target, (memoryview(data)[i:i + CHUNK] for i in range(0, len(data), CHUNK)), len(data))
         return target
 

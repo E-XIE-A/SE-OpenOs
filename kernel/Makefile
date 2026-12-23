@@ -19,11 +19,11 @@ PROGRAMS = hello counter spin probe \
 APPS = launcher terminal files editor monitor settings notices apptest
 APP_ELFS = $(APPS:%=user/app_%.elf)
 APP_LIB = user/start.o user/applib.o user/app_gfx.o user/app_font.o
-# Not built into the kernel: an example of a program that is loaded from the disk.
+# Not built into the kernel: an example of a program with a window that is loaded from the disk (bin/clock).
 DISK_ELFS = user/app_clock.elf
 USER_ELFS = $(PROGRAMS:%=user/%.elf)
 
-all: kernel.elf $(DISK_ELFS)
+all: kernel.elf
 user/%.o: user/%.c user/openos.h syscall.h
 	$(CLANG) $(CFLAGS) -c $< -o $@
 user/%.elf: user/%.o user/start.o user/user.ld
@@ -46,3 +46,5 @@ clean:
 	rm -f *.o user/*.o user/*.elf kernel.elf kernel.map
 .PHONY: all clean
 .PRECIOUS: user/%.o user/%.elf
+
+include tools.mk

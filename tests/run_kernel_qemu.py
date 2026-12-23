@@ -21,8 +21,10 @@ import screen_qemu
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
+import new_disk  # noqa: E402
 import app_scenarios  # noqa: E402
 import storage_scenarios  # noqa: E402
+import tool_scenarios  # noqa: E402
 ELF = ROOT / "kernel" / "kernel.elf"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 PROMPT = b"openos> "
@@ -91,6 +93,7 @@ SCENARIOS = [
     scenario("console-crash", send=["crash"], want=FAULT + ["write at 0x0000000000000008"]),
 ] + screen_qemu.scenarios(SUITE, CLEAN, FAULT)
 SCENARIOS += storage_scenarios.scenarios(scenario, SUITE, CLEAN)
+SCENARIOS += tool_scenarios.scenarios(scenario, CLEAN)
 # Everything at once: typed on the virtual keyboard, shown on the screen, kept on the disk.
 WHOLE = screen_qemu.screen("whole-system", steps=[
     ("wait", "openos> "), ("keys", "mkdir /home\n"), ("wait", "openos> "), ("keys", "write /home/note it works\n"), ("wait", "openos> "),
@@ -247,7 +250,7 @@ def main() -> int:
     if opts.screen or opts.interactive:
         disk = None if opts.no_disk else (opts.disk or ROOT / "disk.img").resolve()
         if disk and not disk.exists():
-            storage_scenarios.formatted(16, app_scenarios.starter_files())(disk)
+            new_disk.image(16).save(disk)
             print(f"Made a new 16 MB disk: {disk}")
     if opts.screen:
         cmd = command(qemu, elf=opts.elf, disk=disk) + app_scenarios.DEVICES + ["-name", "SE OpenOS"]
