@@ -364,6 +364,7 @@ void crash_overflow(void) {
     kprintf("%lu\n", recurse(&zero));
 }
 
+void selftest_app(void);                    /* selftest_app.c */
 int selftest_run(void) {
     passed = failed = 0;
     test_pmm();
@@ -378,6 +379,7 @@ int selftest_run(void) {
     selftest_ipc();
     test_storage(check);
     selftest_gfx(check);
+    selftest_app();
 #ifdef INJECT_TEST_FAILURE
     check(false, "injected failure (proves the runner notices)");
 #endif

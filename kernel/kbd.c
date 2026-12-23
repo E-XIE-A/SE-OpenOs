@@ -1,6 +1,6 @@
 /* Keyboard: a virtio-input device on QEMU's virtio-mmio bus, polled from the screen thread.
  * The device is not trusted: every buffer number, length and key code is checked before use. */
-#include "screen.h"
+#include "app.h"
 
 #define SLOTS     P2V(0x0a000000UL)
 #define SLOT(i)   (SLOTS + (uint64_t)(i) * 0x200)
@@ -108,6 +108,7 @@ void kbd_poll(void) {
     struct kbd_event e;
     for (unsigned i = 0; i < 2 * KBD_QUEUE && next_event(&e); i++) {    /* bounded: a busy device must not hold us */
         if (e.type != 1) continue;
+        if (app_key(&keys, e.code, e.value)) continue;                  /* for a window, or a shortcut */
         int key = key_event(&keys, e.code, e.value);
         if (key == KEY_PAGE_UP) term_scroll(console_term(), TERM_ROWS - 2);
         else if (key == KEY_PAGE_DOWN) term_scroll(console_term(), 2 - TERM_ROWS);

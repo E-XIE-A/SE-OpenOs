@@ -25,5 +25,6 @@ void handle_close_all(struct process *p);
 void handle_inherit(struct process *child, struct process *parent, uint64_t in, uint64_t out);  /* parent NULL = console; ~0 = same */
 int64_t console_in(void *obj, char *buf, size_t n);                     /* input.c */
 int pipe_create(uint64_t owner, struct handle ends[2]);                 /* pipe.c: read end, write end */
+bool pipe_ready(const struct handle *h, bool *ready);                   /* false: not the reading end of a pipe */
 int64_t sys_pipe(struct process *p, uint64_t pid, uint64_t root, uint64_t out);
 #endif

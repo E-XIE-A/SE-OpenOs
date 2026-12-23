@@ -15,7 +15,7 @@ def formatted(size_mb, files=()):
     def make(path):
         image = sefs.Image.create(size_mb * MB)
         for name, content in files:
-            image.write(name, content)
+            image.mkdir(name) if content is None else image.write(name, content)
         image.save(path)
     return make
 

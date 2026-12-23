@@ -21,6 +21,7 @@ import screen_qemu
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
+import app_scenarios  # noqa: E402
 import storage_scenarios  # noqa: E402
 ELF = ROOT / "kernel" / "kernel.elf"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
@@ -102,6 +103,7 @@ WHOLE = screen_qemu.screen("whole-system", steps=[
 SCENARIOS.append(dict(WHOLE, disk=storage_scenarios.formatted(8)))
 SCENARIOS.append(dict(screen_qemu.screen("whole-selftest", "test=all", want=SUITE + [r"\[ok\] disk", r"\[ok\] keyboard"], forbid=CLEAN),
                       disk=storage_scenarios.formatted(8)))
+SCENARIOS += app_scenarios.scenarios(CLEAN, FAULT)
 
 
 def find_qemu() -> str | None:
@@ -132,7 +134,11 @@ def run(qemu, s, elf=ELF, timeout=90):
             if disk:
                 s["disk"](disk)
             base = command(qemu, s["cpu"], s["ram"], s["cpus"], s["args"], elf, s["machine"], s.get("extra", ()), disk)
-            return screen_qemu.run_screen(qemu, s, elf, base, VERSION, timeout)
+            result, text = screen_qemu.run_screen(qemu, s, elf, base, VERSION, timeout)
+            if s.get("after"):                      # look at the disk it leaves behind
+                result["problems"] += s["after"](disk)
+                result["passed"] = not result["problems"]
+            return result, text
     if not s["disk"]:
         return boot(qemu, s, elf, timeout)
     with tempfile.TemporaryDirectory() as folder:
@@ -241,10 +247,10 @@ def main() -> int:
     if opts.screen or opts.interactive:
         disk = None if opts.no_disk else (opts.disk or ROOT / "disk.img").resolve()
         if disk and not disk.exists():
-            storage_scenarios.formatted(16)(disk)
+            storage_scenarios.formatted(16, app_scenarios.starter_files())(disk)
             print(f"Made a new 16 MB disk: {disk}")
     if opts.screen:
-        cmd = command(qemu, elf=opts.elf, disk=disk) + screen_qemu.DEVICES + ["-name", "SE OpenOS"]
+        cmd = command(qemu, elf=opts.elf, disk=disk) + app_scenarios.DEVICES + ["-name", "SE OpenOS"]
         at = cmd.index("-display")                  # leave it out: QEMU then opens its usual window
         return subprocess.call(cmd[:at] + cmd[at + 2:])
     if opts.interactive:

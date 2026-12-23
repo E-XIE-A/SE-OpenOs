@@ -29,5 +29,24 @@ PROGRAM init
 PROGRAM service
 PROGRAM ipctest
 PROGRAM fstest
+/* Programs with a window: user/app_NAME.c */
+.macro APP name
+.section .rodata.programs, "a"
+.balign 16
+image_\name: .incbin "user/app_\name\().elf"
+end_\name:
+.section .rodata.names, "a"
+name_\name: .asciz "\name"
+.section .rodata.table, "a"
+    .quad name_\name, image_\name, end_\name
+.endm
+APP launcher
+APP terminal
+APP files
+APP editor
+APP monitor
+APP settings
+APP notices
+APP apptest
 .section .rodata.table, "a"
     .quad 0, 0, 0
