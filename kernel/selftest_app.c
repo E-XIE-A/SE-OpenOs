@@ -165,6 +165,8 @@ static void test_input(void) {
         ok = ok && wa->hidden && app_focused() != ia && app_focused() > 0;
         with(&k, ALT, (unsigned)ia + 2);
         ok = ok && !wa->hidden && app_focused() == ia;
+        app_key(&k, ALT, 1); app_key(&k, SHIFT, 1); press(&k, 106); app_key(&k, SHIFT, 0); app_key(&k, ALT, 0);    /* Shift after Alt */
+        ok = ok && (wa->waiting >> APP_RESIZE & 1);
         for (int i = 0; i < app_open_count; i++) { with(&k, ALT, 15); ok = ok && (i == app_open_count - 1) == (app_focused() == ia); }
     }
     app_unlock();

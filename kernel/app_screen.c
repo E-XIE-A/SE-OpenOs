@@ -139,6 +139,12 @@ void app_draw_tabs(struct surface *s) {
             total += (n < cols ? n : cols) + 4 + (id >= 9);             /* a number, a space and a gap of two */
         }
     }
+    static bool hint;                       /* on the empty desktop, when every window is hidden */
+    if (hint != (front_window < 0)) {
+        static const char words[] = "Alt+Space opens the launcher.";
+        hint = !hint;
+        gfx_text(s, MAIN_X + (MAIN_W - ((int)sizeof words - 1) * FONT_W) / 2, MAIN_Y + (MAIN_H - FONT_H) / 2, words, hint ? C_DIM : C_DESK, 1);
+    }
     tab_count = 0;
     for (int id = 0; id < APP_WINDOWS; id++) {
         const struct window *w = &app_windows[id];

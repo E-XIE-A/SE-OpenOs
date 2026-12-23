@@ -195,7 +195,7 @@ def text_problem(where: str, pattern: str):
 
 
 def run_screen(qemu, s, elf, base_command, version, timeout=90):
-    """Steps: ("wait", serial pattern), ("keys", text or [names]), ("serial", text), ("see", check), ("save", png path)."""
+    """Steps: ("wait", serial pattern), ("keys", text or [names]), ("serial", text), ("see", check), ("save", png path), ("do", function of the QMP connection)."""
     start = time.monotonic()
     port = free_port()
     cmd = [*base_command, *(DEVICES if s["devices"] is None else s["devices"]), "-qmp", f"tcp:127.0.0.1:{port},server=on,wait=off"]
@@ -239,6 +239,8 @@ def run_screen(qemu, s, elf, base_command, version, timeout=90):
                     qmp.picture(Path(folder)).save_png(Path(value))
                 elif kind == "pause":
                     time.sleep(value)
+                elif kind == "do":                          # anything else, such as the pointer: a function of the connection
+                    value(qmp)
         except (OSError, RuntimeError, ValueError) as problem:
             problems.append(str(problem))
             try:
@@ -246,7 +248,7 @@ def run_screen(qemu, s, elf, base_command, version, timeout=90):
             except (OSError, ValueError):
                 pass
         try:
-            code = proc.wait(timeout=0.1 if problems else 20)
+            code = proc.wait(timeout=0.1 if problems else 20 if s["steps"] else timeout)
             if code:
                 problems.append(f"QEMU exited with status {code}")
         except subprocess.TimeoutExpired:

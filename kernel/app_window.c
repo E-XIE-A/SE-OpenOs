@@ -417,7 +417,7 @@ static void toggle(const char *name) {      /* a second press closes it again */
         }
     wanted = name;
 }
-enum { K_BACKSPACE = 14, K_TAB = 15, K_W = 17, K_ENTER = 28, K_ENTER_2 = 96, K_N = 49, K_M = 50, K_ALT = 56, K_SPACE = 57, K_F1 = 59, K_ALT_R = 100, K_HOME = 102, K_UP = 103,
+enum { K_BACKSPACE = 14, K_TAB = 15, K_W = 17, K_ENTER = 28, K_ENTER_2 = 96, K_CTRL = 29, K_CTRL_R = 97, K_SHIFT = 42, K_SHIFT_R = 54, K_N = 49, K_M = 50, K_ALT = 56, K_SPACE = 57, K_F1 = 59, K_ALT_R = 100, K_HOME = 102, K_UP = 103,
        K_PAGE_UP = 104, K_LEFT = 105, K_RIGHT = 106, K_END = 107, K_DOWN = 108, K_PAGE_DOWN = 109, K_DELETE = 111 };
 static bool alt[2];
 static bool shortcut(unsigned code, bool shift) {
@@ -434,7 +434,7 @@ static bool shortcut(unsigned code, bool shift) {
     }
     if (code >= 2 && code <= 10) {          /* Alt+1 to Alt+9: the numbers in the status bar */
         int id = (int)code - 2;
-        if (app_windows[id].used) { if (id == top) hide(id); else raise(id); }
+        if (app_windows[id].used) raise(id);
         return true;
     }
     if (!w) return true;
@@ -455,7 +455,8 @@ bool app_key(struct keys *k, unsigned code, unsigned value) {
     if (code == K_ALT) { alt[0] = value; return true; }
     if (code == K_ALT_R) { alt[1] = value; return true; }
     bool shift = k->shift[0] || k->shift[1], ctrl = k->ctrl[0] || k->ctrl[1];
-    if (app_open_count && value && shortcut(code, shift)) return true;
+    bool modifier = code == K_SHIFT || code == K_SHIFT_R || code == K_CTRL || code == K_CTRL_R;     /* also counted while Alt is down */
+    if (app_open_count && value && !modifier && shortcut(code, shift)) return true;
     int top = app_focused();
     if (!top || !app_open_count) return false;          /* the console takes it from here */
     int key = key_event(k, code, value);    /* also keeps track of shift and control */

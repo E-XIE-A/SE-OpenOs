@@ -6,7 +6,6 @@ static int total, shown[40], count;
 static struct app a;
 static struct app_field field;
 static struct app_list list;
-static const char *problem;
 
 static void add(const char *name, const char *what) {
     if (total == 40) return;
@@ -35,10 +34,17 @@ static void row(struct app *app, int i, struct rect r, uint32_t ink) {
     app_text_fit(app, r.x, r.y, 16, it->name, ink);
     app_text_fit(app, r.x + 18 * FONT_W, r.y, r.w / FONT_W - 18, it->what, C_DIM);
 }
-static bool start(const char *name) {
-    int64_t pid = app_start(name, "");
-    if (pid < 0) problem = app_reason(pid);
-    return pid > 0;
+/* The window goes first, so that the new one never has to share the screen with it. */
+static void start(const char *name) {
+    app_shut(&a);
+    int64_t pid = sys_spawn(name, "");
+    if (pid >= 0) return;
+    struct app_str s = {0};
+    app_add(&s, app_reason(pid));
+    app_add(&s, " ");
+    app_add(&s, name);
+    s.s[APP_NOTE_MAX - 1] = '\0';
+    sys_app_notify(s.s);
 }
 int main(const char *arg, uint64_t leftovers) {
     (void)arg; (void)leftovers;
@@ -61,16 +67,15 @@ int main(const char *arg, uint64_t leftovers) {
         if (app_key_is(&a, APP_KEY_ESC, 0)) break;
         if (a.focus == 0 && app_key_is(&a, APP_KEY_DOWN, 0) && list.selected < count - 1) list.selected++;
         if (a.focus == 0 && app_key_is(&a, APP_KEY_UP, 0) && list.selected > 0) list.selected--;
-        if (app_field(&a, 16, 16, a.w - 32, &field, "Type to search, or the path of a program")) { problem = NULL; filter(); }
+        if (app_field(&a, 16, 16, a.w - 32, &field, "Type to search, or the path of a program")) filter();
         bool enter = field.enter;
         struct rect r = { 8, 56, a.w - 16, 8 * 24 };
         int opened = app_list(&a, r, &list, count, row);
         bool path = field.text[0] == '/' && !count;
         if (enter && count) opened = list.selected;
-        if (!count) app_text_fit(&a, 20, 60, 60, problem ? problem : path ? "Enter runs this file." : "Nothing with that name.", problem ? C_ALERT : C_DIM);
-        else if (problem) app_text(&a, 20, 256, problem, C_ALERT);
-        if (opened >= 0 && opened < count ? start(all[shown[opened]].name) : enter && path && start(field.text)) break;
-        if (enter) app_redraw(&a);
+        if (!count) app_text_fit(&a, 20, 60, 60, path ? "Enter runs this file." : "Nothing with that name.", C_DIM);
+        const char *chosen = opened >= 0 && opened < count ? all[shown[opened]].name : enter && path ? field.text : NULL;
+        if (chosen) { start(chosen); return 0; }
         app_line(&a, 280);
         static const char *const keys[][2] = {
             { "Alt+Space, F1", "this window" }, { "Alt+Tab, F2", "next window" }, { "Alt+M, F3", "minimise" },
