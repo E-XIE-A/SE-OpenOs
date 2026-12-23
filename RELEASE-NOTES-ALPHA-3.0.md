@@ -31,7 +31,7 @@ The desktop now has real windows and programs you can use, and a Windows app sta
 | Self-tests inside the kernel | 154 of 154 passed, with screen, pointer and disk |
 | Python tests | 381 passed, 3 skipped because they need Windows. Five more full runs passed on GitHub |
 | Planted bugs | All 304 caught: 230 in the kernel and 74 in the commands. On GitHub 302 of 303 were caught. The missed one is caught since its test was made stronger, and one was added later |
-| Real Windows, on GitHub | The Windows app and the three launchers opened, worked and closed cleanly; 86 of 86 scenarios and 189 Python tests passed |
+| Real Windows, on GitHub | The Windows app and the three launchers opened, worked and closed cleanly; 86 of 86 scenarios and 192 Python tests passed |
 | Web demo in Chromium | All checks passed, also offline |
 | iPhone demo app, on GitHub | Built, and 17 of 17 interface tests passed, on an Intel Mac |
 | Kernel rebuilt from the same source | Byte for byte the same |
