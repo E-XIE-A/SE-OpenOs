@@ -62,7 +62,8 @@ jobs:
           if [ "$MODE" = planted ]; then
             timeout 170m python lab/planted.py
           elif [ "$MODE" = quick ]; then
-            timeout 20m python lab/run.py quick ${SEED:+--seed "$SEED"}
+            # The same tests for every change. New ones are for the night, so nobody is stopped by somebody else's bug.
+            timeout 20m python lab/run.py quick --minutes 10 --seed "${SEED:-1}"
           else
             timeout 170m python lab/run.py "$MODE" --minutes "$MINUTES" ${SEED:+--seed "$SEED"}
           fi
@@ -85,6 +86,30 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: virtual-lab
+          path: lab-results/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # The same on Windows, where people double-click windows/Run-Lab.bat.
+  windows:
+    if: github.event_name != 'schedule'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install QEMU for Windows
+        shell: pwsh
+        run: choco install qemu --no-progress -y
+      - name: Run the quick laboratory with the kernel from the repository
+        run: python lab/run.py quick --seed 1 --minutes 20
+      - name: Upload report and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: virtual-lab-windows
           path: lab-results/
           if-no-files-found: ignore
           retention-days: 30

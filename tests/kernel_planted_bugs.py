@@ -218,6 +218,7 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("app: cut-off window drawn over the status bar","app_screen.c","        gfx_clip(&scene, below);\n","","screen-selftest-512M"),
 # Found by the virtual laboratory: these are the mistakes that were really there.
 ("app: a shorter title leaves a line behind","app_window.c","TITLE_H + 1 });      /* the line","TITLE_H });      /* the line","screen-selftest-512M"),
+("app: the mark in the corner loses a piece","app_screen.c","w->h - FOOT }, part)","w->h - ROUND }, part)","screen-selftest-512M"),
 ("app: messages keep the old colour","app_window.c","app_tabs_changed = app_toasts_changed = true;","app_tabs_changed = true;","screen-selftest-512M"),
 ("app: a closed window can still be clicked","app_screen.c","app_windows[tabs[i].id].used ? tabs[i].id : -1;","tabs[i].id;","screen-selftest-512M"),
 ("app: a hidden window takes the keyboard","app_window.c","if (!app_windows[app_order[i]].hidden) return app_order[i];\n","return app_windows[app_order[i]].hidden ? -1 : app_order[i];\n",SELF),

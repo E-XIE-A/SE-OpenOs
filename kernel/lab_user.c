@@ -321,6 +321,27 @@ void lab_user_close_all(void) {
     for (int k = 0; k < MAX_PROCS; k++) opened[k].pid = 0;
     app_unlock();
 }
+/* The picture after drawing all of it. Drawing any part of it again must not change a single pixel. */
+static struct rect part(void) {
+    const struct window *w = &app_windows[app_order[below((uint64_t)app_open_count)]];      /* mostly around the edges of a window */
+    int x = w->x - 14 + (int)below((uint64_t)APP_FRAME_W(w) + 28), y = w->y - 4 + (int)below((uint64_t)APP_FRAME_H(w) + 18);
+    if (below(2)) x = w->x + (below(2) ? APP_FRAME_W(w) - 16 : 0) + (int)below(16);
+    if (below(2)) y = w->y + (below(3) ? APP_FRAME_H(w) - 16 : below(2) ? TITLE_H - 4 : 0) + (int)below(16);
+    return (struct rect){ x, y, 1 + (int)below(below(3) ? 12 : 400), 1 + (int)below(below(3) ? 12 : 200) };
+}
+static bool differs(const uint32_t *was, const char *when) {
+    const struct surface *f = screen_front();
+    int x0 = SCREEN_W, y0 = SCREEN_H, x1 = -1, y1 = -1;
+    uint32_t bad_was = 0, bad_is = 0;
+    for (int y = 0; y < SCREEN_H; y++) for (int x = 0; x < SCREEN_W; x++) if (was[y * SCREEN_W + x] != f->px[y * f->stride + x]) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) { y0 = y; bad_was = was[y * SCREEN_W + x]; bad_is = f->px[y * f->stride + x]; }
+        y1 = y;
+    }
+    if (x1 >= 0 && !app_toasts_changed) kprintf("      %s: different from %d,%d to %d,%d, first 0x%x, not 0x%x\n", when, x0, y0, x1, y1, bad_was, bad_is);
+    return x1 >= 0 && !app_toasts_changed;  /* a message that has just arrived is drawn with the next picture */
+}
 /* Only what has changed is drawn again. If something was forgotten, drawing everything gives another picture. */
 void lab_user_picture(void) {
     const size_t pages = ((size_t)SCREEN_W * SCREEN_H * 4 + PAGE_MASK) / PAGE_SIZE;
@@ -328,23 +349,17 @@ void lab_user_picture(void) {
     if (!pa) return;                        /* no screen, or no room for a copy of it just now */
     uint32_t *was = (uint32_t *)P2V(pa);
     const struct surface *f = screen_front();
-    int x0 = SCREEN_W, y0 = SCREEN_H, x1 = -1, y1 = -1;
-    uint32_t bad_was = 0, bad_is = 0;
     app_lock();
     app_toast_tick();
     app_present();
     for (int y = 0; y < SCREEN_H; y++) memcpy(was + y * SCREEN_W, f->px + y * f->stride, SCREEN_W * 4);
     app_damage((struct rect){ 0, 0, SCREEN_W, SCREEN_H });
     app_present();
-    for (int y = 0; y < SCREEN_H; y++) for (int x = 0; x < SCREEN_W; x++) if (was[y * SCREEN_W + x] != f->px[y * f->stride + x]) {
-        if (x < x0) x0 = x;
-        if (x > x1) x1 = x;
-        if (y < y0) { y0 = y; bad_was = was[y * SCREEN_W + x]; bad_is = f->px[y * f->stride + x]; }
-        y1 = y;
-    }
-    if (app_toasts_changed) x1 = -1;        /* a message has arrived in between: it is drawn with the next picture */
+    bool wrong = differs(was, "all drawn again");
+    for (int i = 0; i < 40 && !wrong && app_open_count; i++) { app_damage(part()); app_present(); }
+    if (!wrong) wrong = differs(was, "parts drawn again");
+    int n = app_open_count;
     app_unlock();
-    if (x1 >= 0) kprintf("      different from %d,%d to %d,%d: first 0x%x, not 0x%x\n", x0, y0, x1, y1, bad_was, bad_is);
     for (size_t i = 0; i < pages; i++) pmm_free(pa + i * PAGE_SIZE);
-    expect(x1 < 0, "the screen does not show what is there; windows", app_open_count);
+    expect(!wrong, "the screen does not show what is there; windows", n);
 }

@@ -282,19 +282,28 @@ static void test_input(void) {
     check(pmm_free_count() == before && !app_pages, "windows: nothing is left behind after all that");
 }
 /* What the virtual laboratory has found (lab/): each of these went wrong once. */
-static bool screen_is_true(void) {          /* only changes are drawn; drawing everything must give the same picture */
-    if (!screen_active()) return true;
+static uint64_t sum_of_screen(void) {
     const struct surface *f = screen_front();
-    uint64_t sum[2] = {0};
+    uint64_t sum = 0;
+    for (int y = 0; y < SCREEN_H; y++) for (int x = 0; x < SCREEN_W; x++) sum = sum * 31 + f->px[y * f->stride + x];
+    return sum;
+}
+/* Only changes are drawn. Drawing everything, or any part of it once more, must give the same picture. */
+static bool screen_is_true(void) {
+    if (!screen_active()) return true;
     app_lock();
     app_toast_tick();
     app_present();
-    for (int i = 0; i < 2; i++) {
-        for (int y = 0; y < SCREEN_H; y++) for (int x = 0; x < SCREEN_W; x++) sum[i] = sum[i] * 31 + f->px[y * f->stride + x];
-        app_damage((struct rect){ 0, 0, SCREEN_W, SCREEN_H });
+    uint64_t was = sum_of_screen();
+    app_damage((struct rect){ 0, 0, SCREEN_W, SCREEN_H });
+    app_present();
+    bool same = sum_of_screen() == was;
+    const struct window *w = &app_windows[app_order[app_open_count - 1]];
+    for (int corner = 0; corner < 4; corner++) for (int y = -14; y < 14; y++) for (int x = -14; x < 14; x += 2) {
+        app_damage((struct rect){ w->x + (corner & 1 ? APP_FRAME_W(w) : 0) + x, w->y + (corner & 2 ? APP_FRAME_H(w) : 0) + y, 3, 2 });
         app_present();
     }
-    bool same = sum[0] == sum[1] || app_toasts_changed;         /* a new message is drawn with the next picture */
+    same = (same && sum_of_screen() == was) || app_toasts_changed;      /* a new message is drawn with the next picture */
     app_unlock();
     return same;
 }
@@ -311,8 +320,8 @@ static void test_rare_cases(void) {
     struct window *wa = shown(a, 1), *wb = shown(b, 1);
     bool ok = wa && wb;
     for (int i = 0; ok && i < 5; i++) { thread_sleep(3); ok = screen_is_true(); }       /* its title changes from "test" to "one" */
-    check(ok, "windows: the screen shows exactly what drawing everything again gives");
     stop(b);
+    check(ok && screen_is_true(), "windows: the screen shows exactly what drawing everything again gives");
 
     for (int i = 0; i < 500 && app_tabs_changed && screen_active(); i++) thread_sleep(1);
     app_lock();

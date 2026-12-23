@@ -24,7 +24,7 @@ FAULTS = [
      ["shortage:1:60", "shortage:2:60", "shortage:3:60"], "memory pages lost"),
     ("leak: an open file is forgotten", "handle.c", "if (old.ops->release) old.ops->release(old.obj);",
      "static int n; if (old.ops->release && ++n % 64) old.ops->release(old.obj);", ["stress:1:80"], "left open|memory pages lost|hang|never ended"),
-    ("hang: the storage lock is not given back", "file.c", "    int64_t rc = 0;\n    if (out", "    int64_t rc = 0;\n    static int n;\n    if (++n == 300) return E_IO;\n    if (out",
+    ("hang: the storage lock is not given back", "file.c", "    int64_t rc = 0;\n    if (out", "    int64_t rc = 0;\n    static int turn;\n    if (++turn == 300) return E_IO;\n    if (out",
      ["stress:1:80"], "hang|never ended"),
     ("hang: a wake-up is lost", "pipe.c", "if (n) thread_wake(&p->writers);", "static int c; if (n && ++c % 50) thread_wake(&p->writers);", ["stress:1:80"], "hang|never ended"),
     ("crash: a pipe is used although its page is missing", "pipe.c", "if (!pa) { process_pipes(owner, -1); return E_NOMEM; }", "",
@@ -87,17 +87,33 @@ def build(change=None) -> Path:
     return folder
 
 
-def notice(qemu: str, elf: Path, tries: list[str], out: Path, normal: dict) -> tuple[str, str]:
-    """(case, what it said) of the first case that fails, or ("", "")."""
-    lab = cases.Lab(qemu, elf, out)
-    for name in tries:
-        result = lab.run(name)
-        said = list(result.problems)
-        if name.startswith("measure:") and result.passed:
-            said += [f"fail {c['name']}: {c['old']} -> {c['new']} ({c['text']})" for c in report.compare(normal, result.metrics) if c["verdict"] == "fail"]
-        if said:
-            return name, " | ".join(said)
-    return "", ""
+class Bench:
+    """Runs a case on some kernel. What the unchanged kernel does is remembered: a case proves something about a
+    planted fault only if the unchanged kernel passes the very same case."""
+
+    def __init__(self, qemu: str, clean: Path):
+        self.qemu, self.clean = qemu, clean
+        self.known: dict[str, cases.Result] = {}
+
+    def run(self, folder: Path, name: str) -> cases.Result:
+        return cases.Lab(self.qemu, folder / "kernel" / "kernel.elf", folder / "out").run(name)
+
+    def unchanged(self, name: str) -> cases.Result:
+        if name not in self.known:
+            self.known[name] = self.run(self.clean, name)
+        return self.known[name]
+
+    def notice(self, folder: Path, tries: list[str]) -> tuple[str, str]:
+        """(case, what it said) of the first case that fails, or ("", "")."""
+        for name in tries:
+            result = self.run(folder, name)
+            said = list(result.problems)
+            if name.startswith("measure:") and result.passed:
+                said += [f"fail {c['name']}: {c['old']} -> {c['new']} ({c['text']})"
+                         for c in report.compare(self.unchanged(name).metrics, result.metrics) if c["verdict"] == "fail"]
+            if said:
+                return name, " | ".join(said)
+        return "", ""
 
 
 def main(words: list[str]) -> int:
@@ -107,30 +123,26 @@ def main(words: list[str]) -> int:
         return 2
     machine.SILENCE = 25
     chosen = [f for f in FAULTS if not words or any(w in f[0] for w in words)]
-    # First the unchanged kernel must pass every case used below. Otherwise a failure would prove nothing.
     clean = build()
-    missed = 0
+    bench, missed = Bench(qemu, clean), 0
     try:
-        lab, normal = cases.Lab(qemu, clean / "kernel" / "kernel.elf", clean / "out"), {}
-        for name in sorted({name for f in chosen for name in f[4]}):
-            result = lab.run(name)
-            if not result.passed:
-                print(f"the unchanged kernel fails {name}, so nothing below would mean anything: {result.problems}")
-                return 1
-            normal = result.metrics if name.startswith("measure:") else normal
-        print("the unchanged kernel passes every case used here", flush=True)
         for name, file, old, new, tries, reason in chosen:
             folder = build((file, old, new))
             try:
-                case, said = notice(qemu, folder / "kernel" / "kernel.elf", tries, folder / "out", normal)
+                case, said = bench.notice(folder, tries)
             finally:
                 shutil.rmtree(folder, ignore_errors=True)
-            verdict = "MISSED" if not case else "CAUGHT" if re.search(reason, said) else "WRONG REASON"
+            if not case:
+                verdict = "MISSED"
+            elif not re.search(reason, said):
+                verdict = "WRONG REASON"
+            else:
+                verdict = "CAUGHT" if bench.unchanged(case).passed else "PROVES NOTHING, the unchanged kernel fails too:"
             missed += verdict != "CAUGHT"
             print(f"{verdict} {name}" + (f" -> {case}: {said[:170]}" if case else ""), flush=True)
     finally:
         shutil.rmtree(clean, ignore_errors=True)
-    print(f"missed {missed} of {len(chosen)}")
+    print(f"missed {missed} of {len(chosen)}; the unchanged kernel passed {sum(r.passed for r in bench.known.values())} of {len(bench.known)} cases used as proof")
     return 1 if missed else 0
 
 

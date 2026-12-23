@@ -81,3 +81,10 @@ The last one plants more than thirty faults in a copy of the system, one at a ti
 - **A new kind of load**: a function and one line in `actions[]` in `kernel/lab.c`.
 - **A new kind of test**: a function with `(lab, seed)` and one line in `KINDS` in `lab/cases.py`. Faults go into `FAULTS` too.
 - **Proof that it is noticed**: one line in `FAULTS` in `lab/planted.py`.
+
+When Alpha 3.5 is merged, four things are left to do:
+
+1. Give `lab_work` a line in `kernel/perm_programs.h` (console, start programs, read and write files everywhere). Without it the program may only print.
+2. Call `perm_audit_pause(true)` before the books are opened in `kernel/lab.c`. The audit log writes to the disk by itself, and the count of free disk blocks would never match.
+3. Add the open connections and network buffers to `books[]`.
+4. Add kinds for lost, repeated and damaged packets, and for an audit log that was changed or cut short.

@@ -115,7 +115,7 @@ def main(argv=None) -> int:
         metrics=next((r.metrics for r in results if r.name.startswith("measure:") and r.passed), {}),
         cases=[asdict(r) for r in results])
     old_path = o.compare or previous(out)
-    old = json.loads(old_path.read_text(encoding="utf-8")) if old_path else None
+    old = json.loads(old_path.read_text(encoding="utf-8")) if old_path and record["metrics"] else None
     record["compared_with"] = dict(date=old["date"], version=old["version"], kernel=old["kernel"]) if old else None
     record["changes"] = report.compare(old["metrics"], record["metrics"]) if old else []
     worse = [c for c in record["changes"] if c["verdict"] == "fail"]
