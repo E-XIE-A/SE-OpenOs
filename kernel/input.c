@@ -85,16 +85,18 @@ void input_line(char *buf, size_t size) {   /* kernel console: one line without 
 }
 /* Pasted text can arrive faster than a program reads it. When the queue is full, the rest waits in QEMU
  * for up to 200 ms. If still nobody reads, it is dropped, because a Ctrl+C may be waiting behind it. */
+void input_poll(int (*next)(void)) {
+    static bool nobody_reads;
+    for (int c; (c = next()) >= 0;) {
+        if (queue_count < sizeof queue) nobody_reads = false;
+        for (int i = 0; i < 20 && !nobody_reads && queue_count == sizeof queue; i++) thread_sleep(1);
+        nobody_reads = queue_count == sizeof queue;
+        input_push((char)c);
+    }
+}
 static void serial_poller(void *arg) {
     (void)arg;
-    bool nobody_reads = false;
-    for (;; thread_sleep(1))
-        for (int c; (c = uart_getc()) >= 0;) {
-            if (queue_count < sizeof queue) nobody_reads = false;
-            for (int i = 0; i < 20 && !nobody_reads && queue_count == sizeof queue; i++) thread_sleep(1);
-            nobody_reads = queue_count == sizeof queue;
-            input_push((char)c);
-        }
+    for (;; thread_sleep(1)) input_poll(uart_getc);
 }
 void input_init(void) {
     if (thread_create("input", serial_poller, NULL) < 0) panic("cannot start the input thread");

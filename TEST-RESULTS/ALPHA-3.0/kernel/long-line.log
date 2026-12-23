@@ -19,5 +19,8 @@ openos> run cat
 after
 after
 Finished with status 0.
+openos> run spin
+^C
+Killed.
 openos> off
 Shutting down.

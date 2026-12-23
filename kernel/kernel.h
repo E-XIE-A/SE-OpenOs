@@ -181,6 +181,7 @@ void input_push(char c);                    /* any driver, any context */
 extern volatile bool input_stop;            /* Ctrl+C was typed at the kernel console; its commands clear it first */
 void input_foreground_changed(void);
 void input_line(char *buf, size_t size);
+void input_poll(int (*next)(void));         /* everything a device has now; next() gives -1 when it has no more */
 
 /* log.c */
 void klog(const char *fmt, ...) __attribute__((format(printf, 1, 2)));

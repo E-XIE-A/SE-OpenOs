@@ -27,12 +27,12 @@ PASS: memory: the kernel has left the low addresses
 PASS: memory: stack guard pages are unmapped
 PASS: memory: unmap, remap and permission changes take effect at once
 PASS: isolation: the kernel itself cannot touch user memory by accident
-      half a second: 50 ticks, 50 interrupts
+      half a second: 49 ticks, 49 interrupts
 PASS: timer: 100 Hz clock is within 2 percent
 PASS: timer: ticks come from repeated interrupts
 PASS: timer: sleeping 10 ticks wakes on time
 PASS: threads: two that never yield both make progress
-      yielding just before each tick: 240 ms, the other thread: 358 ms
+      yielding just before each tick: 245 ms, the other thread: 351 ms
 PASS: threads: yielding just before the tick does not starve others
 PASS: threads: a kill just before a sleep is not lost
 PASS: threads: registers survive preemption
