@@ -60,8 +60,9 @@ run hello world
 run counter &
 ps
 run spin            (stop it with Ctrl+C)
-run probe read-kernel
 run sh              (then: echo hello | upper)
+run /apps/clock     (from the disk, needs a screen)
+run probe read-kernel
 ```
 
 The last one attacks the kernel. It is stopped, and the kernel keeps running.
@@ -70,7 +71,7 @@ To add a program, write `kernel/user/NAME.c`, add NAME to `PROGRAMS` in the Make
 
 | Call | Does |
 | --- | --- |
-| `exit`, `getpid`, `yield`, `sleep`, `ticks` | Basics |
+| `exit`, `getpid`, `yield`, `sleep`, `ticks`, `time` | Basics |
 | `write` | Prints to the console |
 | `spawn`, `wait`, `kill` | Start a program, collect its status, stop it (own children only) |
 | `map`, `unmap` | Get and release memory |
@@ -116,6 +117,7 @@ Storage tests: `python3 -m pytest tests/test_storage.py` on the host, `python3 t
 | --- | --- |
 | `0x08000000` | Interrupt controller |
 | `0x09000000` | PL011 serial port |
+| `0x09010000` | PL031 clock, UTC |
 | `0x0a000000` | Virtio devices, including the disk |
 | `0x40000000` | Start of RAM; QEMU puts the device tree here (mapped read-only) |
 | `0x40200000` | Kernel: code (read-only), constants (read-only), data (no-execute) |
@@ -125,4 +127,4 @@ The kernel sees all of this at its physical address plus `0xfffffff000000000`. E
 
 ## Limits
 
-One CPU, first RAM bank only, at most 4 GiB. Up to 16 processes with one thread and 4 MiB each. Programs are built into the kernel and cannot use floating point. There is no network, no file permissions or dates, and one disk. Programs cannot be started from the disk. Cache maintenance has only been exercised in QEMU, which does not model caches.
+One CPU, first RAM bank only, at most 4 GiB. Up to 16 processes with one thread and 4 MiB each. Programs cannot use floating point; one from the disk may be up to 1 MiB. There is no network, no file permissions or dates, and one disk. Cache maintenance has only been exercised in QEMU, which does not model caches.
