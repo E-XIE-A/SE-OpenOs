@@ -309,11 +309,11 @@ def scenarios(suite: list[str], clean: list[str], fault: list[str]) -> list[dict
             ("serial", "version\r"), ("wait", "SE OpenOS Alpha"), shows("SE OpenOS Alpha"), frame,
             ("keys", "off\n")], want=on + ["Shutting down"], forbid=clean),
         screen("screen-scrollback", steps=[
-            ("wait", "openos> "), ("keys", "help\n"), ("wait", "shut down"), ("keys", "help\n"), ("wait", "shut down"),
-            ("keys", "help\n"), ("wait", "shut down"), ("keys", "help\n"), ("wait", "shut down"),
-            shows(r"df        disk space\nopenos>$"), ("keys", ["PgUp", "PgUp"]), shows("SE OpenOS generic AArch64 kernel"),
-            ("keys", ["PgDn", "PgDn"]), shows(r"df        disk space\nopenos>$"), ("keys", ["PgUp"]), shows("Type 'help'"),
-            ("keys", "o"), shows(r"disk space\nopenos> o$"), ("keys", "ff\n")], want=["Shutting down"], forbid=clean),
+            ("wait", "openos> "), ("keys", "version\nversion\nversion\n"),       # with three times help: a little over two screens of text
+            ("keys", "help\n"), ("wait", "shut down"), ("keys", "help\n"), ("wait", "shut down"), ("keys", "help\n"), ("wait", "shut down"),
+            shows(r"net       network address and connections\nopenos>$"), ("keys", ["PgUp", "PgUp"]), shows("SE OpenOS generic AArch64 kernel"),
+            ("keys", ["PgDn", "PgDn"]), shows(r"net       network address and connections\nopenos>$"), ("keys", ["PgUp"]), shows("Type 'help'"),
+            ("keys", "o"), shows(r"connections\nopenos> o$"), ("keys", "ff\n")], want=["Shutting down"], forbid=clean),
         screen("screen-panic", "test=panic", steps=[
             ("wait", "System halted"), stopped, shows("(?m)^KERNEL PANIC: requested by the test runner$"), ("keys", "x")]),
         screen("screen-fault", steps=[

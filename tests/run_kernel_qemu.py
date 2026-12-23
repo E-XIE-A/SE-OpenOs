@@ -281,6 +281,21 @@ def every_cut(qemu, elf, step) -> int:
     return 1 if bad else 0
 
 
+def prepare(disk: Path) -> None:
+    """Make the disk, or give an older one the programs of this version: the kernel starts no others."""
+    if not disk.exists():
+        new_disk.image(16).save(disk)
+        print(f"Made a new 16 MB disk: {disk}")
+        return
+    sys.path.insert(0, str(ROOT))
+    from app import disks
+    try:
+        if changed := disks.refresh(disk):
+            print(f"Replaced {len(changed)} programs on {disk.name}: they came from another version. Nothing else on it was changed.")
+    except disks.DiskError as error:
+        print(error)                                # start anyway: the kernel knows what to do with a damaged disk
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--interactive", action="store_true", help="open the kernel console")
@@ -299,9 +314,9 @@ def main() -> int:
         return 2
     if opts.screen or opts.interactive:
         disk = None if opts.no_disk else (opts.disk or ROOT / "disk.img").resolve()
-        if disk and not disk.exists():
-            new_disk.image(16).save(disk)
-            print(f"Made a new 16 MB disk: {disk}")
+        if disk:
+            prepare(disk)
+        sys.stdout.flush()                          # before QEMU writes to the same place
     # Programs in the guest can reach what this computer can reach, its own services (as 10.0.2.2)
     # included. Nothing can reach the guest: no port is forwarded.
     net = () if opts.no_net else net_scenarios.USER_NETWORK

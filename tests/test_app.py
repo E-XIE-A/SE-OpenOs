@@ -15,6 +15,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 NEW = [("apps", True, 4096), ("bin", True, 4096), ("home", True, 4096)]         # what every new disk starts with, see tools/new_disk.py
+USED = sorted([*NEW, ("audit", True, 4096)])              # and after the first start: the kernel keeps its audit log there
 from app import checks, disks, host, machine  # noqa: E402
 import manifest  # noqa: E402  (tools/, put on the path by app.checks)
 
@@ -269,6 +270,100 @@ def test_any_bytes_as_a_disk_give_a_plain_message(store):
                 assert str(error).endswith(".")
 
 
+# ---- a disk from an older version ----
+def older(path, full=False):
+    """A disk as another version left it: one other program, no /apps, and files of the user. Returns its bytes."""
+    image = disks.sefs.Image.create(16 << 20)
+    for name, content in (("/bin", None), ("/bin/ls", b"from another version"), ("/bin/mine", b"my own program"), ("/home", None),
+                          ("/home/letter", b"Dear reader\n" * 5000)):
+        image.mkdir(name) if content is None else image.write(name, content)
+    while full and (free := sum(not image.used(block) for block in range(image.blocks))) > 40:
+        image.write(f"/home/big{free}", bytes(min(disks.sefs.MAX_SIZE, (free - 30) * disks.sefs.BLOCK)))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    image.save(path)
+    return path.read_bytes()
+
+
+def current(path):
+    """It has every program of this version, and the user's files are as they were."""
+    image = disks.sefs.Image.load(path)
+    return image.check() == ([], []) and all(image.read(name) == content for name, content in disks.new_disk.programs().items()) \
+        and image.read("/bin/mine") == b"my own program" and image.read("/home/letter") == b"Dear reader\n" * 5000
+
+
+def test_an_older_disk_gets_the_programs_of_this_version(store):
+    older(store.path("Old"))
+    assert sorted(store.refresh("Old")) == sorted(disks.new_disk.programs()) and current(store.path("Old"))
+    was = store.path("Old").stat()
+    assert store.refresh("Old") == [] and store.path("Old").stat() == was               # nothing to do: nothing is written
+    store.create("New", 16)
+    assert store.refresh("New") == [] and not list(store.home.rglob("*.partial"))
+
+
+@pytest.mark.parametrize("moment, done", [
+    ("disks.os.fsync = lambda file: os._exit(9)", False),
+    ("disks.os.replace = lambda a, b: os._exit(9)", False),
+    ("real = disks.os.replace; disks.os.replace = lambda a, b: (real(a, b), os._exit(9))", True)])
+def test_a_crash_while_programs_are_replaced_leaves_a_whole_disk(store, home, moment, done):
+    before = older(store.path("Old"))
+    result = python(f"""
+        import os
+        from pathlib import Path
+        from app import disks
+        {moment}
+        disks.Disks(Path(sys.argv[1])).refresh("Old")
+        """, home)
+    assert result.returncode == 9, result.stderr[-300:]
+    assert current(store.path("Old")) if done else store.path("Old").read_bytes() == before
+    store.clean_up()
+    store.refresh("Old")
+    assert current(store.path("Old"))
+
+
+def test_a_disk_that_cannot_get_the_programs_is_left_as_it_is(store, monkeypatch):
+    path = store.path("Old")
+    # Damaged, or not a disk at all: refused, and the app does not start it.
+    image = disks.sefs.Image(bytearray(older(path)))
+    image.add_entry(disks.sefs.ROOT, "home", image.new_inode(disks.sefs.FILE, b""))
+    image.save(path)
+    before = path.read_bytes()
+    with pytest.raises(disks.DiskDamaged, match="is damaged"):
+        store.refresh("Old")
+    assert path.read_bytes() == before
+    path.write_bytes(b"x" * 70000)
+    with pytest.raises(disks.DiskError, match="cannot be used"):
+        store.refresh("Old")
+    assert path.read_bytes() == b"x" * 70000
+    # Whole, but there is no room: on the disk itself, then on this computer. It can still be used.
+    before = older(path, full=True)
+    with pytest.raises(disks.NotRefreshed, match="could not be replaced"):
+        store.refresh("Old")
+    assert path.read_bytes() == before and store.check("Old").problems == []
+    before = older(path)
+    monkeypatch.setattr(disks.shutil, "disk_usage", lambda p: shutil._ntuple_diskusage(1 << 40, 0, 5 << 20))
+    with pytest.raises(disks.NotRefreshed, match="only 5 MB is free"):
+        store.refresh("Old")
+    assert path.read_bytes() == before
+
+
+@needs_qemu
+@linux
+def test_the_runner_brings_an_older_disk_up_to_date(tmp_path):
+    def run(disk):                                  # the first characters are lost while the serial port is switched on
+        return subprocess.run([sys.executable, str(ROOT / "tests" / "run_kernel_qemu.py"), "--interactive", "--no-net", "--disk", str(disk)],
+                              input="\n\nrun /bin/ls /home\noff\n", capture_output=True, text=True, timeout=120).stdout
+    path = tmp_path / "old disk.img"
+    older(path)
+    said = run(path)
+    assert "Replaced" in said and "letter" in said and "Shutting down" in said and current(path), said[-800:]
+    assert "Replaced" not in run(path)
+    image = disks.sefs.Image(bytearray(older(path)))
+    image.add_entry(disks.sefs.ROOT, "home", image.new_inode(disks.sefs.FILE, b""))
+    image.save(path)
+    said = run(path)
+    assert "is damaged" in said and "Shutting down" in said and disks.sefs.Image.load(path).read("/bin/ls") == b"from another version", said[-800:]
+
+
 def test_damaged_backup_is_not_restored(store):
     store.create("d", 16)
     saved = store.backup("d")
@@ -437,7 +532,7 @@ def test_disk_held_by_another_program_is_left_alone(store, home, tmp_path):
         assert holder.stdout.readline().strip() == "held"
         assert store.busy("d")
         for job in (lambda: store.check("d"), lambda: store.backup("d"), lambda: store.files("d"), lambda: store.copy_in("d", tmp_path / "n", "/n"),
-                    lambda: store.restore(saved, "d", overwrite=True)):
+                    lambda: store.restore(saved, "d", overwrite=True), lambda: store.refresh("d")):
             with pytest.raises(disks.DiskBusy):
                 job()
         assert "In use" in checks.check_disks(store)[0].detail and len(store.backups()) == 1
@@ -457,7 +552,7 @@ def test_disk_opened_the_way_qemu_opens_it_on_windows(store, tmp_path):
     handle = kernel.CreateFileW(str(store.path("d")), 0xC0000000, 1, None, 3, 0, None)      # read and write; others may only read
     try:
         assert handle not in (None, ctypes.c_void_p(-1).value)
-        for job in (lambda: store.check("d"), lambda: store.backup("d"), lambda: store.copy_in("d", tmp_path / "n", "/n")):
+        for job in (lambda: store.check("d"), lambda: store.backup("d"), lambda: store.copy_in("d", tmp_path / "n", "/n"), lambda: store.refresh("d")):
             with pytest.raises(disks.DiskBusy):
                 job()
     finally:
@@ -503,14 +598,14 @@ def test_start_use_and_shut_down(pc, store, home):
     pc._type(b"rm /hello")                          # half a line; shutting down must not run it
     assert pc.stop(30) and not pc.running
     assert pc.ending() == ("SE OpenOS shut down.", False)
-    assert store.files("My disk") == [*NEW, ("hello", False, 13)] and store.check("My disk").problems == []
+    assert store.files("My disk") == [*USED, ("hello", False, 13)] and store.check("My disk").problems == []
     assert "Shutting down" in (home / "logs" / "last-run.log").read_text()
     pc.start(QEMU, KERNEL, machine.TEXT, 128, disk)
     wait(lambda: pc.ready)
     assert "Shutting down" not in pc.text
     pc._type(b"write /half x")                      # the same at the first prompt
     assert pc.stop(30)
-    assert store.files("My disk") == [*NEW, ("hello", False, 13)]
+    assert store.files("My disk") == [*USED, ("hello", False, 13)]
     pc.start(QEMU, KERNEL, machine.TEXT, 128, None)
     wait(lambda: pc.ready)
     assert "[ok] disk" not in pc.text
@@ -620,6 +715,23 @@ def test_qemu_gets_only_short_plain_paths(store, home):
         line = machine.command("qemu", mode, 512, disk)
         assert all(part.isascii() for part in line) and "file=disks/My disk.img" in " ".join(line)
         assert "none" == line[line.index("-nic") + 1] and ("-display" in line) == (mode == machine.TEXT)
+
+
+def test_the_network_can_be_switched_off(pc):
+    """On, programs reach out and nothing reaches in. Off, there is no network device at all."""
+    for mode in (machine.WINDOW, machine.TEXT):
+        on, off = (machine.command("qemu", mode, 512, None, network=n) for n in (True, False))
+        assert machine.command("qemu", mode, 512, None) == on and sorted(on) == sorted(off + machine.NETWORK)
+        assert "virtio-rng-device" in off and "fwd" not in " ".join(on) and not any("net" in part for part in off)
+
+
+@linux
+def test_a_qemu_without_a_network_says_what_to_do(pc, tmp_path):
+    said = "qemu: -netdev user,id=net0: network backend 'user' is not compiled into this binary"
+    pc.start(fake_qemu(tmp_path, f'echo "{said}"; exit 1'), KERNEL)
+    wait(lambda: not pc.running)
+    pc.kill()
+    assert pc.ending() == ("This QEMU cannot give SE OpenOS a network. Switch Network off and start again.", True)
 
 
 def test_typing_that_the_kernel_cannot_read_is_refused(pc):
