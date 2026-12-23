@@ -246,7 +246,7 @@ def run_screen(qemu, s, elf, base_command, version, timeout=90):
             except (OSError, ValueError):
                 pass
         try:
-            code = proc.wait(timeout=0.1 if problems else 20)
+            code = proc.wait(timeout=0.1 if problems else 20 if s["steps"] else timeout)
             if code:
                 problems.append(f"QEMU exited with status {code}")
         except subprocess.TimeoutExpired:
