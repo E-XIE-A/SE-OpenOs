@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import sefs  # noqa: E402
 
-BIN = ROOT / "kernel" / "bin"                       # built by "make" in kernel/
+FOLDERS = ("apps", "bin")                           # from kernel/, built by "make" there: programs with a window, and commands
 WELCOME = b"This file is on the disk of SE OpenOS.\nChange it, then press Ctrl+S.\n"
 
 
@@ -20,14 +20,16 @@ class NotBuilt(Exception):
 
 
 def image(size_mb: int, files=(), starter: bool = True) -> sefs.Image:
-    """A new disk with every program in /bin. files: more (path, contents), or (path, None) for a folder."""
-    programs = sorted(p for p in BIN.iterdir() if p.is_file()) if BIN.is_dir() else []
-    if not programs:
-        raise NotBuilt("The programs for the disk are missing: run make in kernel/, or use the release ZIP.")
+    """A new disk with every program in /apps and /bin. files: more (path, contents), or (path, None) for a folder."""
     disk = sefs.Image.create(size_mb << 20)
-    disk.mkdir("/bin")
-    for program in programs:
-        disk.write(f"/bin/{program.name}", program.read_bytes())
+    for name in FOLDERS:
+        folder = ROOT / "kernel" / name
+        programs = sorted(p for p in folder.iterdir() if p.is_file()) if folder.is_dir() else []
+        if not programs:
+            raise NotBuilt("The programs for the disk are missing: run make in kernel/, or use the release ZIP.")
+        disk.mkdir(f"/{name}")
+        for program in programs:
+            disk.write(f"/{name}/{program.name}", program.read_bytes())
     if starter:
         disk.mkdir("/home")
         disk.write("/home/welcome", WELCOME)

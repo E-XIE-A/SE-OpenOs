@@ -40,8 +40,15 @@ static bool show(struct app *a) {
     return sys_app_draw(a->window, &p) == 0;
 }
 static int64_t started[12];
+/* The commands in /bin print text, so they get a terminal. Programs with a window are kept in /apps. */
+static bool is_command(const char *path) {
+    static const char bin[] = "/bin/";
+    int i = 0;
+    while (bin[i] && path[i] == bin[i]) i++;
+    return !bin[i];
+}
 int64_t app_start(const char *program, const char *arg) {
-    int64_t pid = sys_spawn(program, arg);
+    int64_t pid = is_command(program) ? sys_spawn("terminal", program) : sys_spawn(program, arg);
     for (int i = 0; pid > 0 && i < 12; i++) if (!started[i]) { started[i] = pid; break; }
     return pid;
 }

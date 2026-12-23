@@ -1,16 +1,29 @@
-/* The launcher: type a few letters, press Enter. Programs in /bin on the disk are listed too. */
+/* The launcher: type a few letters, press Enter. Programs on the disk are listed too: those with a
+ * window from /apps, and the commands from /bin, which open in a terminal. */
 #include "app.h"
 struct item { char name[PATH_MAX], what[48]; };
-static struct item all[40];
-static int total, shown[40], count;
+#define MOST 80
+static struct item all[MOST];
+static int total, shown[MOST], count;
 static struct app a;
 static struct app_field field;
 static struct app_list list;
 
 static void add(const char *name, const char *what) {
-    if (total == 40) return;
+    if (total == MOST) return;
     app_copy(all[total].name, name, sizeof all[0].name);
     app_copy(all[total++].what, what, sizeof all[0].what);
+}
+static void add_folder(const char *folder, const char *what) {
+    struct dirent d;
+    int n = app_length(folder);
+    for (uint64_t i = 0; sys_list(folder, i, &d) == 1; i++) {
+        char path[PATH_MAX];
+        app_copy(path, folder, sizeof path);
+        path[n] = '/';
+        app_copy(path + n + 1, d.name, sizeof path - (size_t)n - 1);
+        if (d.type == FILE_REGULAR) add(path, what);
+    }
 }
 static bool contains(const char *in, const char *part) {
     for (;; in++) {
@@ -37,7 +50,7 @@ static void row(struct app *app, int i, struct rect r, uint32_t ink) {
 /* The window goes first, so that the new one never has to share the screen with it. */
 static void start(const char *name) {
     app_shut(&a);
-    int64_t pid = sys_spawn(name, "");
+    int64_t pid = app_start(name, "");
     if (pid >= 0) return;
     struct app_str s = {0};
     app_add(&s, app_reason(pid));
@@ -54,12 +67,8 @@ int main(const char *arg, uint64_t leftovers) {
     add("monitor", "running programs, memory and cpu");
     add("settings", "accent colour, clock, pointer speed");
     add("notices", "messages from programs and the system");
-    struct dirent d;
-    for (uint64_t i = 0; sys_list("/bin", i, &d) == 1; i++) {
-        char path[PATH_MAX] = "/bin/";
-        app_copy(path + 5, d.name, sizeof path - 5);
-        if (d.type == FILE_REGULAR) add(path, "from the disk");
-    }
+    add_folder("/apps", "from the disk");
+    add_folder("/bin", "a command, in a terminal");
     if (!app_open(&a, "launcher", 520, 404, APP_CENTRED)) return 1;
     app_field_set(&field, "");
     filter();

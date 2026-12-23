@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-NEW = [("bin", True, 4096), ("home", True, 4096)]         # what every new disk starts with, see tools/new_disk.py
+NEW = [("apps", True, 4096), ("bin", True, 4096), ("home", True, 4096)]         # what every new disk starts with, see tools/new_disk.py
 from app import checks, disks, host, machine  # noqa: E402
 import manifest  # noqa: E402  (tools/, put on the path by app.checks)
 

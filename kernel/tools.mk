@@ -5,9 +5,9 @@ TOOL_LIB = $(wildcard user/lib/*.h) user/openos.h syscall.h
 TOOL_LINK = $(LD_LLD) -T user/lib/tool.ld -nostdlib -s -z max-page-size=64
 
 all: tools
-tools: $(TOOLS:%=bin/%) bin/clock
-bin/clock: user/app_clock.elf
-	@mkdir -p bin
+tools: $(TOOLS:%=bin/%) apps/clock
+apps/%: user/app_%.elf             # programs with a window, for /apps on the disk
+	@mkdir -p apps
 	cp $< $@
 user/bin/%.o: user/bin/%.c user/bin/copy.h user/bin/game.h $(TOOL_LIB)
 	$(CLANG) $(TOOL_CFLAGS) -c $< -o $@
@@ -23,6 +23,6 @@ $(TOOL_USERS:%=user/%.elf): user/%.elf: user/%.o user/start.o user/lib/mem.o use
 
 clean: clean-tools
 clean-tools:
-	rm -f user/bin/*.o user/lib/*.o $(TOOLS:%=bin/%) bin/clock
+	rm -f user/bin/*.o user/lib/*.o $(TOOLS:%=bin/%) apps/clock
 .PHONY: tools clean-tools
 .PRECIOUS: user/bin/%.o user/lib/%.o

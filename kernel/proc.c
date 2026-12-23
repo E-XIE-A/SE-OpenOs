@@ -19,6 +19,7 @@ struct process {
     bool shell;                             /* gives every child its own job */
     int pipes;
     char label[NAME_MAX];                   /* the name of a program from the disk */
+    bool built_in;                          /* part of the kernel's image, so its name can be trusted */
     uint64_t started;
 };
 struct program { const char *name; const uint8_t *start, *end; };
@@ -133,7 +134,8 @@ int proc_spawn_io(const char *name, const char *arg, uint64_t parent, uint64_t i
         p->tree = self ? self->tree : p->pid;
         p->job = self && !self->shell ? self->job : p->pid;
         p->outer = !self ? 0 : self->shell ? self->job : self->outer;
-        if (prog == &loaded) {
+        p->built_in = prog != &loaded;
+        if (!p->built_in) {
             for (int i = 0; i < NAME_MAX - 1 && loaded.name[i]; i++) p->label[i] = loaded.name[i];
             p->name = p->label;
         }
@@ -179,7 +181,7 @@ bool app_builtin(const char *name, struct app_image *out) {
 uint64_t app_process_pid(const struct process *p) { return p->pid; }
 uint64_t app_process_started(const struct process *p) { return p->started; }
 const char *app_process_name(const struct process *p) { return p->name; }
-bool app_process_is(const struct process *p, const char *name) { return p->name != p->label && streq(p->name, name); }
+bool app_process_is(const struct process *p, const char *name) { return p->built_in && streq(p->name, name); }
 
 static void proc_exit(int status) __attribute__((noreturn));
 static void proc_exit(int status) {

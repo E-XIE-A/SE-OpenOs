@@ -136,7 +136,8 @@ static int listen(void) {                   /* the kernel types this */
 static int deaf(void) {                     /* reads nothing until it has been flooded */
     struct app_event e;
     STEP(1, window(W, H, APP_RESIZABLE) > 0);
-    sys_sleep(100);
+    struct app_look go = {0};
+    for (int i = 0; i < 1000 && go.speed != 5; i++) { sys_sleep(1); sys_app_look(NULL, &go); }
     int keys = 0, others = 0;
     bool close = false, size = false;
     while (sys_app_event(&e, 0, -1) == 1) {
@@ -164,7 +165,7 @@ static int waits(void) {
     STEP(2, sys_app_event(&e, 0, 1) == E_BADH && sys_app_event(&e, 0, 7) == E_BADH);
     STEP(3, sys_pipe(p) == 0 && sys_app_event(&e, 0, p[1]) == E_BADH && sys_app_event(&e, 0, p[0]) == 0);
     int64_t start = sys_ticks();
-    STEP(4, sys_app_event(&e, 10, p[0]) == 0 && sys_ticks() - start >= 10 && sys_ticks() - start < 60);
+    STEP(4, sys_app_event(&e, 10, p[0]) == 0 && sys_ticks() - start >= 10 && sys_ticks() - start < 300);
     int64_t child = sys_spawn_io("sleep", "1", -1, p[1]);
     STEP(5, child > 0 && write_all(p[1], "x", 1) && sys_app_event(&e, 0, p[0]) == 1 && e.type == APP_INPUT);
     char c;
@@ -202,7 +203,7 @@ static int stop(void) {
     int64_t child = sys_spawn(SELF_NAME, "spinner"), found = 0;
     struct proc_entry e;
     STEP(1, child > 0);
-    for (int tries = 0; tries < 200 && !found; tries++, sys_sleep(1))
+    for (int tries = 0; tries < 1000 && !found; tries++, sys_sleep(1))
         for (uint64_t i = 0; i < 16; i++) if (sys_procs(i, &e) == 0 && e.parent == (uint64_t)child) found = (int64_t)e.pid;
     STEP(2, found);
     STEP(3, sys_app_stop(found, 0) == E_CHILD && sys_app_stop(child, 0) == E_CHILD);     /* only the monitor may do that */

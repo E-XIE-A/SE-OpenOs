@@ -19,7 +19,7 @@ PROGRAMS = hello counter spin probe \
 APPS = launcher terminal files editor monitor settings notices apptest
 APP_ELFS = $(APPS:%=user/app_%.elf)
 APP_LIB = user/start.o user/applib.o user/app_gfx.o user/app_font.o
-# Not built into the kernel: an example of a program with a window that is loaded from the disk (bin/clock).
+# Not built into the kernel: an example of a program with a window that is loaded from the disk (apps/clock).
 DISK_ELFS = user/app_clock.elf
 USER_ELFS = $(PROGRAMS:%=user/%.elf)
 

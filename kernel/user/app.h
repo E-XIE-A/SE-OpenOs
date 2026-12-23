@@ -76,7 +76,7 @@ void app_line(struct app *a, int y);        /* a thin line across the window */
 void app_box(struct app *a, struct rect r, uint32_t edge, uint32_t fill);
 
 /* ---- starting other programs ---- */
-int64_t app_start(const char *program, const char *arg);        /* pid or error; app_next collects it when it ends */
+int64_t app_start(const char *program, const char *arg);        /* pid or error; app_next collects it when it ends. A command in /bin opens in a terminal, without arg */
 
 /* ---- text and files ---- */
 struct app_str { char s[160]; int n; };

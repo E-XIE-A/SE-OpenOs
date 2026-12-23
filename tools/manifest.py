@@ -20,7 +20,7 @@ class ManifestError(Exception):
 
 def covered(root: Path) -> list[str]:
     apps = sorted(p.relative_to(root).as_posix() for p in (root / "app").glob("*.py"))
-    programs = sorted(p.relative_to(root).as_posix() for p in (root / "kernel" / "bin").glob("*"))
+    programs = sorted(p.relative_to(root).as_posix() for folder in ("apps", "bin") for p in (root / "kernel" / folder).glob("*"))
     return ["VERSION", KERNEL, *programs, "tools/manifest.py", "tools/new_disk.py", "tools/sefs.py", "tools/version.py", "windows/SE-OpenOS.bat", *apps]
 
 
