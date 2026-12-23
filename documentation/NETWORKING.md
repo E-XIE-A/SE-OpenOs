@@ -18,7 +18,7 @@ run serve 8080 &                     files under /www, or a built-in page
 run netstat
 ```
 
-In the shell, a web address can have up to 255 characters. A line at the `openos>` prompt holds 63.
+A typed line holds 255 characters in the shell and 63 at the `openos>` prompt, with the command.
 
 ## Who can reach whom
 

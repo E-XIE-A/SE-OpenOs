@@ -741,10 +741,10 @@ def scenarios(scenario, suite, forbid, formatted) -> list[dict]:
                        r"(usage: fetch http(?s:.*)){2}", r"10\.0\.2\.99: no answer\n0 of 1 answered", r"\| wc\n\d+ \d+ 100000\n", r"address 10\.0\.2\.15", "Shutting down"]),
         scenario("net-odd-answers", net=slirp(), forbid=forbid,
                  send=[f"run fetch http://{here}:{{ODD}}/{kind}" for kind in ("short", "noise", "empty", "endless", "long", "chunks", "plain", "length")]
-                 + ["run sh", f"fetch http://{here}:{{ODD}}/noise?" + "x" * 225, "exit 0", "off"],         # the longest that fits in an argument
+                 + ["run sh", f"fetch http://{here}:{{ODD}}/noise?" + "x" * 220, "exit 0", "off"],         # as long as a typed line can be
                  want=["only thisfetch: 10.0.2.2: the file is incomplete", "this is not an HTTP answer|endless header", "ends inside its header", "endless header", r"/long\nfourFinished with status 0",
                        "encoding we do not know", r"no length, bare line ends\nFinished with status 0", "impossible length",
-                       r"x{225}\nfetch: 10\.0\.2\.2: the answer ends inside its header"]),
+                       r"x{220}\nfetch: 10\.0\.2\.2: the answer ends inside its header"]),
         scenario("net-large", net=slirp(), forbid=forbid, send=[f"run nettest get {here} {{GET}} {len(BIG)}", f"run nettest put {here} {{PUT}} {len(BIG)}", "off"],
                  want=[f"got {len(BIG)} bytes, all right", f"partner says: OK {len(BIG)} bytes"]),
         scenario("net-many", net=slirp(), forbid=forbid, send=[f"run nettest many {here} {{MANY}} 300", f"run nettest udp-out {here} {{UDP}} 100", "mem", "off"],
