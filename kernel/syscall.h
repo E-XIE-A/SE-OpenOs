@@ -71,7 +71,7 @@ struct file_stat { uint64_t size; uint32_t type, id; };
 #define IO_MAX    4096
 #define LOG_TEXT  80
 #define NAME_MAX  16
-#define ARG_MAX   64
+#define ARG_MAX   256                       /* room for a path */
 #define USER_PAGE 16384UL
 
 struct proc_info {

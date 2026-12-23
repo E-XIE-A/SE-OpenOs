@@ -22,6 +22,7 @@ import screen_qemu
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 import storage_scenarios  # noqa: E402
+import tool_scenarios  # noqa: E402
 ELF = ROOT / "kernel" / "kernel.elf"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 PROMPT = b"openos> "
@@ -90,6 +91,7 @@ SCENARIOS = [
     scenario("console-crash", send=["crash"], want=FAULT + ["write at 0x0000000000000008"]),
 ] + screen_qemu.scenarios(SUITE, CLEAN, FAULT)
 SCENARIOS += storage_scenarios.scenarios(scenario, SUITE, CLEAN)
+SCENARIOS += tool_scenarios.scenarios(scenario, CLEAN)
 # Everything at once: typed on the virtual keyboard, shown on the screen, kept on the disk.
 WHOLE = screen_qemu.screen("whole-system", steps=[
     ("wait", "openos> "), ("keys", "mkdir /home\n"), ("wait", "openos> "), ("keys", "write /home/note it works\n"), ("wait", "openos> "),
@@ -126,6 +128,10 @@ def command(qemu, cpu="cortex-a76", ram="512M", cpus=4, args="", elf=ELF, machin
 
 
 def run(qemu, s, elf=ELF, timeout=90):
+    if s.get("programs"):
+        elf = tool_scenarios.kernel_with_programs(qemu, elf, boot, scenario)
+        if not elf:
+            return dict(name=s["name"], passed=True, skipped=True, problems=["skipped: " + tool_scenarios.NEEDS], seconds=0), ""
     if "steps" in s:
         with tempfile.TemporaryDirectory() as folder:
             disk = Path(folder) / "test.img" if s.get("disk") else None
@@ -241,7 +247,7 @@ def main() -> int:
     if opts.screen or opts.interactive:
         disk = None if opts.no_disk else (opts.disk or ROOT / "disk.img").resolve()
         if disk and not disk.exists():
-            storage_scenarios.formatted(16)(disk)
+            tool_scenarios.with_programs(16)(disk)
             print(f"Made a new 16 MB disk: {disk}")
     if opts.screen:
         cmd = command(qemu, elf=opts.elf, disk=disk) + screen_qemu.DEVICES + ["-name", "SE OpenOS"]
@@ -261,15 +267,16 @@ def main() -> int:
         result, text = run(qemu, s, opts.elf)
         (opts.output / f"{s['name']}.log").write_text(text, encoding="utf-8")
         results.append(result)
-        print(f"{'PASS' if result['passed'] else 'FAIL'}: {s['name']} ({result['seconds']}s)", flush=True)
+        print(f"{'SKIP' if result.get('skipped') else 'PASS' if result['passed'] else 'FAIL'}: {s['name']} ({result['seconds']}s)", flush=True)
         for problem in result["problems"]:
             print(f"      {problem}")
-    good = sum(r["passed"] for r in results)
+    skipped = sum(r.get("skipped", False) for r in results)
+    good = sum(r["passed"] for r in results) - skipped
     qemu_version = subprocess.run([qemu, "--version"], capture_output=True, text=True).stdout.splitlines()[0]
     (opts.output / "summary.json").write_text(json.dumps(
-        dict(version=VERSION, qemu=qemu_version, passed=good, total=len(results), results=results), indent=2) + "\n", encoding="utf-8")
-    print(f"KERNEL QEMU: {good}/{len(results)} scenarios passed")
-    return 0 if good == len(results) else 1
+        dict(version=VERSION, qemu=qemu_version, passed=good, skipped=skipped, total=len(results), results=results), indent=2) + "\n", encoding="utf-8")
+    print(f"KERNEL QEMU: {good}/{len(results)} scenarios passed" + (f", {skipped} skipped" if skipped else ""))
+    return 0 if good + skipped == len(results) else 1
 
 
 if __name__ == "__main__":

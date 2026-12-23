@@ -5,6 +5,8 @@
   sefs.py ls    IMG [PATH]              list a directory
   sefs.py get   IMG PATH [HOSTFILE]     copy a file out (default: to the screen)
   sefs.py put   IMG HOSTFILE PATH       copy a file in, replacing an existing one
+  sefs.py putdir IMG HOSTDIR PATH       copy a folder in; other files that are there stay
+                                        (new programs: sefs.py putdir disk.img kernel/bin /bin)
   sefs.py check IMG                     look for damage; changes nothing
 
 Do not change an image while QEMU is using it.
@@ -364,13 +366,22 @@ class Image:
         return problems, notes
 
 
+def make_folder(image: Image, path: str) -> None:
+    """Makes a directory unless it is already there."""
+    *_, old = image.lookup(path)
+    if not old:
+        image.mkdir(path)
+    elif image.inode(old)[0] != DIRECTORY:
+        raise SefsError(f"{path}: is a file")
+
+
 def add_folder(image: Image, folder: Path, path: str = "") -> None:
     for item in sorted(folder.iterdir()):
         target = f"{path}/{item.name}"
         if item.is_symlink():
             print(f"skipped link {item}", file=sys.stderr)
         elif item.is_dir():
-            image.mkdir(target)
+            make_folder(image, target)
             add_folder(image, item, target)
         elif item.is_file():
             image.write(target, item.read_bytes())
@@ -380,7 +391,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     for name, *args in (("mkfs", "size_mb", "hostdir?"), ("ls", "path?"), ("get", "path", "hostfile?"),
-                        ("put", "hostfile", "path"), ("check",)):
+                        ("put", "hostfile", "path"), ("putdir", "hostdir", "path"), ("check",)):
         p = sub.add_parser(name)
         p.add_argument("img")
         for arg in args:
@@ -407,6 +418,12 @@ def main(argv=None) -> int:
                 sys.stdout.buffer.write(content)
         elif o.command == "put":
             image.write(o.path, Path(o.hostfile).read_bytes())
+            image.save(o.img)
+        elif o.command == "putdir":
+            path = o.path.rstrip("/")
+            if path:
+                make_folder(image, path)
+            add_folder(image, Path(o.hostdir), path)
             image.save(o.img)
         else:
             problems, notes = image.check()
