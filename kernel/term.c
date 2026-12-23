@@ -3,6 +3,9 @@
  * the screen thread (or the panic screen) turns the cells into pixels. */
 #include "screen.h"
 #include "theme.h"
+#include "app.h"
+
+uint32_t app_cursor = C_ACCENT;
 
 void term_init(struct term *t, struct cell *cells, bool *wrapped, int cols, int rows, int lines) {
     *t = (struct term){ .cells = cells, .wrapped = wrapped, .cols = cols, .rows = rows, .lines = lines };
@@ -101,8 +104,9 @@ void term_draw(struct term *t, struct surface *s, int x, int y, struct cell *sho
         gfx_fill(s, (struct rect){ x + from * FONT_W, y, (to - from) * FONT_W, TERM_LINE_H }, C_PANEL);
         for (int i = from; i < to; i++) {
             uint32_t color = colors[(now[i].ink & 0x7f) < INK_COUNT ? now[i].ink & 0x7f : INK_TEXT];
+            if (color == C_ACCENT) color = app_look.colour;
             if (shown && now[i].ink & INK_CURSOR) {
-                gfx_fill(s, (struct rect){ x + i * FONT_W, y, FONT_W, TERM_LINE_H }, C_ACCENT);
+                gfx_fill(s, (struct rect){ x + i * FONT_W, y, FONT_W, TERM_LINE_H }, app_cursor);
                 color = C_PANEL;
             }
             if (now[i].ch != ' ') gfx_glyph(s, x + i * FONT_W, y + (TERM_LINE_H - FONT_H) / 2, (char)now[i].ch, color, 1);

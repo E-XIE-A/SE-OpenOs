@@ -10,21 +10,35 @@ LDFLAGS = -T linker.ld -nostdlib -z max-page-size=16384 -Map=kernel.map
 OBJS = entry.o main.o lib.o fdt.o pmm.o vmm.o trap.o timer.o sched.o elf.o proc.o handle.o programs.o console.o selftest.o \
   pipe.o input.o log.o selftest_ipc.o \
   virtio.o blk.o fs.o file.o filecmd.o selftest_fs.o \
-  gfx.o font.o fwcfg.o term.o kbd.o desktop.o selftest_gfx.o
+  gfx.o font.o fwcfg.o term.o kbd.o desktop.o selftest_gfx.o \
+  app_load.o app_window.o app_screen.o app_pointer.o app_note.o selftest_app.o
 
 PROGRAMS = hello counter spin probe \
   sh echo cat upper wc ps sleep log init service ipctest fstest
+# Programs with a window (user/app_NAME.c) are linked with the library in applib.c and the kernel's font.
+APPS = launcher terminal files editor monitor settings notices apptest
+APP_ELFS = $(APPS:%=user/app_%.elf)
+APP_LIB = user/start.o user/applib.o user/app_gfx.o user/app_font.o
+# Not built into the kernel: an example of a program that is loaded from the disk.
+DISK_ELFS = user/app_clock.elf
 USER_ELFS = $(PROGRAMS:%=user/%.elf)
 
-all: kernel.elf
+all: kernel.elf $(DISK_ELFS)
 user/%.o: user/%.c user/openos.h syscall.h
 	$(CLANG) $(CFLAGS) -c $< -o $@
 user/%.elf: user/%.o user/start.o user/user.ld
 	$(LD_LLD) -T user/user.ld -nostdlib -s -z max-page-size=16384 user/start.o $< -o $@
-programs.o: $(USER_ELFS)
+user/app_gfx.o: gfx.c gfx.h
+	$(CLANG) $(CFLAGS) -c $< -o $@
+user/app_font.o: font.c gfx.h
+	$(CLANG) $(CFLAGS) -c $< -o $@
+$(APPS:%=user/app_%.o) $(DISK_ELFS:.elf=.o) user/applib.o: user/app.h gfx.h theme.h
+$(APP_ELFS) $(DISK_ELFS): user/app_%.elf: user/app_%.o $(APP_LIB) user/user.ld
+	$(LD_LLD) -T user/user.ld -nostdlib -s -z max-page-size=16384 $(APP_LIB) $< -o $@
+programs.o: $(USER_ELFS) $(APP_ELFS)
 %.o: %.S
 	$(CLANG) $(ASFLAGS) -c $< -o $@
-%.o: %.c kernel.h handle.h syscall.h virtio.h blk.h fs.h file.h screen.h gfx.h theme.h ../VERSION
+%.o: %.c kernel.h handle.h syscall.h virtio.h blk.h fs.h file.h screen.h gfx.h theme.h app.h ../VERSION
 	$(CLANG) $(CFLAGS) -c $< -o $@
 kernel.elf: $(OBJS) linker.ld
 	$(LD_LLD) $(LDFLAGS) $(OBJS) -o $@

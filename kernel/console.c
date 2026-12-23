@@ -50,6 +50,7 @@ static void run_program(char *line) {
     if (*arg) *arg++ = '\0';
     int pid = proc_spawn(line, arg, 0);
     if (pid == E_NOENT) { kprintf("No program called '%s'. Try 'programs'.\n", line); return; }
+    if (pid == E_BADELF) { kprintf("%s: not a program this system can run\n", line); return; }
     if (pid < 0) { kprintf("Could not start it (error %d).\n", pid); return; }
     if (background) { note_background((uint64_t)pid); kprintf("Started as pid %d.\n", pid); return; }
     proc_foreground((uint64_t)pid);         /* Ctrl+C now stops it */

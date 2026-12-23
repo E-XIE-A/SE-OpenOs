@@ -1,0 +1,85 @@
+/* The launcher: type a few letters, press Enter. Programs in /bin on the disk are listed too. */
+#include "app.h"
+struct item { char name[PATH_MAX], what[48]; };
+static struct item all[40];
+static int total, shown[40], count;
+static struct app a;
+static struct app_field field;
+static struct app_list list;
+static const char *problem;
+
+static void add(const char *name, const char *what) {
+    if (total == 40) return;
+    app_copy(all[total].name, name, sizeof all[0].name);
+    app_copy(all[total++].what, what, sizeof all[0].what);
+}
+static bool contains(const char *in, const char *part) {
+    for (;; in++) {
+        int i = 0;
+        while (part[i] && (in[i] | 32) == (part[i] | 32)) i++;
+        if (!part[i]) return true;
+        if (!*in) return false;
+    }
+}
+static void filter(void) {
+    count = 0;
+    for (int pass = 0; pass < 2; pass++)    /* a match in the name comes before one in the description */
+        for (int i = 0; i < total; i++) {
+            bool named = contains(all[i].name, field.text);
+            if (pass ? !named && contains(all[i].what, field.text) : named) shown[count++] = i;
+        }
+    list = (struct app_list){0};
+}
+static void row(struct app *app, int i, struct rect r, uint32_t ink) {
+    const struct item *it = &all[shown[i]];
+    app_text_fit(app, r.x, r.y, 16, it->name, ink);
+    app_text_fit(app, r.x + 18 * FONT_W, r.y, r.w / FONT_W - 18, it->what, C_DIM);
+}
+static bool start(const char *name) {
+    int64_t pid = app_start(name, "");
+    if (pid < 0) problem = app_reason(pid);
+    return pid > 0;
+}
+int main(const char *arg, uint64_t leftovers) {
+    (void)arg; (void)leftovers;
+    add("terminal", "a shell in a window");
+    add("files", "browse, rename and delete files");
+    add("editor", "write and change text files");
+    add("monitor", "running programs, memory and cpu");
+    add("settings", "accent colour, clock, pointer speed");
+    add("notices", "messages from programs and the system");
+    struct dirent d;
+    for (uint64_t i = 0; sys_list("/bin", i, &d) == 1; i++) {
+        char path[PATH_MAX] = "/bin/";
+        app_copy(path + 5, d.name, sizeof path - 5);
+        if (d.type == FILE_REGULAR) add(path, "from the disk");
+    }
+    if (!app_open(&a, "launcher", 520, 404, APP_CENTRED)) return 1;
+    app_field_set(&field, "");
+    filter();
+    while (app_next(&a, APP_FOREVER) && !a.closing) {
+        if (app_key_is(&a, APP_KEY_ESC, 0)) break;
+        if (a.focus == 0 && app_key_is(&a, APP_KEY_DOWN, 0) && list.selected < count - 1) list.selected++;
+        if (a.focus == 0 && app_key_is(&a, APP_KEY_UP, 0) && list.selected > 0) list.selected--;
+        if (app_field(&a, 16, 16, a.w - 32, &field, "Type to search, or the path of a program")) { problem = NULL; filter(); }
+        bool enter = field.enter;
+        struct rect r = { 8, 56, a.w - 16, 8 * 24 };
+        int opened = app_list(&a, r, &list, count, row);
+        bool path = field.text[0] == '/' && !count;
+        if (enter && count) opened = list.selected;
+        if (!count) app_text_fit(&a, 20, 60, 60, problem ? problem : path ? "Enter runs this file." : "Nothing with that name.", problem ? C_ALERT : C_DIM);
+        else if (problem) app_text(&a, 20, 256, problem, C_ALERT);
+        if (opened >= 0 && opened < count ? start(all[shown[opened]].name) : enter && path && start(field.text)) break;
+        if (enter) app_redraw(&a);
+        app_line(&a, 280);
+        static const char *const keys[][2] = {
+            { "Alt+Space, F1", "this window" }, { "Alt+Tab, F2", "next window" }, { "Alt+M, F3", "minimise" },
+            { "Alt+W, F4", "close" }, { "Alt+arrows", "move; with Shift, resize" }, { "Alt+N, F5", "notices" } };
+        for (int i = 0; i < 6; i++) {
+            app_text(&a, 20, 290 + i * APP_LINE, keys[i][0], C_TEXT);
+            app_text(&a, 20 + 18 * FONT_W, 290 + i * APP_LINE, keys[i][1], C_DIM);
+        }
+    }
+    app_shut(&a);
+    return 0;
+}

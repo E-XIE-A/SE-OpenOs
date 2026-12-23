@@ -71,8 +71,8 @@ static int bad_pointers(void) {
     return 0;
 }
 static int bad_calls(void) {
-    static char longname[200];
-    for (int i = 0; i < 199; i++) longname[i] = 'a';
+    static char longname[ARG_MAX + 1];      /* one more than fits, for names and arguments */
+    for (int i = 0; i < ARG_MAX; i++) longname[i] = 'a';
     STEP(1, syscall(SYS_COUNT, 0, 0) == E_NOSYS);
     STEP(2, syscall(~0UL, 0, 0) == E_NOSYS);
     STEP(3, sys_map(0) == E_INVAL && sys_map(~0UL) == E_NOMEM && sys_map(1UL << 50) == E_NOMEM);

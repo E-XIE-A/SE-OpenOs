@@ -30,6 +30,19 @@ enum syscall_number {
     SYS_MKDIR,      /* mkdir(path) */
     SYS_RENAME,     /* rename(old, new): replaces an existing file in one step */
     SYS_STAT,       /* stat(path, struct file_stat *) */
+    /* Windows and programs with a screen: the structs are at the end of this file. */
+    SYS_APP_OPEN,   /* app_open(struct app_window *): window number */
+    SYS_APP_DRAW,   /* app_draw(window, struct app_pixels *): copy a part of the program's picture to its window */
+    SYS_APP_SIZE,   /* app_size(window, width, height): usually the answer to APP_RESIZE; the window is then empty */
+    SYS_APP_TITLE,  /* app_title(window, text) */
+    SYS_APP_CLOSE,  /* app_close(window) */
+    SYS_APP_EVENT,  /* app_event(struct app_event *, ticks, handle): 1, or 0 when the time is up; ticks -1 = no limit.
+                     * With a pipe as handle (else -1) it also ends when that can be read: APP_INPUT */
+    SYS_APP_NOTIFY, /* app_notify(text): a short message on the screen, kept in the history */
+    SYS_APP_NOTES,  /* app_notes(number, struct app_note *): like log_read */
+    SYS_APP_LOOK,   /* app_look(new, current): struct app_look pointers, 0 = none */
+    SYS_APP_STOP,   /* app_stop(pid, below): below 1 = whatever a child of ours started, not the child itself: how many;
+                     * below 0 = any program, only for the built-in monitor */
     SYS_COUNT
 };
 enum syscall_error {
@@ -71,7 +84,7 @@ struct file_stat { uint64_t size; uint32_t type, id; };
 #define IO_MAX    4096
 #define LOG_TEXT  80
 #define NAME_MAX  16
-#define ARG_MAX   64
+#define ARG_MAX   256                       /* room for a path */
 #define USER_PAGE 16384UL
 
 struct proc_info {
@@ -86,4 +99,43 @@ struct proc_entry {
     char name[NAME_MAX];
 };
 struct log_entry { uint64_t number, ticks; char text[LOG_TEXT]; };
+
+/* ---- windows ---- */
+#define APP_WINDOWS     16                  /* on the whole screen, with the console */
+#define APP_PER_PROCESS 4
+#define APP_MIN_W       160
+#define APP_MIN_H       80
+#define APP_MAX_W       1240
+#define APP_MAX_H       700
+#define APP_TITLE_MAX   48                  /* text sizes include the end marker */
+#define APP_NOTE_MAX    96
+#define APP_RESIZABLE   1u                  /* window flags */
+#define APP_CENTRED     2u
+struct app_window { int32_t w, h; uint32_t flags, reserved; char title[APP_TITLE_MAX]; };
+/* Pixel (x, y) of the window comes from pixels[y * stride + x], 0x00RRGGBB. Only the part inside
+ * the window is read. */
+struct app_pixels { uint64_t pixels; int32_t stride, x, y, w, h, reserved; };
+
+enum app_event_type {
+    APP_NONE,
+    APP_KEY,        /* key and mods. A character, or an APP_KEY_ value; Ctrl+A is 'a' with APP_CTRL */
+    APP_POINTER,    /* x, y inside the window, or beyond it while a button is held; buttons: 1 left, 2 right, 4 middle */
+    APP_WHEEL,      /* y: steps, positive = away from the user */
+    APP_CLOSE,      /* the user wants the window closed; the program decides */
+    APP_RESIZE,     /* x, y: the size the user wants; answer with app_size */
+    APP_FOCUS,      /* x: 1 = keys come here now, 0 = no longer */
+    APP_LOOK,       /* the settings have changed */
+    APP_INPUT,      /* the handle given to app_event can be read */
+};
+enum { APP_SHIFT = 1, APP_CTRL = 2 };
+enum { APP_KEY_ESC = 27, APP_KEY_UP = 0x101, APP_KEY_DOWN, APP_KEY_LEFT, APP_KEY_RIGHT, APP_KEY_HOME, APP_KEY_END,
+       APP_KEY_PAGE_UP, APP_KEY_PAGE_DOWN, APP_KEY_DELETE };
+struct app_event { uint32_t type, window; int32_t x, y; uint32_t key, mods, buttons, reserved; };
+
+struct app_note { uint64_t number, ticks; char from[NAME_MAX], text[APP_NOTE_MAX]; };
+
+#define APP_ACCENTS 5
+enum { APP_CLOCK_UPTIME, APP_CLOCK_24, APP_CLOCK_12, APP_CLOCKS };
+#define APP_SPEEDS  5                       /* pointer speed 1 to 5 */
+struct app_look { uint32_t accent, clock, speed, colour; };     /* colour of that accent: only read */
 #endif
