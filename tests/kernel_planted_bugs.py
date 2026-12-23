@@ -179,7 +179,6 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("keyboard: typing goes nowhere","kbd.c","            input_push((char)key);\n","","screen","keyboard"),
 ("keyboard: a mouse is taken for a keyboard","kbd.c"," || !has_letter_keys()"," || (0 && !has_letter_keys())","mouse")]
 M+=perm_planted_bugs.BUGS
-if sys.argv[1:]: M=[m for m in M if any(w in m[0] for w in sys.argv[1:])]
 if len(sys.argv)>1: M=[m for m in M if any(w in m[0]+' '+m[1] for w in sys.argv[1:])]     # optional: only names or files containing these
 part,parts=map(int,os.environ.get('PART','1/1').split('/')); M=M[part-1::parts]     # PART=1/2 runs every second bug
 # First prove that the unchanged kernel passes under the same time limit. Without this, a
@@ -197,8 +196,8 @@ for name,f,a,b,*how in M:
     src=(W/'tests/run_kernel_qemu.py'); src.write_text(src.read_text().replace('timeout=90','timeout=40'))
     caught=None
     if how and how[0] in HOSTS:
-        r=subprocess.run([sys.executable,'-m','pytest','-xq',str(W/'tests'/HOSTS[how[0]])],capture_output=True,text=True,cwd=W)
-        assert 'skipped' not in r.stdout,'the host tests need gcc on Linux'
+        r=subprocess.run([sys.executable,'-m','pytest','-xq','-rs',str(W/'tests'/HOSTS[how[0]])],capture_output=True,text=True,cwd=W)
+        assert 'needs gcc' not in r.stdout,'the host tests need gcc on Linux'
         if r.returncode: caught='host: '+([l for l in r.stdout.splitlines() if l.startswith('E  ')] or ['?'])[0][4:150].strip()
     for only in how or ('selftest-512M','selftest-exact','overflow','fault','console-programs','shell'):
         if only in HOSTS: continue

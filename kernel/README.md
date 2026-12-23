@@ -43,6 +43,10 @@ At the `openos>` prompt, type `help`. Type `off` to shut down.
 | `handle.c`, `pipe.c` | Handles and pipes |
 | `input.c` | Console input: line editing and who may read |
 | `log.c` | Kernel log |
+| `perm.c`, `perm_abi.h` | Permissions, allowed folders, limits per family of programs |
+| `perm_sign.c`, `perm_exec.c` | Signed programs from the disk and their console commands |
+| `perm_sha.c`, `perm_ed25519.c`, `perm_chacha.c` | Hashes, signature checks, random stream |
+| `perm_audit.c`, `perm_random.c` | Audit log, random numbers |
 | `desktop.c`, `theme.h` | The screen: status bar, console, memory graph, process list, panic report |
 | `term.c` | Text terminal; stores everything printed, with history |
 | `gfx.c`, `font.c` | Clipped drawing and the font (drawn in `tools/make_font.py`) |
@@ -64,7 +68,7 @@ run sh              (then: echo hello | upper)
 
 The last one attacks the kernel. It is stopped, and the kernel keeps running.
 
-To add a program, write `kernel/user/NAME.c`, add NAME to `PROGRAMS` in the Makefile and to `programs.S`, then rebuild.
+To add a program, write `kernel/user/NAME.c`, add NAME to `PROGRAMS` in the Makefile and to `programs.S`, then rebuild. It may only use the console until it gets a line in the table in `perm.c`.
 
 | Call | Does |
 | --- | --- |
@@ -76,6 +80,9 @@ To add a program, write `kernel/user/NAME.c`, add NAME to `PROGRAMS` in the Make
 | `pipe`, `procs`, `log_read`, `foreground` | See [pipes, input, shell and services](../documentation/IPC-AND-SHELL.md) |
 | `read`, `close` | Use an open file; `write` works on files too |
 | `open`, `stat`, `list`, `mkdir`, `rename`, `remove` | Files and directories |
+| `random`, `perm_get`, `perm_drop` | Random numbers; see and give up own permissions |
+
+What each program may do, and how to run signed programs from the disk: [permissions and signed programs](../documentation/PERMISSIONS-AND-SIGNING.md).
 
 ## Files
 
@@ -111,8 +118,8 @@ Storage tests: `python3 -m pytest tests/test_storage.py` on the host, `python3 t
 | `0x40200000` | Kernel: code (read-only), constants (read-only), data (no-execute) |
 | after the kernel | Free pages |
 
-The kernel sees all of this at its physical address plus `0xfffffff000000000`. Each program has its own low addresses: code from `0x400000`, heap from `0x400000000`, stack below `0xff0000000`.
+The kernel sees all of this at its physical address plus `0xfffffff000000000`. Each program has its own low addresses: code from `0x400000`, heap at a random place from `0x400000000`, stack at a random place below `0xff0000000`.
 
 ## Limits
 
-One CPU, first RAM bank only, at most 4 GiB. Up to 16 processes with one thread and 4 MiB each. Programs are built into the kernel and cannot use floating point. There is no network, no file permissions or dates, and one disk. Programs cannot be started from the disk. Cache maintenance has only been exercised in QEMU, which does not model caches.
+One CPU, first RAM bank only, at most 4 GiB. Up to 16 processes with one thread and 4 MiB each. Programs cannot use floating point. There is no network, no file dates, and one disk. Permissions belong to programs, not to files, and there are no users. Cache maintenance has only been exercised in QEMU, which does not model caches.

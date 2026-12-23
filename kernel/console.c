@@ -70,8 +70,8 @@ void console_run(void) {
             kprintf("help      this list\nversion   kernel version\nmem       memory use\n"
                     "ticks     time since boot\nthreads   running threads\nselftest  run every kernel test\n"
                     "log       kernel messages\ncrash     cause a real fault to see the report\noff       shut down\n");
-            file_help();
             perm_help();
+            file_help();
         } else if (streq(line, "version")) {
             kprintf("SE OpenOS Alpha " OPENOS_VERSION " (generic QEMU kernel, not iPhone firmware)\n");
         } else if (streq(line, "mem")) {

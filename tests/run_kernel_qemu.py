@@ -250,11 +250,11 @@ def main() -> int:
             storage_scenarios.formatted(16)(disk)
             print(f"Made a new 16 MB disk: {disk}")
     if opts.screen:
-        cmd = command(qemu, elf=opts.elf, disk=disk) + screen_qemu.DEVICES + ["-name", "SE OpenOS"]
+        cmd = command(qemu, elf=opts.elf, disk=disk, extra=perm_scenarios.RNG) + screen_qemu.DEVICES + ["-name", "SE OpenOS"]
         at = cmd.index("-display")                  # leave it out: QEMU then opens its usual window
         return subprocess.call(cmd[:at] + cmd[at + 2:])
     if opts.interactive:
-        return subprocess.call(command(qemu, elf=opts.elf, disk=disk))
+        return subprocess.call(command(qemu, elf=opts.elf, disk=disk, extra=perm_scenarios.RNG))
     if opts.cuts:
         return every_cut(qemu, opts.elf, opts.cuts)
     chosen = [s for s in SCENARIOS if not opts.only or opts.only in s["name"]]

@@ -128,3 +128,4 @@ BUGS = [
     ("audit files grow for ever", "perm_audit.c", "if (count >= (int64_t)AUDIT_FILE_RECORDS) {", "if (0) {", DISK),
     ("audit log never reaches the disk", "perm_audit.c", "        rc = write_out();\n", "        rc = 0 * (int)sizeof(write_out());\n", DISK),
 ]
+BUGS = [("perm: " + bug[0], *bug[1:]) for bug in BUGS]

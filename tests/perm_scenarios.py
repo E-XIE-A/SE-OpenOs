@@ -6,6 +6,7 @@ from __future__ import annotations
 import atexit
 import functools
 import hashlib
+import random
 import secrets
 import shutil
 import struct
@@ -22,6 +23,7 @@ import sign  # noqa: E402
 SEED, OTHER = secrets.token_bytes(32), secrets.token_bytes(32)
 CUTS = (0, 1, 8, 25, 33, 40, 57, 75, 90, 130, 180, 260, 400, 700, 900, 1100, 1300)       # a sample of the moments for a power cut
 RECORD = struct.Struct("<QQIIQ64s32s")
+RNG = ("-global", "virtio-mmio.force-legacy=false", "-device", "virtio-rng-device")
 
 
 @functools.lru_cache(None)
@@ -162,14 +164,29 @@ def cut(scenario, sectors, forbid):
                     then=scenario("check", "test=audit-check", "128M", 1, want=["AUDIT-CHECK: state [02]"], forbid=forbid + [r"\[!!\] audit"]))
 
 
+def noise(path):
+    """Audit files full of rubbish, as a hostile disk could have them."""
+    source, image = random.Random(6), sefs.Image.create(1 << 20)
+    image.mkdir("/audit")
+    image.write("/audit/head", source.randbytes(128))
+    image.write("/audit/log", b"SEAUDIT1" + b"\xff" * 8 + source.randbytes(5000 * 128 - 16)[:128 * 300 - 16])
+    image.write("/audit/old", source.randbytes(12345))
+    image.save(path)
+
+
+def blocked(path):
+    image = sefs.Image.create(1 << 20)
+    image.write("/audit", b"not a directory\n")
+    image.save(path)
+
+
 def blank(path):
     sefs.Image.create(1 << 20).save(path)
 
 
 def scenarios(scenario, suite, forbid):
-    rng = ("-global", "virtio-mmio.force-legacy=false", "-device", "virtio-rng-device")
     out = [
-        scenario("perm-selftest-rng", "test=all", cpus=1, extra=rng, want=suite + ["random numbers: seeded by the entropy device"], forbid=forbid + ["WEAK"]),
+        scenario("perm-selftest-rng", "test=all", cpus=1, extra=RNG, want=suite + ["random numbers: seeded by the entropy device"], forbid=forbid + ["WEAK"]),
         scenario("perm-stack-guard", "test=smash", want=["KERNEL PANIC: a stack buffer was overrun in thread 'main'"], forbid=["KERNEL FAULT"]),
         scenario("perm-console", forbid=forbid,
                  send=["perms", "perms ps", "perms something", "runfile /x", "runfile", "run-unsigned", "run probe null", "run spin &", "kill 2", "audit",
@@ -188,6 +205,10 @@ def scenarios(scenario, suite, forbid):
         scenario("perm-audit-changed", disk=blank, forbid=forbid, send=["run probe null", "off"], after=tampered(lambda d: flip(d, 128 + 45)),
                  then=scenario("reboot", forbid=forbid, send=["audit verify", "off"], after=audit_holds("broken"),
                                want=[r"\[!!\] audit log: BROKEN", "Disk:   complete and unchanged"])),
+        scenario("perm-audit-noise", disk=noise, forbid=forbid, send=["audit verify", "ls /audit", "off"], after=audit_holds("broken"),
+                 want=[r"\[!!\] audit log: BROKEN", "Disk:   complete and unchanged", "12345  bad.old"]),
+        scenario("perm-audit-blocked", disk=blocked, forbid=forbid, send=["run probe null", "audit verify", "write /x fine", "cat /x", "off"],
+                 want=["audit: the log cannot be written to the disk", "Memory: complete and unchanged", r"\nfine\n"]),
     ] + [cut(scenario, n, forbid) for n in CUTS]
     persist = out[3]
     persist["after"] = with_hash(persist["then"])

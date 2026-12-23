@@ -120,7 +120,10 @@ static void show_perms(const char *what) {
     if (!*what) {
         if (key) { kprintf("Trusted key: "); for (int i = 0; i < 32; i++) kprintf("%02x", key[i]); kprintf("\n"); }
         else kprintf("No trusted key was built in: no signed program can run.\n");
-        kprintf("Random numbers: %s\nUse 'perms PROGRAM' or 'perms /FILE' to see what a program may do.\n",
+        kprintf("Random numbers: %s\n"
+                "runfile FILE [ARGUMENT]       run a signed program from the disk\n"
+                "run-unsigned FILE [ARGUMENT]  run an unsigned one, console only\n"
+                "perms PROGRAM or perms /FILE  what a program may do\naudit [verify | find HASH]    security events\n",
                 perm_random_strong() ? "strong" : "WEAK, do not make keys with them");
     } else if (*what == '/') {
         struct image f;
@@ -140,9 +143,7 @@ static void show_perms(const char *what) {
     }
 }
 void perm_help(void) {
-    kprintf("runfile FILE [ARGUMENT]       run a signed program from the disk\n"
-            "run-unsigned FILE [ARGUMENT]  run an unsigned one, console only\n"
-            "perms [PROGRAM or /FILE]      what a program may do\naudit [verify | find HASH]    security events\n");
+    kprintf("perms     permissions and signed programs; also: runfile, run-unsigned, audit\n");
 }
 bool perm_command(char *line) {
     static const char *const names[] = {"runfile", "run-unsigned", "perms", "audit"};
