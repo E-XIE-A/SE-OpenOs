@@ -214,8 +214,9 @@ static int count_since(uint64_t from, uint32_t event, const char *part) {
 }
 static void test_programs(void) {
     size_t before = pmm_free_count();
-    static const struct perm_set none;
+    static const struct perm_set none, no_inspect = { .bits = PERM_SCREEN | PERM_NETWORK };
     expect("nothing", &none, "permissions: with none, every protected system call is refused");
+    expect("no-inspect", &no_inspect, "permissions: windows and the network do not show what other programs do");
     expect("minimal", perm_minimal(), "permissions: the minimal set is the console and nothing else");
     expect("drop", perm_full(), "permissions: giving some up is final, for a program and its children");
     int places[2] = { 0, 0 };

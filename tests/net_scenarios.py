@@ -764,7 +764,8 @@ def scenarios(scenario, suite, forbid, formatted) -> list[dict]:
                  want=[r"(?s)(93\.184\.216\.34: answer after.*){3}", "ping: none.test: no such name", "ping: circle.test: no answer", r"192\.168\.77\.99: no answer", "udp: all answers right", r"bad\.\.name: not a usable", r"address  192\.168\.77\.20", r"gateway  192\.168\.77\.1"]),
         scenario("net-no-dhcp", net=wire(dhcp="silent"), send=["net", "run nettest get 10.1.1.1 80 1", "run ping 127.0.0.1 1", "off"], want=["Still asking for an address", "no network", "1 of 1 answered"], forbid=forbid, patience=40),
         scenario("net-noise", net=wire(), send=[noise, "run ping good.test 1", "net", "off"], want=[r"93\.184\.216\.34: answer after", r"refused as bad [1-9]\d\d"], forbid=forbid),
-        scenario("net-syn-flood", net=wire(), send=["mem"] + serve + [flood, "kill 1", later(1), "mem", "off"], want=[r"(?s)free (\d+) KiB.*free \1 KiB"], forbid=forbid, patience=60),
+        scenario("net-syn-flood", net=wire(), send=["mem"] + serve + [flood, "kill 1", later(1), "mem", "mem", "off"],     # the console collects ended programs at a prompt
+                 want=[r"(?s)free (\d+) KiB.*free \1 KiB"], forbid=forbid, patience=60),
         scenario("net-strangers", net=wire(), send=serve + [strangers, reused, "off"], want=["serve: visitor"], forbid=forbid, patience=60),
         scenario("net-old-interface", extra=["-netdev", "user,id=net0", "-device", "virtio-net-device,netdev=net0"], send=["net", "off"], want=["old interface, ignored", "no network device"], forbid=forbid),
     ]

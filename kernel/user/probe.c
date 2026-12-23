@@ -188,6 +188,7 @@ static int random_calls(void) {
         r ^= r << 13; r ^= r >> 7; r ^= r << 17;
         uint64_t nr = 1 + r % (SYS_COUNT + 2);
         if (nr == SYS_READ || nr == SYS_CLOSE) arg[0] |= 8;     /* keep our own output open */
+        if (nr == SYS_NET_ACCEPT || nr == SYS_NET_RECEIVE) arg[0] |= 8;     /* these wait for ever if the handle is right */
         /* Skip long sleeps, console noise, and writes that could land on our own variables. */
         if (nr == SYS_SLEEP || nr == SYS_WRITE) continue;
         if (nr == SYS_PERM_DROP) arg[0] |= 256;                  /* refused: keep our permissions for the calls that follow */

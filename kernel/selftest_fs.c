@@ -127,22 +127,26 @@ void test_storage(void (*check)(bool ok, const char *name)) {
         ok = a > 0 && b > 0 && proc_wait((uint64_t)a, 0) == STATUS_KILLED && proc_wait((uint64_t)b, 0) == STATUS_KILLED && !files_open();
     }
     check(ok && ready(), "files: programs killed in the middle of file work leave nothing locked or open");
-    /* One family of programs must not keep the console from using files. */
-    int hog = proc_spawn("fstest", "hog", 0), was = 0;
-    proc_foreground((uint64_t)hog);
+    /* Programs must not keep the console from using files. One family may hold 24, so this takes three. */
+    int hogs[3], was = 0;
+    for (int i = 0; i < 3; i++) hogs[i] = proc_spawn("fstest", "hog", 0);
     for (int i = 0; i < 1000 && (files_open() < 60 || files_open() != was); i++) { was = files_open(); thread_sleep(5); }
     void *f;
     int rc = file_open("/selftest/hog", OPEN_READ, &f);
     if (!rc) file_ops.release(f);
-    input_push(3);
-    ok = proc_wait((uint64_t)hog, 0) == STATUS_KILLED;
+    ok = true;
+    for (int i = 0; i < 3; i++) {
+        proc_foreground((uint64_t)hogs[i]);
+        input_push(3);
+        ok = proc_wait((uint64_t)hogs[i], 0) == STATUS_KILLED && ok;
+    }
     proc_foreground(0);
     for (int i = 0; i < 200 && proc_count(); i++) thread_sleep(1);
     check(ok && !rc && was >= 60 && !files_open(), "files: the console can open a file while programs hold all they can get");
 
     /* A program that uses the disk without a pause must let others have a turn. This counts how
      * often it goes first while we wait. Time would say more about the computer than the kernel. */
-    hog = proc_spawn("fstest", "busy", 0);  /* stops by itself after five seconds */
+    int hog = proc_spawn("fstest", "busy", 0);  /* stops by itself after five seconds */
     uint64_t most = 0, turns = storage_turns;
     int rounds = 0;
     while (rounds < 30 && !proc_finished((uint64_t)hog)) {

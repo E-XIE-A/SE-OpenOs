@@ -52,6 +52,19 @@ static int nothing(void) {
         STEP(14, nr < SYS_COUNT || rc == E_NOSYS);
         STEP(15, own_bits() == 0);
     }
+    /* Windows, other programs' messages and the network: refused before the arguments are looked at. */
+    for (uint64_t nr = SYS_APP_OPEN; nr < SYS_APP_STOP; nr++) STEP(16, syscall4(nr, (uintptr_t)buf, (uintptr_t)buf, 0, 0) == E_PERM);
+    for (uint64_t nr = SYS_NET_CONNECT; nr <= SYS_NET_LIST; nr++) STEP(17, syscall4(nr, 0x7f000001, 80, 1, 0) == E_PERM);
+    STEP(18, syscall(SYS_APP_STOP, 1, 0) == E_PERM && syscall(SYS_APP_STOP, (uint64_t)sys_getpid(), 0) == E_PERM && syscall(SYS_APP_STOP, 1, 1) == E_CHILD);
+    return 0;
+}
+/* Windows and the network, but not the permission to look at other programs. */
+static int no_inspect(void) {
+    struct net_status s;
+    struct net_entry e;
+    STEP(1, own_bits() == (PERM_SCREEN | PERM_NETWORK));
+    STEP(2, syscall(SYS_APP_NOTES, 0, (uintptr_t)buf) == E_PERM && sys_net_status(&s) == E_PERM && sys_net_list(0, &e) == E_PERM);
+    STEP(3, sys_net_listen(0) == E_INVAL && syscall(SYS_APP_TITLE, 1, 0) == E_BADH && syscall(SYS_APP_STOP, 1, 0) == E_PERM);
     return 0;
 }
 /* Only the console, like an unsigned program from the disk. */
@@ -125,6 +138,8 @@ static int drop(void) {
 static int two_left(void) {
     struct proc_entry e;
     STEP(1, own_bits() == (PERM_CONSOLE | PERM_SPAWN) && sys_procs(0, &e) == E_PERM && sys_open("/x", OPEN_READ) == E_PERM);
+    /* Starting a file needs the right to read it. The answer must not tell whether there is such a file. */
+    STEP(3, sys_spawn("/bin/ls", "") == E_PERM && sys_spawn("/no-such-file", "") == E_PERM && sys_spawn("/", "") == E_PERM);
     STEP(2, sys_wait(sys_spawn("permtest", "two-left-grandchild")) == 0);
     return 0;
 }
@@ -222,6 +237,7 @@ static int flood(void) {
 int main(const char *arg, uint64_t leftovers) {
     (void)leftovers;
     if (same(arg, "nothing")) return nothing();
+    if (same(arg, "no-inspect")) return no_inspect();
     if (same(arg, "minimal")) return minimal();
     if (same(arg, "paths")) return paths();
     if (same(arg, "paths-child")) return paths_child();
