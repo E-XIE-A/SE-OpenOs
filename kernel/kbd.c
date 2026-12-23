@@ -65,7 +65,7 @@ int key_event(struct keys *k, unsigned code, unsigned value) {
     bool shift = k->shift[0] || k->shift[1];
     char c = plain[code];
     bool letter = c >= 'a' && c <= 'z';
-    if (letter && (k->ctrl[0] || k->ctrl[1])) return c & 0x1f;
+    if ((letter || c == '\\') && (k->ctrl[0] || k->ctrl[1])) return c & 0x1f;
     return (letter ? shift != k->caps : shift) ? shifted[code] : c;
 }
 

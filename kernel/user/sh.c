@@ -1,7 +1,7 @@
 /* A small shell: PROGRAM [ARGUMENT] [| PROGRAM ...] [&]. "sh LINE" runs one line. */
 #include "openos.h"
 #define MAX_STAGES 6
-#define MAX_JOBS 10
+#define MAX_JOBS 16                         /* at least as many as the kernel lets us start */
 static int64_t jobs[MAX_JOBS];
 
 static void say(const char *who, const char *what) { print("sh: "); print(who); print(what); print("\n"); }

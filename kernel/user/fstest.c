@@ -176,6 +176,10 @@ static int limits(void) {
     STEP(1, save(T "/f", "x"));
     while (n < 16 && (rc = sys_open(T "/f", OPEN_READ)) >= 0) h[n++] = rc;
     STEP(2, n == 6 && rc == E_LIMIT);                                   /* 8 handles, two in use */
+    /* An open that cannot succeed must not empty or create the file first. */
+    struct file_stat s;
+    STEP(4, sys_open(T "/f", OPEN_WRITE | OPEN_TRUNCATE) == E_LIMIT && sys_stat(T "/f", &s) == 0 && s.size == 1);
+    STEP(5, sys_open(T "/g", OPEN_WRITE | OPEN_CREATE) == E_LIMIT && sys_stat(T "/g", &s) == E_NOENT);
     for (int64_t i = 0; i < n; i++) STEP(3, sys_close(h[i]) == 0);
     return 0;
 }
@@ -238,6 +242,46 @@ static int hammer(uint8_t who) {
         if (round % 5 == 4) STEP(6, sys_remove(mine) == 0);
     }
 }
+/* A family of these opens as many files as it can and keeps them. */
+static int hog(void) {
+    while (sys_open(T "/hog", OPEN_READ | OPEN_WRITE | OPEN_CREATE) >= 0) { }
+    sys_spawn("fstest", "hog");
+    for (;;) sys_sleep(100);
+}
+/* Random mixtures of files, pipes, children and kills. Only the kernel can judge the result:
+ * nothing may be left open, locked, running or lost, however this ends. */
+static int mix(uint64_t r) {
+    static const char *const names[] = {T "/m0", T "/m1", T "/m2", T "/m3/x", T "/m3"};
+    int64_t child[4] = {0};
+    int32_t p[2];
+    struct dirent d;
+    r = r * 2654435761u + (uint64_t)sys_getpid() * 40503 + 1;
+    for (int i = 0; i < 400; i++) {
+        r ^= r << 13; r ^= r >> 7; r ^= r << 17;
+        const char *name = names[(r >> 8) % 5], *other_name = names[(r >> 16) % 5];
+        int64_t h = (int64_t)(r >> 24) % 8, h2 = (int64_t)(r >> 32) % 8, *slot = &child[(r >> 40) % 4];
+        switch (r % 16) {
+        case 0: case 1: sys_open(name, (r >> 48) & OPEN_ALL); break;
+        case 2: sys_pipe(p); break;
+        case 3: case 4: if (h > 1) sys_close(h); break;
+        case 5: case 6: if (h > 1) sys_hwrite(h, buf, (r >> 40) % 3000); break;
+        case 7: if (h != 1) sys_read(h, other, (r >> 40) % 512); break;
+        case 8: sys_remove(name); break;
+        case 9: sys_mkdir(name); break;
+        case 10: if (name != names[4] && other_name != names[4]) sys_rename(name, other_name); break;
+        case 11: sys_list(T, (r >> 40) % 6, &d); break;
+        case 12: case 13:
+            if (*slot > 0) break;
+            char arg[] = "mix-?";
+            arg[4] = (char)('0' + (r >> 50) % 10);
+            *slot = syscall4(SYS_SPAWN, (uintptr_t)"fstest", (uintptr_t)arg, (uint64_t)h, h2 == 1 ? ~0UL : (uint64_t)h2);
+            break;
+        case 14: if (*slot > 0) { sys_kill(*slot); sys_wait(*slot); *slot = 0; } break;
+        case 15: sys_yield(); break;
+        }
+    }
+    return 0;
+}
 static int share(void) {
     int64_t pid[3];
     for (int i = 0; i < 3; i++) STEP(1, (pid[i] = sys_spawn("fstest", i == 0 ? "hammer-A" : i == 1 ? "hammer-B" : "hammer-C")) > 0);
@@ -296,9 +340,17 @@ int main(const char *arg, uint64_t leftovers) {
     if (same(arg, "redirect")) return redirect();
     if (same(arg, "full")) return full();
     if (same(arg, "share")) return share();
+    if (same(arg, "hog")) return hog();
+    if (arg[0] == 'm' && arg[3] == '-') return mix((uint8_t)arg[4]);
     if (same(arg, "hammer-A") || same(arg, "hammer-B") || same(arg, "hammer-C")) return hammer((uint8_t)arg[7]);
     if (same(arg, "cut-work")) return cut_work();
     if (same(arg, "cut-check")) return cut_check();
+    if (same(arg, "close-error")) {         /* the disk fails while close makes the contents permanent */
+        int64_t h = sys_open("/note", OPEN_WRITE | OPEN_CREATE);
+        STEP(1, h >= 0 && sys_hwrite(h, "x", 1) == 1);
+        STEP(2, sys_close(h) == E_IO && sys_close(h) == E_BADH);
+        return 0;
+    }
     if (same(arg, "no-disk")) {
         struct file_stat s;
         struct dirent d;

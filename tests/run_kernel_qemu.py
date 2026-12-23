@@ -63,6 +63,7 @@ SCENARIOS = [
     scenario("overflow-main", "test=overflow", want=FAULT + ["STACK OVERFLOW in thread 'main'"]),
     scenario("overflow-thread", "test=thread-overflow", want=FAULT + ["STACK OVERFLOW in thread 'deep'"]),
     scenario("panic", "test=panic", want=["KERNEL PANIC: requested by the test runner", "System halted"]),
+    scenario("panic-broken", "test=panic-broken", want=["Removing the serial port"], forbid=["nobody"]),
     scenario("bad-boot-argument", "test=nonsense", want=["KERNEL PANIC: unknown boot argument"]),
     scenario("cpu-without-16K-pages", "test=all", cpu="cortex-a53", want=["KERNEL PANIC: CPU has no 16K page support"]),
     scenario("wrong-exception-level", "test=all", machine="virt,virtualization=on", want=["KERNEL PANIC: expected to start at EL1"]),
@@ -100,6 +101,14 @@ WHOLE = screen_qemu.screen("whole-system", steps=[
     ("keys", "exit\n"), ("wait", "status 0"), ("keys", "kill 1\n"), ("wait", "Killed"), ("keys", "off\n")],
     want=[r"\[ok\] disk", r"\[ok\] keyboard", "Shutting down"], forbid=CLEAN)
 SCENARIOS.append(dict(WHOLE, disk=storage_scenarios.formatted(8)))
+# While the kernel console shows a long file: Ctrl+C on either keyboard stops it, and other typing waits for the prompt.
+LONG = b"".join(b"%07d\n" % i for i in range(200000)) + b"last line\n"
+SCENARIOS.append(dict(screen_qemu.screen("whole-cat-keys", steps=[
+    ("wait", "openos> "), ("keys", "cat /long\n"), ("wait", "0000100"), ("keys", "\x03"), ("wait", "openos> "),
+    ("serial", "cat /long\r"), ("wait", "0000100"), ("serial", "\x03"), ("wait", "openos> "),
+    ("serial", "cat /short\r"), ("wait", "0000100"), ("serial", "version\r"), ("wait", "the end\nopenos> version\nSE OpenOS Alpha"),
+    ("serial", "off\r")], want=["Shutting down"], forbid=CLEAN + ["last line"]),
+    disk=storage_scenarios.formatted(8, [("/long", LONG), ("/short", LONG[:400000] + b"the end\n")])))
 SCENARIOS.append(dict(screen_qemu.screen("whole-selftest", "test=all", want=SUITE + [r"\[ok\] disk", r"\[ok\] keyboard"], forbid=CLEAN),
                       disk=storage_scenarios.formatted(8)))
 
@@ -159,8 +168,11 @@ def boot(qemu, s, elf, timeout, disk=None):
     out = bytearray()
     ready = threading.Condition()
 
+    # The self-tests run a shell too, so its prompts count only when the scenario itself starts one.
+    shell = "run sh" in s["send"]
+
     def prompts():
-        return out.count(PROMPT) + out.count(SHELL_PROMPT)
+        return out.count(PROMPT) + (out.count(SHELL_PROMPT) if shell else 0)
 
     def reader():
         while chunk := proc.stdout.read1(4096):

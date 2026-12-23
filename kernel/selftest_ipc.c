@@ -100,6 +100,19 @@ static void test_input(void) {
     ok = streq(line, "0123456789012345678");
     input_line(line, sizeof line);
     selftest_check(ok && streq(line, "next"), "input: a line that is too long is cut to fit");
+    reader = proc_spawn("ipctest", "read-console", 0);  /* it is stopped after we typed most of a long line */
+    proc_foreground((uint64_t)reader);
+    for (int i = 0; i < 100; i++) input_push('a');
+    thread_sleep(3);
+    proc_kill((uint64_t)reader, 0);
+    ok = finish(reader) == STATUS_KILLED;
+    proc_foreground(0);
+    type("\rreal\r");
+    input_line(line, sizeof line);
+    ok = ok && line[0] == 'a' && !line[sizeof line - 1];
+    input_line(line, sizeof line);
+    selftest_check(ok && streq(line, "real"), "input: the end of a too long line never becomes a second command");
+    while (!streq(line, "real")) input_line(line, sizeof line);
     reader = proc_spawn("ipctest", "read-little", 0);
     proc_foreground((uint64_t)reader);
     type("abcdef\r");
@@ -198,6 +211,18 @@ static void test_shell_and_init(void) {
     selftest_check(run("sh", "echo hello | cat | upper | wc") == 0, "shell: a four-stage pipeline succeeds");
     selftest_check(run("sh", "spin | nothing") == 127 && run("sh", "echo a | | wc") == 2 && run("sh", "probe exit-7") == 7,
                    "shell: missing programs, bad syntax and exit status are reported");
+    int sh = proc_spawn("sh", "", 0);           /* as many background programs as fit beside it */
+    proc_foreground((uint64_t)sh);
+    for (int i = 1; i < PROC_TREE_LIMIT; i++) type("sleep 999 &\r");
+    bool ok = count_reaches(PROC_TREE_LIMIT);
+    thread_sleep(5);
+    struct proc_row row;
+    for (int i = 0; i < MAX_PROCS; i++) if (proc_row(i, &row) && row.pid != (uint64_t)sh) proc_kill(row.pid, 0);
+    for (int i = 0; i < 100 && proc_count() > 1; i++) { type("\r"); thread_sleep(2); }
+    ok = ok && proc_count() == 1;
+    type("exit\r");
+    selftest_check(finish(sh) == 0 && ok, "shell: every background program is collected when it ends");
+    proc_foreground(0);
     settle();
     selftest_check(run("init", "test") == 0, "services: a crashing one is restarted, slowed down and given up");
     settle();
