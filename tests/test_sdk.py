@@ -40,6 +40,7 @@ def test_system_call_reference_has_the_numbers_of_the_compiler(tmp_path):
 def test_a_change_makes_the_reference_out_of_date(tmp_path):
     text = (ROOT / "kernel" / "syscall.h").read_text()
     header = tmp_path / "syscall.h"
+    shutil.copy(ROOT / "kernel" / "perm_abi.h", tmp_path)       # syscall.h includes it
 
     def made(old, new):
         assert old in text
@@ -59,7 +60,8 @@ def test_a_change_makes_the_reference_out_of_date(tmp_path):
 
 def test_every_program_is_in_the_folder_and_in_the_table():
     names = tool_build.names()
-    assert sorted(p.name for p in (ROOT / "kernel" / "bin").iterdir()) == sorted([*names, "clock"])      # clock: user/app_clock.c
+    assert sorted(p.name for p in (ROOT / "kernel" / "bin").iterdir()) == sorted(names)
+    assert [p.name for p in (ROOT / "kernel" / "apps").iterdir()] == ["clock"]                   # user/app_clock.c
     assert sorted(p.stem for p in (ROOT / "kernel" / "user" / "bin").glob("*.c")) == sorted(names)
     assert (ROOT / "kernel" / "kernel.elf").stat().st_size < 2 << 20
 
@@ -85,7 +87,7 @@ int main(int n, char **names) {
     return 0;
 }''')
     subprocess.run([gcc, "-w", "-I", str(ROOT / "kernel"), "-include", "string.h", str(check), str(ROOT / "kernel" / "elf.c"), "-o", str(tmp_path / "check")], check=True)
-    files = [str(p) for p in (ROOT / "kernel" / "bin").iterdir()] + [str(tmp_path / "greet")]
+    files = [str(p) for folder in ("bin", "apps") for p in (ROOT / "kernel" / folder).iterdir()] + [str(tmp_path / "greet")]
     result = subprocess.run([str(tmp_path / "check"), *files], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout
 
@@ -129,7 +131,7 @@ def test_new_disks_have_the_programs(tmp_path):
     assert new_disk.main([str(path)]) == 0 and new_disk.main([str(path)]) == 1          # never replaces a disk
     image = sefs.Image.load(path)
     assert image.check() == ([], []) and path.stat().st_size == 16 << 20
-    assert [name for name, _, _ in image.listing("/bin")] == sorted([*tool_build.names(), "clock"])
+    assert [name for name, _, _ in image.listing("/bin")] == sorted(tool_build.names()) and [name for name, _, _ in image.listing("/apps")] == ["clock"]
     assert image.read("/home/welcome") == new_disk.WELCOME and image.read("/bin/ls") == (ROOT / "kernel" / "bin" / "ls").read_bytes()
     # An older disk gets them with putdir; what is there already stays.
     old = sefs.Image.create(1 << 20)

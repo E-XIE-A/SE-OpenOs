@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-NEW = [("bin", True, 4096), ("home", True, 4096)]         # what every new disk starts with, see tools/new_disk.py
+NEW = [("apps", True, 4096), ("bin", True, 4096), ("home", True, 4096)]         # what every new disk starts with, see tools/new_disk.py
 from app import checks, disks, host, machine  # noqa: E402
 import manifest  # noqa: E402  (tools/, put on the path by app.checks)
 
@@ -285,7 +285,13 @@ def test_too_large_file_is_refused_before_it_is_read(store, tmp_path):
     store.create("d", 16)
     big = tmp_path / "big"
     with open(big, "wb") as f:
-        f.truncate(1 << 40)
+        if sys.platform == "win32":                     # "sparse", or Windows really writes a terabyte of zeros
+            import ctypes
+            import msvcrt
+            done = ctypes.c_ulong()
+            assert ctypes.windll.kernel32.DeviceIoControl(ctypes.c_void_p(msvcrt.get_osfhandle(f.fileno())), 0x900C4, None, 0, None, 0, ctypes.byref(done), None)
+        f.seek((1 << 40) - 1)
+        f.write(b"\0")
     with pytest.raises(disks.DiskError, match="too large"):
         store.copy_in("d", big, "/big")
     with pytest.raises(disks.DiskError, match="too large"):

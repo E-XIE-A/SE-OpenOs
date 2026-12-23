@@ -47,7 +47,7 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("anyone can wait for anyone","proc.c","if (p && p->parent == parent) {","if (p && (parent || 1)) {"),
 ("kill does not wake a sleeper","proc.c","thread_interrupt(p->tid); }","}"),
 ("killed flag never checked","proc.c","if (p->killed) {","if (0) {"),
-("orphans never collected","proc.c","    thread_wake(&reaper_channel);\n",""),
+("orphans never collected","proc.c","    thread_wake(p);\n    thread_wake(&reaper_channel);\n","    thread_wake(p);\n"),
 ("failed start leaks memory","proc.c","if (rc) uvm_destroy(p->root, asid_of(p));",""),
 ("address space leaked on exit","proc.c","    uvm_destroy(p->root, asid_of(p));\n    irq_save();","    irq_save();"),
 ("user code can read the timer","entry.S","    msr  cntkctl_el1, xzr","    mov  x0, #3\n    msr  cntkctl_el1, x0"),
@@ -84,7 +84,7 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("anyone can take the console","proc.c","    if (!job) return E_INVAL;\n",""),
 ("later pipeline stages in the background","proc.c","if (!lent) { set_foreground","if (1) { set_foreground"),
 ("backspace before the start","input.c","if (length) { length--;","{ length--;"),
-("line longer than its limit","input.c","&& length < limit","&& length < limit + 30"),
+("line longer than its limit","input.c","&& length < limit","&& length < limit + 30","long-line"),
 ("Ctrl+D is not end of file","input.c","(c == CTRL_D) complete = true;","(c == CTRL_D) complete = length > 0;"),
 ("half-read line leaks to the next program","input.c","if (taken) drop_line();","if (0) drop_line();"),
 ("log message overruns","log.c","*n < LOG_TEXT - 1","*n < LOG_TEXT"),
@@ -231,6 +231,8 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("app: program size unchecked","app_load.c"," || size > APP_PROGRAM_MAX","","selftest-disk"),
 ("app: program runs from a shared buffer","app_load.c","    uint64_t pa = pmm_alloc_contig(pages_of((size_t)size));\n","    static uint64_t pa; if (!pa) pa = pmm_alloc_contig(64);\n","selftest-disk"),
 ("app: segment may leave the file","elf.c","s.offset > size || s.filesz > size - s.offset","s.offset > size","selftest-disk"),
+("app: a command gets no terminal","user/applib.c","return app_start(\"terminal\", path);","return app_start(path, \"\");","app-commands"),
+("app: a file name reaches the shell as it is","user/app_terminal.c","plain(arg) ? arg","plain(arg) || 1 ? arg","app-text-program"),
 # Independent review of 2.5
 ("review: a busy program keeps the disk","file.c","if (waiting) thread_yield();","(void)waiting;","selftest-disk"),
 ("review: programs can take every open file","file.c","int i = p ? KERNEL_FILES : 0","int i = 0","selftest-disk"),
@@ -355,7 +357,7 @@ USUAL=('selftest-512M','selftest-exact','overflow','fault','console-programs','s
 M.insert(0,("",'main.c',"kernel_main","kernel_main",*dict.fromkeys(t for m in M for t in (m[4:] or USUAL))))
 missed=0
 for name,f,a,b,*how in M:
-    shutil.rmtree(W,ignore_errors=True); shutil.copytree(SRC,W,ignore=shutil.ignore_patterns('TEST-RESULTS','native-ios'))
+    shutil.rmtree(W,ignore_errors=True); shutil.copytree(SRC,W,ignore=shutil.ignore_patterns('TEST-RESULTS','native-ios','.git'))
     p=W/'kernel'/f; s=p.read_text()
     for x,y in zip(*( (a,b) if isinstance(a,tuple) else ((a,),(b,)) )):
         assert x in s,(name,x); s=s.replace(x,y,1)

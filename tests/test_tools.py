@@ -573,11 +573,6 @@ def test_shell_errors(shell, line, message):
     assert shell.disk.tree() == {k: v if v is None or isinstance(v, bytes) else v.encode() for k, v in SHELL_FILES.items()}
 
 
-def test_shell_on_a_kernel_without_programs_from_the_disk(shell):
-    for line in ("calc 1", "/bin/calc 1", "cd /bin; ./calc", "/bin/own"):
-        assert "this kernel cannot start programs from the disk" in shell(line, spawn="old")[1]
-
-
 def test_shell_state(shell):
     status, out, started = shell(["cd /home", "pwd", "status 7", "echo $?", "cd", "pwd > /p", "!3", "!!", "history", "exit"])
     assert started == [("status", "7", "same", "same"), ("echo", "7", "same", "same")] + [("status", "7", "same", "same")] * 2

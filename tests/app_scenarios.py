@@ -250,6 +250,15 @@ def scenarios(clean: list[str], fault: list[str]) -> list[dict]:
             *launch("/apps/bad"), text((964 + 14, 776 - 4 - 80 + 28), "This is not a program that can", "text", "raised"),
             ("keys", "run /apps/none\n"), ("wait", "No program called '/apps/none'"), ("keys", "off\n")],
             files=[*clock, ("/apps/bad", b"\x7fELF" + bytes(500))]),
+        # A command prints text, so it opens in a terminal: from the launcher and from the file manager.
+        app("app-commands", [
+            *launch("uptime"), tabs("1 console 2 terminal"), text(at(1, 14, 28), "sh>", "accent"), text(at(1, 14 + 4 * 8, 28), "/bin/uptime", "bright"),
+            text(at(1, 14, 46), "up 0 days 00:0"), text(at(1, 14, 64), "sh>", "accent"), ("keys", "echo still here\n"), text(at(1, 14, 82), "still here"),
+            *launch("files"), tabs("1 console 2 terminal 3 files"), ("keys", ["down", "down"]), text(at(2, 44, 102), "bin", "bright", "chosen"), ("keys", "\n"),
+            text(at(2, 44, 54), "uptime", "bright", "chosen"), ("keys", "\n"), tabs("1 console 2 terminal 3 files 4 terminal"),
+            text(at(3, 14 + 4 * 8, 28), "/bin/uptime", "bright"), text(at(3, 14, 46), "up 0 days 00:0"), text(at(3, 14, 64), "sh>", "accent"),
+            ("keys", "exit\n"), tabs("1 console 2 terminal 3 files"), *LAST],
+            files=[("/bin", None), ("/bin/uptime", UPTIME.read_bytes() if UPTIME.is_file() else b"missing")]),
         # A copy of the monitor that is not from this build. tests/perm_scenarios.py has signed ones.
         app("app-impostor", [
             ("keys", "run /apps/monitor\n"), ("wait", "/apps/monitor: not from this build"), ("keys", "run-unsigned /apps/monitor\n"), ("wait", "status 1"), tabs("1 console"),
@@ -257,11 +266,10 @@ def scenarios(clean: list[str], fault: list[str]) -> list[dict]:
             files=[("/apps/monitor", MONITOR.read_bytes() if MONITOR.is_file() else b"missing")]),
         # Text programs get a terminal, where the shell starts them. A name that means more to the shell is not typed.
         app("app-text-program", [
-            *launch("uptime"), tabs("1 console 2 terminal"), text(at(1, 14, 28), "sh>", "accent"), text(at(1, 14 + 4 * 8, 28), "/bin/uptime", "bright"), text(at(1, 14, 46), "up 0 days 00:00:"),
-            combo("alt", "w"), tabs("1 console"), *launch("zz"), tabs("1 console 2 terminal"), text(at(1, 14, 10), "That file name has unusual characters"), text(at(1, 14, 46), "sh>", "accent"),
+            *launch("zz"), tabs("1 console 2 terminal"), text(at(1, 14, 10), "That file name has unusual characters"), text(at(1, 14, 46), "sh>", "accent"),
             ("pause", 0.5), nothing(at(1, 14 + 5 * 8, 46), 40),
             combo("alt", "w"), tabs("1 console"), ("keys", "off\n")],
-            files=[("/bin", None), ("/bin/uptime", UPTIME.read_bytes() if UPTIME.is_file() else b"missing"), ("/bin/zz;rm -r home", b"\x7fELF")], after=left_on_disk({"/home/note": b"one\ntwo\n"})),
+            files=[("/bin", None), ("/bin/zz;rm -r home", b"\x7fELF")], after=left_on_disk({"/home/note": b"one\ntwo\n"})),
         app("app-messages", [
             ("keys", "run apptest die\n"), ("wait", "Stopped by a fault"), text((964 + 14, 776 - 4 - 80 + 28), "apptest stopped because of a", "text", "raised"),
             text((964 + 14, 776 - 4 - 80 + 46), "fault.", "text", "raised"), pixel(1100, 700, RAISED), combo("alt", "n"), tabs("1 console 2 notices"),

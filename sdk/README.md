@@ -13,10 +13,28 @@ On Windows use `sdk\build.bat` in the same way. Do not change `disk.img` while Q
 
 ```sh
 python3 tools/sefs.py put disk.img build/greet /bin/greet
-python3 tools/sefs.py putdir disk.img kernel/bin /bin    # the supplied programs, for an older disk
 ```
 
-Then start the kernel and type `run sh` and `greet world`. If a program is built into the kernel under the same name, that one starts; `/bin/greet` always means the one on the disk. If the shell says "this kernel cannot start programs from the disk", the kernel is too old for this.
+The supplied programs in `/bin` and `/apps` are replaced before every start if they come from another version. Yours stay.
+
+## Run it
+
+The kernel starts a program without a question only if it comes from the same build, or if it is signed with a key that the kernel was built with. There are two ways to run yours.
+
+**To try it out:** at the `openos>` prompt, type `run-unsigned /bin/greet world`. The program gets the console and nothing else: no files, no windows, no network. The shell and the launcher refuse it.
+
+**With files, windows or the network:** make a key of your own once, sign the program, and build a kernel that trusts this key:
+
+```sh
+python3 tools/sign.py keygen                             # makes keys/developer.key; keep it to yourself
+python3 tools/sign.py sign build/greet greet.signed --name greet --allow console,files-read --path r:/home
+python3 tools/sefs.py put disk.img greet.signed /bin/greet
+make -C kernel PERM_TRUSTED_KEY=$(python3 tools/sign.py public)
+```
+
+Now `greet world` works in the shell and gets what you allowed when you signed it, or less if whoever starts it may do less. A kernel built this way trusts everything signed with your key, so do not give it to others. More: [permissions and signing](../documentation/PERMISSIONS-AND-SIGNING.md).
+
+If a program is built into the kernel under the same name, that one starts; `/bin/greet` always means the one on the disk.
 
 ## What a program looks like
 
@@ -48,4 +66,4 @@ Rules that are easy to miss:
 
 `python3 tests/tool_build.py NAME disk.img ARGUMENT` builds one of the supplied programs for Linux with address and undefined-behaviour checks and runs it on a disk image. `tests/test_tools.py` has many examples.
 
-To add a program to the supplied ones, put it in `kernel/user/bin/`, add its name to `TOOLS` in `kernel/tools.mk`, and run `make -C kernel`.
+To add a program to the supplied ones, put it in `kernel/user/bin/`, add its name to `TOOLS` in `kernel/tools.mk` and a line with its permissions to `kernel/perm_programs.h`, and run `make -C kernel`.

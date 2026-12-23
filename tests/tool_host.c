@@ -102,7 +102,6 @@ static int64_t spawn(uint64_t uname, uint64_t uarg, uint64_t in, uint64_t out) {
     if (!getenv("SPAWN")) return E_NOENT;
     if (!name || !arg || (name[0] != '/' && strlen(name) >= NAME_MAX)) return E_INVAL;
     if (!strcmp(name, "missing") || (!strcmp(name, "calc") && !getenv("ALL"))) return E_NOENT;
-    if (name[0] == '/' && !strcmp(getenv("SPAWN"), "old")) return strlen(name) >= NAME_MAX ? E_INVAL : E_NOENT;     /* kernel 2.5 */
     if ((in != ~0ul && (in >= 8 || (handles[in].kind != INPUT && handles[in].kind != FILE_HANDLE && handles[in].kind != PIPE_IN)))
         || (out != ~0ul && (out >= 8 || (handles[out].kind != OUTPUT && handles[out].kind != FILE_HANDLE && handles[out].kind != PIPE_OUT)))) die("bad handle for spawn");
     static const char *const kinds[] = {"closed", "input", "output", "file", "pipe", "pipe"};

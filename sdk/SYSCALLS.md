@@ -39,8 +39,22 @@ The number goes in `x8` and the arguments in `x0` to `x3`; then `svc #0`. The re
 | 30 | app_notify(text): a short message on the screen, kept in the history | `sys_app_notify(const char *text)` |
 | 31 | app_notes(number, struct app_note *): like log_read | `sys_app_notes(uint64_t from, struct app_note *n)` |
 | 32 | app_look(new, current): struct app_look pointers, 0 = none | `sys_app_look(const struct app_look *to, struct app_look *now)` |
-| 33 | app_stop(pid, below): below 1 = whatever a child of ours started, not the child itself: how many; below 0 = any program, only for the built-in monitor | `sys_app_stop(int64_t pid, uint64_t below)` |
+| 33 | app_stop(pid, below): below 1 = whatever a child of ours started, not the child itself: how many; below 0 = any program: needs PERM_SYSTEM | `sys_app_stop(int64_t pid, uint64_t below)` |
 | 34 | time(): seconds since the start of 1970, UTC, from the clock of the QEMU board | `sys_time()` |
+| 35 | random(buf, len, flags): len, at most PERM_RANDOM_MAX; PERM_RANDOM_STRONG refuses a weak source | `sys_random(void *p, size_t n, uint64_t flags)` |
+| 36 | perm_get(struct perm_info *): own permissions and use of the limits | `sys_perm_get(struct perm_info *i)` |
+| 37 | perm_drop(keep, path or NULL, PERM_DROP_ who): give up permissions for ever | `sys_perm_drop(uint64_t keep, const char *path, uint64_t who)` |
+| 38 | net_connect(address, port, timeout): handle of a TCP connection; timeout 0 = 20 seconds | `sys_net_connect(uint32_t addr, uint16_t port, uint64_t wait)` |
+| 39 | net_listen(port): handle that can only be accepted from | `sys_net_listen(uint16_t port)` |
+| 40 | net_accept(handle, struct net_addr *from or 0): handle of the next connection | `sys_net_accept(int64_t h, struct net_addr *from)` |
+| 41 | net_udp(own port or 0, address or 0, port): handle; with an address, only for that partner | `sys_net_udp(uint16_t own, uint32_t addr, uint16_t port)` |
+| 42 | net_send(handle, data, length, struct net_addr *to): one UDP datagram | `sys_net_send(int64_t h, const void *p, size_t n, const struct net_addr *to)` |
+| 43 | net_receive(handle, data, length, struct net_addr *from or 0): one UDP datagram | `sys_net_receive(int64_t h, void *p, size_t n, struct net_addr *from)` |
+| 44 | net_resolve(name, timeout): IPv4 address; timeout 0 = 10 seconds | `sys_net_resolve(const char *name, uint64_t wait)` |
+| 45 | net_ping(address, timeout): microseconds | `sys_net_ping(uint32_t addr, uint64_t wait)` |
+| 46 | net_control(handle, NET_SET_ or NET_FINISH, value) | `sys_net_control(int64_t h, uint64_t what, uint64_t value)` |
+| 47 | net_status(struct net_status *) | `sys_net_status(struct net_status *s)` |
+| 48 | net_list(index, struct net_entry *): E_NOENT = empty slot, E_INVAL = past the last | `sys_net_list(uint64_t index, struct net_entry *e)` |
 
 ## Errors
 
@@ -60,11 +74,35 @@ The number goes in `x8` and the arguments in `x0` to `x3`; then `svc #0`. The re
 | `E_IO` | -12 | device or filesystem damage |
 | `E_NOSPC` | -13 | disk full |
 | `E_PIPE` | -14 | nobody is reading |
+| `E_PERM` | -15 | the program does not have that permission |
+| `E_NOSIG` | -16 | the program file is not from this build, and not signed |
+| `E_BADSIG` | -17 | the program file has a wrong signature, or one by an unknown key |
+| `E_NONET` | -20 | no network device, no address yet, or it was lost |
+| `E_TIMEDOUT` | -21 | no answer in time |
+| `E_REFUSED` | -22 | nothing listens on that port |
+| `E_RESET` | -23 | the other side broke off the connection |
 
 ## Limits and flags
 
 | Name | Value | Notes |
 | --- | --- | --- |
+| `PERM_FILES_READ` | `1u` | open for reading, list, stat: only inside the allowed directories |
+| `PERM_FILES_WRITE` | `2u` | create, change, rename, delete: only inside the allowed directories |
+| `PERM_SPAWN` | `4u` | start other programs |
+| `PERM_CONSOLE` | `8u` | type and print on the console |
+| `PERM_SCREEN` | `16u` | windows and drawing (checked by the window code) |
+| `PERM_NETWORK` | `32u` | sockets (checked by the network code) |
+| `PERM_INSPECT` | `64u` | see all programs, the kernel log and the audit files |
+| `PERM_SYSTEM` | `128u` | system control, such as shutting down (nothing uses it yet) |
+| `PERM_ALL` | `255u` |  |
+| `PERM_FILES` | `(PERM_FILES_READ \| PERM_FILES_WRITE)` |  |
+| `PERM_PATHS` | `4` |  |
+| `PERM_PATH_MAX` | `64` | including the end marker |
+| `PERM_UNLIMITED` | `0xffffffffu` |  |
+| `PERM_DROP_OWN` | `0` | the calling program, and so also everything it starts later |
+| `PERM_DROP_CHILDREN` | `1` | only programs it starts later |
+| `PERM_RANDOM_MAX` | `256` | bytes per SYS_RANDOM call |
+| `PERM_RANDOM_STRONG` | `1` | flag: refuse with E_AGAIN if the source is only a weak one |
 | `STATUS_FAULT` | `256` |  |
 | `STATUS_KILLED` | `257` |  |
 | `WAIT_NOW` | `1` |  |
@@ -83,6 +121,8 @@ The number goes in `x8` and the arguments in `x0` to `x3`; then `svc #0`. The re
 | `NAME_MAX` | `16` |  |
 | `ARG_MAX` | `256` | room for a path |
 | `USER_PAGE` | `16384UL` |  |
+| `NET_DATAGRAM_MAX` | `1472` |  |
+| `NET_HOST_MAX` | `254` | a name to resolve, including the end marker |
 | `APP_WINDOWS` | `16` | on the whole screen, with the console |
 | `APP_PER_PROCESS` | `4` |  |
 | `APP_MIN_W` | `160` |  |
@@ -99,6 +139,15 @@ The number goes in `x8` and the arguments in `x0` to `x3`; then `svc #0`. The re
 ## Structures
 
 ```c
+struct perm_path { char path[PERM_PATH_MAX]; uint32_t rights; };       /* rights: FILES_READ, FILES_WRITE or both */
+struct perm_set {
+    uint32_t bits;
+    uint32_t open_files;                    /* open files at one time, for the whole process tree */
+    uint32_t disk_kib;                      /* how much the whole process tree may make the disk fuller */
+    uint32_t path_count;
+    struct perm_path path[PERM_PATHS];
+};
+struct perm_info { struct perm_set own, children; uint32_t tree_files, tree_disk_kib; };
 struct dirent { char name[FILE_NAME_MAX]; uint64_t size; uint32_t type, reserved; };
 struct file_stat { uint64_t size; uint32_t type, id; };
 struct proc_info {
@@ -112,6 +161,10 @@ struct proc_entry {
     uint32_t finished, foreground;
     char name[NAME_MAX];
 };
+struct net_addr { uint32_t addr; uint16_t port, reserved; };
+struct net_entry { uint64_t owner; struct net_addr local, remote; uint32_t state, handles, receive_queue, send_queue; };
+struct net_counters { uint64_t frames_in, frames_out, bytes_in, bytes_out, bad, dropped, resent, resets; };
+struct net_status { uint32_t device, addr, mask, gateway, dns, reserved; uint64_t lease_seconds; uint8_t mac[8]; struct net_counters count; };
 struct log_entry { uint64_t number, ticks; char text[LOG_TEXT]; };
 struct app_window { int32_t w, h; uint32_t flags, reserved; char title[APP_TITLE_MAX]; };
 struct app_pixels { uint64_t pixels; int32_t stride, x, y, w, h, reserved; };

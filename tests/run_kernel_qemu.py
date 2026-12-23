@@ -98,6 +98,9 @@ SCENARIOS = [
     scenario("shell-escape", send=["run sh", "spin &", "sh", "cat", b"\x1c", "ticks", "ps", "run cat", b"hello\r", b"\x04", "run cat &", "ps", "kill 6", "run init", CTRL_C, "ticks", "ps", "off"],
              want=[r"cat\n\^\\\nKilled", r"openos> ps\nPID.*\nopenos> ", r"\[init\] steady: running", r"\[init\] crash-test: will restart, starts 1", r"\^C\nKilled",
                    r"hello\nhello\nFinished with status 0", r"cat +alive", r"\[pid 6\] Killed", r"openos> ps\nPID.*\nopenos> off", "Shutting down"], forbid=CLEAN),
+    # A program's line holds 255 characters. The rest is dropped and never written past the end of the buffer.
+    scenario("long-line", send=["run cat", b"y" * 300 + b"\r", b"\x04", "run cat", b"after\r", b"\x04", "off"],
+             want=[r"[^y]y{255}\ny{255}\n(?!y)", r"\nafter\nafter\nFinished with status 0", "Shutting down"], forbid=CLEAN + ["y{256}"]),
     scenario("console-crash", send=["crash"], want=FAULT + ["write at 0x0000000000000008"]),
 ] + screen_qemu.scenarios(SUITE, CLEAN, FAULT)
 SCENARIOS += storage_scenarios.scenarios(scenario, SUITE, CLEAN)

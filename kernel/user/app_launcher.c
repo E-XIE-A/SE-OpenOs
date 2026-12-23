@@ -2,14 +2,15 @@
  * have a window, those in /bin get a terminal. */
 #include "app.h"
 struct item { char name[PATH_MAX], what[48]; };
-static struct item all[40];
-static int total, shown[40], count;
+#define MOST 80
+static struct item all[MOST];
+static int total, shown[MOST], count;
 static struct app a;
 static struct app_field field;
 static struct app_list list;
 
 static void add(const char *name, const char *what) {
-    if (total == 40) return;
+    if (total == MOST) return;
     app_copy(all[total].name, name, sizeof all[0].name);
     app_copy(all[total++].what, what, sizeof all[0].what);
 }

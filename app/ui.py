@@ -35,7 +35,7 @@ IPHONE_MORE = (
      "iPhone, it did not come from this project."),
     ("What you can do instead",
      "The install-site folder holds a small demo that looks like a phone. It is an ordinary web page: you can open it in Safari and "
-     "add it to the Home Screen, and iOS stays exactly as it is. README.md explains the steps."),
+     "add it to the Home Screen, and iOS stays exactly as it is. INSTALL-ON-IPHONE.md in that folder explains the steps."),
 )
 
 

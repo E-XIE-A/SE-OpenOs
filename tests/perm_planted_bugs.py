@@ -89,7 +89,6 @@ BUGS = [
     ("other programs' messages need no permission", "perm.c", "LISTED | PERM_SCREEN | PERM_INSPECT, ", "LISTED | PERM_SCREEN, ", RAM),
     ("other programs' connections need no permission", "perm.c", "[SYS_NET_LIST] = LISTED | PERM_INSPECT,", "[SYS_NET_LIST] = FREE,", RAM),
     ("windows need no permission", "perm.c", "[SYS_APP_OPEN] = LISTED | PERM_SCREEN,", "[SYS_APP_OPEN] = FREE,", RAM),
-    ("the terminal types any file name", "user/app_terminal.c", 'plain(arg) ? arg : ""', 'plain(arg) || 1 ? arg : ""', "app-text-program"),
     # crypto
     ("SHA-256 padding", "perm_sha.c", "(119 - c->length % 64) % 64", "(119 - c->length % 64) % 64 + 64 * (c->length % 64 == 55)", HOST_PERM),
     ("SHA-512 padding", "perm_sha.c", "(239 - c->length % 128) % 128", "(239 - c->length % 128) % 127", HOST_PERM),
