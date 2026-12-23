@@ -33,7 +33,7 @@ A program and everything started from it form a family. What you open from the l
 
 - **Disk space.** A signed program and its family can make the disk at most a set amount fuller. Deleting files gives that room back. Each file also counts as one 4 KiB block. The programs of the system have no such limit.
 - **Open files.** The number of files open at once is limited for the whole family: 24 for the programs of the system.
-- **Kernel reserve.** 2 open files and 16 disk blocks stay free for the kernel, so the console works whatever programs do.
+- **Kernel reserve.** 2 open files and 40 disk blocks (160 KiB) stay free for the kernel, so the console and the audit log work whatever programs do.
 
 The disk limit is counted while the family runs. It is not stored, so a program that is started again gets a new allowance.
 

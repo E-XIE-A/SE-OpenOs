@@ -353,6 +353,8 @@ M+=perm_planted_bugs.BUGS
 # Independent review of 3.5
 M+=[("review35: send queue used with interrupts on","net_dev.c","    bool good = r != VIRTQ_BROKEN && (!working || collect_sent());\n    irq_restore(flags);\n","    irq_restore(flags);\n    bool good = r != VIRTQ_BROKEN && (!working || collect_sent());\n","net-fetch"),
 ("review35: a long web address runs past its buffer",'user/fetch.c','request[ARG_MAX + 96];','request[256];','net-odd-answers'),
+("review35: a full disk stops the audit log",'perm.h','#define PERM_KERNEL_BLOCKS 40 ','#define PERM_KERNEL_BLOCKS 16 ','perm-audit-full-disk'),
+("review35: a stopped audit log looks complete",'perm_audit.c','if (can_check && !disk) kprintf(','if (0) kprintf(','perm-audit-blocked'),
 ]
 if len(sys.argv)>1: M=[m for m in M if any(w in m[0]+' '+m[1] for w in sys.argv[1:])]     # optional: only names or files containing these
 if not M: raise SystemExit('no planted bug has a name or file like that')

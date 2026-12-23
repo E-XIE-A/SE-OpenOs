@@ -34,7 +34,7 @@ int64_t perm_sys(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2);
 /* Quotas, counted per process tree. The disk calls need the storage lock. */
 void perm_tree_enter(uint64_t tree);                        /* proc.c: a process of this tree starts or ends */
 void perm_tree_leave(uint64_t tree);
-#define PERM_KERNEL_BLOCKS 16                               /* disk blocks that only the kernel can fill */
+#define PERM_KERNEL_BLOCKS 40                               /* disk blocks that only the kernel can fill: the audit log needs up to 20 */
 bool perm_file_room(int in_tree);                           /* may the current process open one more? */
 struct perm_disk { uint64_t blocks, inodes; bool limited; };
 uint32_t perm_disk_limit(void);                             /* of the current process, in KiB */
