@@ -107,6 +107,7 @@ def release(tmp_path_factory):
     (tree / manifest.NAME).write_text("left over from an older release")
     result = subprocess.run([sys.executable, str(tree / "release-build.py")], capture_output=True, text=True, timeout=120)
     assert result.returncode == 0, result.stdout + result.stderr
+    assert len(list(base.glob("*.zip"))) == len(list(base.glob("*.zip.sha256"))) == 3
     with zipfile.ZipFile(next(base.glob("SE-OpenOS-Engineering-Lab-*.zip"))) as z:
         assert len(z.namelist()) == len(set(z.namelist()))
         z.extractall(base / ODD)

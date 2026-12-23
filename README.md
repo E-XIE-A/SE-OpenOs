@@ -17,6 +17,8 @@ The app also looks after your virtual disks. They are kept in `SE OpenOS` in you
 
 Without the app: `windows/Run-Desktop.bat` for the desktop, `windows/Run-Kernel.bat` for text only.
 
+On an iPhone or iPad, inside the free app UTM SE and without changing iOS: [how to](documentation/ON-YOUR-IPHONE.md). Nobody has tried this on a real device yet.
+
 On Linux or WSL:
 
 ```sh

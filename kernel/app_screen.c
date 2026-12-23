@@ -120,6 +120,7 @@ static void draw_toast(int i) {
 static struct { int id, x, w; } tabs[APP_WINDOWS];
 static int tab_count;
 int app_tab_at(int x) {
+    if (x < TABS_X - FONT_W) return APP_TAB_NAME;
     for (int i = 0; i < tab_count; i++) if (x >= tabs[i].x && x < tabs[i].x + tabs[i].w) return tabs[i].id;
     return -1;
 }
@@ -141,7 +142,7 @@ void app_draw_tabs(struct surface *s) {
     }
     static bool hint;                       /* on the empty desktop, when every window is hidden */
     if (hint != (front_window < 0)) {
-        static const char words[] = "Alt+Space opens the launcher.";
+        static const char words[] = "Alt+Space, or a click on SE OpenOS, opens the launcher.";
         hint = !hint;
         gfx_text(s, MAIN_X + (MAIN_W - ((int)sizeof words - 1) * FONT_W) / 2, MAIN_Y + (MAIN_H - FONT_H) / 2, words, hint ? C_DIM : C_DESK, 1);
     }

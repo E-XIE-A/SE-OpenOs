@@ -497,7 +497,8 @@ static void press(int x, int y, unsigned buttons) {
     for (int i = 0; i < APP_TOASTS; i++) if (app_toasts[i].until && in(app_toast_rect(i), x, y)) { app_toast_drop(i); return; }
     if (y <= BAR_H) {
         int id = app_tab_at(x);
-        if (id >= 0) { if (id == app_focused()) hide(id); else raise(id); }
+        if (id == APP_TAB_NAME) toggle("launcher");
+        else if (id >= 0) { if (id == app_focused()) hide(id); else raise(id); }
         return;
     }
     int id = window_at(x, y);
