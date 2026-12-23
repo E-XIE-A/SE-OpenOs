@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LIB, BIN, SH = "kernel/user/lib/tool_", "kernel/user/bin/", "kernel/user/sh.c"
 # Name, file, text, replacement, and who must notice: words for "pytest -k" in tests/test_tools.py and test_sdk.py,
-# or "qemu:SCENARIO" after building the kernel.
+# or "qemu:SCENARIO" after building the kernel. With " | " between them, the second is asked if the first sees nothing.
 BUGS = [
     ("allocation too small for the marker", LIB + "heap.h", "want + TOOL_MARK_MIN + 15", "want + 15", "damage"),
     ("double free accepted", LIB + "heap.h", 'if (b->want == TOOL_IS_FREE) tool_heap_stop("freed twice");', "", "damage"),
@@ -82,7 +82,7 @@ BUGS = [
     ("shell: a file that runs itself", SH, "depth < MAX_DEPTH ?", "1 ?", "shell"),
     ("shell: script leaked", SH, "    params = before;\n    tool_text_free(&all);", "    params = before;", "shell"),
     ("shell: Ctrl+C does not stop a script", SH, 'if (tool_compare_bytes(head, "\\177ELF", 4)) return run_file', 'sys_foreground(0);\n        if (tool_compare_bytes(head, "\\177ELF", 4)) return run_file', "qemu:tools-shell"),
-    ("shell: pipe end kept with a file", SH, "        if (ends[1] >= 0) sys_close(ends[1]);\n", "        if (ends[1] >= 0 && !t->in[0]) sys_close(ends[1]);\n", "shell or qemu:tools"),
+    ("shell: pipe end kept with a file", SH, "        if (ends[1] >= 0) sys_close(ends[1]);\n", "        if (ends[1] >= 0 && !t->in[0]) sys_close(ends[1]);\n", "shell | qemu:tools-"),
     ("heap returns nothing to the kernel", LIB + "heap.h", "if (sys_unmap((int64_t)(uintptr_t)a, a->pages))", "if (0)", "qemu:tools-memory"),
     ("sdk: a call without a description", "sdk/make_syscalls.py", "    if missing:\n", "    if False:\n", "out_of_date"),
     ("sdk: numbers from one", "sdk/make_syscalls.py", "in enumerate(calls(text)):", "in enumerate(calls(text), 1):", "up_to_date"),
@@ -121,7 +121,7 @@ def main():
         return work / "tree"
     # The unchanged programs must pass, or every bug would look caught.
     tree = copy()
-    for who in sorted({b[4].split(" or qemu:")[0] for b in chosen}):
+    for who in sorted({each for b in chosen for each in b[4].split(" | ")}):
         if problem := notices(tree, who):
             raise SystemExit(f"the unchanged programs fail '{who}', so nothing below would mean anything: {problem}")
     for name, file, old, new, who in chosen:
@@ -130,8 +130,8 @@ def main():
         assert text.count(old) >= 1, (name, "the text is no longer there")
         (tree / file).write_text(text.replace(old, new, 1))
         problem = None
-        for each in who.split(" or qemu:"):
-            problem = problem or notices(tree, each if each == who or each in who.split(" or qemu:")[0] else "qemu:" + each)
+        for each in who.split(" | "):
+            problem = problem or notices(tree, each)
         bad = not problem or problem.startswith("BUILD")
         missed += bad
         print(f"{'MISSED' if not problem else 'BUILD?' if bad else 'CAUGHT'} {name}" + (f" -> {problem}" if problem else ""), flush=True)

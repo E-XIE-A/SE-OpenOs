@@ -51,16 +51,16 @@ static int by_high(const void *a, const void *b, void *context) {      /* ignore
     return x < y ? -1 : x > y;
 }
 static int damage(const char *how) {
-    uint8_t *p = tool_alloc(40), *q = tool_alloc(40);
+    uint8_t *p = tool_alloc(48), *q = tool_alloc(48);     /* a multiple of 16: no padding hides anything */
     if (!p || !q) return 1;
-    if (same(how, "over")) { p[40] = 0; tool_free(p); }
+    if (same(how, "over")) { p[48] = 0; tool_free(p); }
     else if (same(how, "header")) { ((volatile uint8_t *)p)[-20] ^= 1; tool_free(p); }
     else if (same(how, "next-header")) { ((volatile uint8_t *)q)[-32] ^= 1; tool_free(p); }
     else if (same(how, "twice")) { tool_free(p); tool_free(p); }
     else if (same(how, "wild")) tool_free(&p);
     else if (same(how, "inside")) { tool_fill(p, 0, 40); tool_free(p + 32); }
     else if (same(how, "null-page")) tool_free((void *)8);
-    else if (same(how, "after")) { tool_free(p); ((volatile uint8_t *)p)[20] = 7; tool_alloc(40); }
+    else if (same(how, "after")) { tool_free(p); ((volatile uint8_t *)p)[20] = 7; tool_alloc(48); }
     else return tool_usage("tooltest [all-memory | over | header | next-header | twice | wild | inside | null-page | after]");
     print("NOT NOTICED\n");
     return 1;

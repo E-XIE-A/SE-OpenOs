@@ -35,8 +35,9 @@ def test_library_against_the_c_library(programs):
 
 
 def test_library_when_memory_runs_out(programs):
-    for n in range(0, 60, 3):                           # one failed map must never damage anything
-        assert text(programs.run("tool_fuzz", "7 300", FAIL=f"{n}:{E_NOMEM}")) == (0, "fuzz: passed\n")
+    for n in range(0, 60, 5):                           # after one failed map a smaller one is tried; after two there is no memory
+        for count in (1, 2):
+            assert text(programs.run("tool_fuzz", "7 300", FAIL=f"{n}:{E_NOMEM}:{count}")) == (0, "fuzz: passed\n")
 
 
 def test_heap_notices_every_kind_of_damage(programs):

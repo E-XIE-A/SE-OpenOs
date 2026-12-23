@@ -4,8 +4,8 @@
  *
  * System calls work on the real filesystem code (kernel/fs.c) with IMAGE as the disk, which is saved at
  * the end. openos.h is the real one, except that its svc instruction becomes a call to host_syscall.
- * Environment: FAIL=N:ERROR makes the Nth system call that can fail do so (and COUNT=1 prints how many
- * there were); TICKS sets the time; SPAWN=1 lets the shell "start" programs, which are only written to
+ * Environment: FAIL=N:ERROR makes the Nth system call that can fail do so, FAIL=N:ERROR:M also the M-1
+ * after it (COUNT=1 prints how many there were); TICKS sets the time; SPAWN=1 lets the shell "start" programs, which are only written to
  * standard error. The program must have closed every file it opened. */
 #include <errno.h>
 #include <fcntl.h>
@@ -35,7 +35,7 @@ int blk_flush(void) { return 0; }
 enum kind { CLOSED, INPUT, OUTPUT, FILE_HANDLE, PIPE_IN, PIPE_OUT };
 static struct { enum kind kind; uint32_t ino; uint64_t flags, at; } handles[8] = {{ .kind = INPUT }, { .kind = OUTPUT }};
 static size_t mapped;                       /* pages */
-static long calls, fail_at = -1;
+static long calls, fail_at = -1, fail_count = 1;
 static int fail_with;
 
 static void end_run(int status) {
@@ -91,7 +91,8 @@ static int64_t do_write(uint64_t h, const char *buf, size_t n) {
     return done;
 }
 
-bool host_memory_fails(void) { return calls++ == fail_at; }
+static bool fails(void) { long n = calls++; return fail_at >= 0 && n >= fail_at && n < fail_at + fail_count; }
+bool host_memory_fails(void) { return fails(); }
 
 /* ---- pretended programs ---- */
 static int64_t status_of[4096];
@@ -117,7 +118,7 @@ int64_t host_syscall(uint64_t nr, uint64_t a, uint64_t b, uint64_t c, uint64_t d
     uint32_t ino;
     int64_t rc;
     int can_fail = nr == SYS_WRITE || nr == SYS_READ || nr == SYS_MAP || nr == SYS_SPAWN || nr == SYS_PIPE || (nr >= SYS_OPEN && nr <= SYS_STAT);
-    if (can_fail && calls++ == fail_at) return fail_with;
+    if (can_fail && fails()) return fail_with;
     if (calls > 3000000) die("runs for ever");
     switch (nr) {
     case SYS_EXIT: end_run(a & 255);
@@ -185,7 +186,7 @@ int main(int argc, char **argv) {
         fclose(f);
         fs_mount();
     }
-    if (getenv("FAIL")) sscanf(getenv("FAIL"), "%ld:%d", &fail_at, &fail_with);
+    if (getenv("FAIL")) sscanf(getenv("FAIL"), "%ld:%d:%ld", &fail_at, &fail_with, &fail_count);
     int status = program_main(arg, 0);
     free(arg);
     end_run(status);
