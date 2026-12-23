@@ -1,0 +1,90 @@
+name: Virtual laboratory
+
+# Quick on every change, long every night or by hand. Nothing here touches a real device.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: What to run
+        type: choice
+        options: [long, quick, matrix, planted]
+        default: long
+      minutes:
+        description: Start no new case after this many minutes (at most 150)
+        default: '60'
+      seed:
+        description: First seed (empty = a new one)
+        default: ''
+  schedule:
+    - cron: '23 2 * * *'
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: virtual-lab-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      MODE: ${{ inputs.mode || (github.event_name == 'schedule' && 'long') || 'quick' }}
+      MINUTES: ${{ inputs.minutes || '60' }}
+      SEED: ${{ inputs.seed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld make qemu-system-arm
+      - name: Build the kernel
+        run: make -C kernel clean all
+      - name: Fetch the last good result to compare with
+        uses: actions/cache/restore@v4
+        with:
+          path: lab-results
+          key: lab-results-${{ github.run_id }}
+          restore-keys: lab-results-
+      - name: Run
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$MINUTES" =~ ^[0-9]{1,3}$ ]] && (( MINUTES <= 150 )) || { echo "minutes must be 1 to 150"; exit 2; }
+          [[ "$SEED" =~ ^[0-9]{0,15}$ ]] || { echo "seed must be a number"; exit 2; }
+          if [ "$MODE" = planted ]; then
+            timeout 170m python lab/planted.py
+          elif [ "$MODE" = quick ]; then
+            timeout 20m python lab/run.py quick ${SEED:+--seed "$SEED"}
+          else
+            timeout 170m python lab/run.py "$MODE" --minutes "$MINUTES" ${SEED:+--seed "$SEED"}
+          fi
+      - name: Prove that the laboratory notices planted faults
+        if: github.event_name == 'schedule'
+        run: timeout 60m python lab/planted.py
+      - name: Keep only the newest results for the next comparison
+        if: success() && env.MODE != 'planted'
+        run: |
+          cd lab-results
+          ls -1d */ | sort | head -n -1 | xargs -r rm -rf
+      - name: Store the result
+        if: success() && env.MODE != 'planted' && github.event_name != 'pull_request'
+        uses: actions/cache/save@v4
+        with:
+          path: lab-results
+          key: lab-results-${{ github.run_id }}
+      - name: Upload report and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: virtual-lab
+          path: lab-results/
+          if-no-files-found: ignore
+          retention-days: 30
