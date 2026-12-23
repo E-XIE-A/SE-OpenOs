@@ -8,7 +8,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from lab import cases, content, machine, report, run  # noqa: E402
+from lab import cases, content, machine, planted, report, run, user  # noqa: E402
 
 BOOT = 'print("LAB-SAVED: 1 7 100", flush=True)\n'
 FAKES = {                                               # what a broken machine does -> what the lab must say
@@ -54,11 +54,29 @@ def test_case_names_are_all_it_takes_to_repeat_one():
 
 def test_shapes_cover_every_mix():
     mixes = [cases.shape_of(s) for s in range(1000, 1576)]
-    keys = {(m["ram"], m["cpus"], m["screen"], m["keyboard"], m["disk"]) for m in mixes}
-    assert len(keys) == 9 * 8 * 8
+    three = [d.name for d in machine.DEVICES[:3]]
+    assert three == ["screen", "keyboard", "disk"]
+    assert len({(m["ram"], m["cpus"], *(d in m["devices"] for d in three)) for m in mixes}) == 9 * 8 * 8
     assert {m["cpu"] for m in mixes} == set(cases.CPUS) and {m["exact"] for m in mixes} == {True, False}
-    few = [cases.shape_of(s) for s in range(70, 78)]
-    assert len({(m["screen"], m["keyboard"], m["disk"]) for m in few}) == 8
+    known = len(machine.known_devices())
+    assert len({tuple(cases.shape_of(s)["devices"]) for s in range(70, 70 + 64)}) == 2 ** known
+    assert len({tuple(d in cases.shape_of(s)["devices"] for d in three) for s in range(70, 78)}) == 8
+
+
+def test_a_device_is_used_only_if_the_kernel_knows_it(monkeypatch, tmp_path):
+    """The hooks for Alpha 3.5: a line in DEVICES wakes up when its driver is there."""
+    assert {d.name for d in machine.known_devices()} >= {"screen", "keyboard", "disk", "pointer"}
+    monkeypatch.setattr(machine, "ROOT", tmp_path)
+    assert {d.name for d in machine.known_devices()} == {"screen", "keyboard", "disk", "pointer"}
+    (tmp_path / "kernel").mkdir()
+    for d in machine.DEVICES:
+        if d.needs:
+            (tmp_path / "kernel" / d.needs).touch()
+    assert machine.known_devices() == machine.DEVICES
+    m = machine.Machine("qemu", Path("k.elf"), devices=[d.name for d in machine.DEVICES], disk=Path("d,1.img"))
+    line = " ".join(m.command)
+    assert "virtio-net-device" in line and "restrict=on" in line and "virtio-rng-device" in line and "file=d,,1.img" in line
+    m.folder.cleanup()
 
 
 def test_patterns_match_the_guest():
@@ -77,10 +95,12 @@ def test_damaged_and_missing_files_are_found():
     assert content.examine(data) == ([], [], held)
     slot, (version, size) = max(held.items(), key=lambda kv: kv[1][1])
     block = image.inode(image.lookup(f"/save/s{slot}")[3])[3][0]
-    for offset in (block * 4096 + 40, image._inode_at(2) + 9, image.bitmap * 4096 + 5):
+    program = image.inode(image.lookup("/bin/ls")[3])[3][0]
+    for offset, whole in ((block * 4096 + 40, True), (program * 4096 + 900, True), (image._inode_at(2) + 9, False), (image.bitmap * 4096 + 5, False)):
         bad = bytearray(data)
         bad[offset] ^= 16
         assert content.examine(bad)[0], offset
+        assert bool(content.examine(bad, touched=True)[0]) != whole     # a user may change contents, never the structure
     saves = cases.Saves(3, held)
     assert saves.problems(held) == []
     assert saves.problems({k: v for k, v in held.items() if k != slot})
@@ -92,6 +112,63 @@ def test_damaged_and_missing_files_are_found():
         assert saves.problems({**held, 1: (10, 77), after_lost: (9, lost_size)}) == []
 
 
+def test_odd_files_are_odd_and_repeatable():
+    made = [content.damaged_program(random.Random(seed)) for seed in range(300)]
+    assert made == [content.damaged_program(random.Random(seed)) for seed in range(300)]
+    good = {p.read_bytes() for p in content.programs()}
+    assert len({kind for kind, _ in made}) == 9 and sum(data in good for _, data in made) < 15
+    noise = [content.noisy_settings(random.Random(seed)) for seed in range(200)]
+    assert len({kind for kind, _ in noise}) == 7 and any(data is None for _, data in noise)
+
+
+class Fingers:
+    """Stands in for QEMU and watches what the user does."""
+
+    def __init__(self):
+        self.down, self.events = set(), 0
+
+    def run(self, command, events):
+        assert command == "input-send-event"
+        for e in events:
+            self.events += 1
+            if e["type"] == "abs":
+                assert e["data"]["axis"] in ("x", "y") and 0 <= e["data"]["value"] <= 32767
+                continue
+            what = e["data"]["key"]["data"] if e["type"] == "key" else e["data"]["button"]
+            assert isinstance(what, str) and " " not in what
+            if e["data"]["down"]:
+                assert what not in self.down, f"{what} went down twice"
+                self.down.add(what)
+            else:
+                self.down.remove(what)
+
+
+def test_the_user_is_repeatable_and_lets_go_of_everything(monkeypatch):
+    monkeypatch.setattr(user.time, "sleep", lambda _: None)
+    counts = []
+    for _ in range(2):
+        hands = Fingers()
+        someone = user.User(hands, 5)
+        for _ in range(150):
+            someone.act()
+        someone.let_go()
+        assert not hands.down and hands.events > 1000
+        counts.append((hands.events, someone.at))
+    assert counts[0] == counts[1]
+
+
+def test_planted_faults_still_fit_the_source():
+    names = [f[0] for f in planted.FAULTS]
+    assert len(set(names)) == len(names) > 30
+    kinds = set()
+    for name, file, old, new, tries, reason in planted.FAULTS:
+        assert old in (ROOT / "kernel" / file).read_text(encoding="utf-8"), name
+        assert old != new and tries and re.compile(reason)
+        kinds |= {t.split(":")[0] for t in tries}
+    assert kinds <= set(cases.KINDS)
+    assert {n.split(":")[0] for n in names} >= {"leak", "hang", "crash", "corrupted disk", "slow", "window", "devices", "program", "settings"}
+
+
 def test_power_cuts_keep_flushed_writes_only():
     base = bytes(4096)
     log = [("write", 0, b"a" * 512), ("flush",), ("write", 512, b"b" * 1024), ("flush",)]
@@ -101,7 +178,8 @@ def test_power_cuts_keep_flushed_writes_only():
         assert torn[:512] == safe[:512] == b"a" * 512 and safe[512:1536] == bytes(1024) and full[512:1536] == b"b" * 1024
         seen.add((torn[512], torn[1024]))
     assert seen == {(0, 0), (98, 0), (0, 98), (98, 98)}
-    assert content.lost_power(log, base, random.Random(1), at=4)[1][512] == 0
+    # The second flush is entry 3. A cut right after it keeps everything that was written before.
+    assert content.lost_power(log, base, random.Random(1), at=4)[0][512:1536] == b"b" * 1024
 
 
 def test_interrupted_change_is_finished_by_the_journal():
@@ -144,12 +222,12 @@ def test_report_is_one_file_and_escapes_what_a_guest_printed():
     assert not re.search(r"\b(DESK|PANEL|EDGE|BRIGHT|DIM|ACCENT|ALERT)\b", page)
 
 
-def test_a_fault_and_a_recovery_in_qemu(tmp_path):
+def test_faults_recovery_and_a_user_in_qemu(tmp_path):
     qemu = machine.boots.find_qemu()
     if not qemu:
         pytest.skip("QEMU is not installed")
     lab = cases.Lab(qemu, ROOT / "kernel" / "kernel.elf", tmp_path)
-    for name in ("missing:1", "io-error:1", "cut-log:1:8"):
+    for name, starts in (("missing:1", 2), ("io-error:1", 2), ("cut-log:1:8", 3), ("program:1:12", 1), ("windows:1:40", 1), ("desktop:1:4", 1)):
         result = lab.run(name)
         assert result.passed, (name, result.problems)
-        assert result.boots >= 2 and result.images >= 2
+        assert result.boots >= starts and result.images >= 1

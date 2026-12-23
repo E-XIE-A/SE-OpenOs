@@ -53,10 +53,13 @@ class User:
         self.button(name, False)
 
     def let_go(self) -> None:
-        for name in list(self.held):
-            self.key(name, False)
+        """Hands off. The machine may have missed that a key went up while it was too busy, so tap each of those once more."""
+        for name in {*self.held, "alt", "shift", "ctrl"}:
+            time.sleep(0.05)
+            self.tap(name)
         for name in list(self.buttons):
             self.button(name, False)
+        time.sleep(0.2)
 
     # ---- habits ----
     def anywhere(self) -> tuple[int, int]:

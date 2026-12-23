@@ -70,8 +70,8 @@ class Qmp:
         self.options = ["-qmp", f"{where},server=on,wait=off"]
         self.sock = None
 
-    def connect(self) -> None:
-        for _ in range(400):
+    def connect(self, seconds: float = 30) -> None:
+        for _ in range(int(seconds * 20)):
             self.sock = socket.socket(self.family, socket.SOCK_STREAM)
             self.sock.settimeout(30)
             try:
@@ -166,13 +166,17 @@ class Machine:
             if hit := expression.search(text, self.seen):
                 self.seen = hit.end()
                 return hit
-            if re.search(CRASH, text):
-                raise Trouble("crash: " + re.search(rf".*(?:{CRASH}).*", text)[0])
+            self._check_crash(text)
             if ended:
                 raise Trouble(f"the machine ended before it showed {pattern!r}")
             self.check_alive(limit, f"never showed {pattern!r}")
             with self.changed:
                 self.changed.wait(0.1)
+
+    @staticmethod
+    def _check_crash(text: str) -> None:
+        if crash := re.search(rf".*(?:{CRASH}).*", text):
+            raise Trouble("crash: " + crash[0])
 
     def check_alive(self, limit: float = float("inf"), otherwise: str = "") -> None:
         now = time.monotonic()
@@ -185,7 +189,7 @@ class Machine:
         """What the processor is doing, for the report of a hang."""
         try:
             if not self.qmp.sock:
-                self.qmp.connect()
+                self.qmp.connect(1)
             registers = self.qmp.run("human-monitor-command", **{"command-line": "info registers"})
             return f" (PC {re.search(r'PC=([0-9a-f]+)', registers)[1]})"
         except (Trouble, OSError, ValueError, TypeError):
@@ -213,6 +217,7 @@ class Machine:
             elif kind == "see":                         # drawing takes a moment, and longer on a busy host
                 patience = time.monotonic() + seconds
                 while problem := value(self.picture(), boots.VERSION):
+                    self._check_crash(self.text())
                     if time.monotonic() > patience or self.process.poll() is not None:
                         raise Trouble(f"screen: {problem}")
                     time.sleep(0.1)
@@ -246,8 +251,7 @@ class Machine:
             time.sleep(0.05)
         self.reader.join(5)
         text = self.text()
-        if crash := re.search(rf".*(?:{CRASH}).*", text):
-            raise Trouble("crash: " + crash[0])
+        self._check_crash(text)
         if self.process.returncode:
             raise Trouble(f"QEMU ended with status {self.process.returncode}: {text[-300:].strip()}")
         return text

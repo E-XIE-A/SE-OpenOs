@@ -403,6 +403,7 @@ static void stress(uint64_t seed, uint64_t steps) {
         kprintf("LAB-USER: stop\n");
         char line[64];
         do input_line(line, sizeof line); while (!streq(line, "done"));     /* whatever was typed at the console comes first */
+        kprintf("LAB-USER: done\n");
         close_books();
     }
     else for (uint64_t i = 1; i <= steps && !failures; i++) {

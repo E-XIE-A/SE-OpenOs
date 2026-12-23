@@ -281,7 +281,8 @@ static bool goes(int id, uint64_t pid, int limit) {
     return gone(id, pid);
 }
 /* Asks each window to close; an editor with changes asks back, and "Discard" is one Tab away. A program
- * that does not listen is stopped by the second try. Whatever is left then has found a way not to be closed. */
+ * that does not listen is stopped with Alt+Shift+W, or by asking again after two seconds. Whatever is left
+ * then has found a way not to be closed. */
 void lab_user_close_all(void) {
     if (!screen_active()) return;
     int stubborn = 0, quiet = 0;
@@ -300,16 +301,17 @@ void lab_user_close_all(void) {
         with(ALT, W);
         remember();
         app_unlock();
-        if (goes(id, pid, editor ? 30 : 100)) continue;
+        if (goes(id, pid, editor ? 30 : 60)) continue;
         if (editor) {
             app_lock();
             if (app_focused() == id) { tap(TAB); tap(ENTER); }
             app_unlock();
             if (goes(id, pid, 200)) continue;
         }
-        thread_sleep(210);
+        bool patient = !below(6);
+        if (patient) thread_sleep(210);
         app_lock();
-        if (app_focused() == id) with(ALT, W);
+        if (app_focused() == id) { if (patient) with(ALT, W); else with_both(ALT, SHIFT, W); }
         app_unlock();
         if (goes(id, pid, 300) || ++stubborn < 40) continue;
         expect(false, "a window that cannot be closed", id);

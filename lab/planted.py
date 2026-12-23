@@ -45,7 +45,27 @@ FAULTS = [
     ("slow: finding a free page takes longer", "pmm.c", "    irq_restore(flags);\n    if (pa) memset(", "    irq_restore(flags);\n    for (volatile int i = 0; i < 2000; i++) { }\n    if (pa) memset(",
      ["measure:0"], "fail time: 20000 pages"),
     ("slow: every system call", "proc.c", "        p->syscalls++;\n", "        p->syscalls++;\n        for (volatile int i = 0; i < 20; i++) { }\n", ["measure:0"], "fail time: 200000 calls"),
-    ("big: the kernel image doubles", "log.c", "/* ", 'const char lab_ballast[900000] __attribute__((used)) = "x";\n/* ', ["measure:0"], "fail size: "),
+    # Alpha 3.0: windows, the pointer, programs from the disk, settings
+    ("window: its picture is not given back", "app_window.c", "        if (pmm_free(w->pa + i * PAGE_SIZE) != PMM_OK) panic(\"window picture freed twice\");",
+     "        if (i && pmm_free(w->pa + i * PAGE_SIZE) != PMM_OK) panic(\"window picture freed twice\");", ["windows:1:80"], "memory pages lost"),
+    ("window: moving one leaves its old picture on the screen", "app_window.c", "    app_damage_window(w);\n    w->x = clamp(x,", "    w->x = clamp(x,",
+     ["windows:1:80", "windows:2:80"], "the screen does not show"),
+    ("window: one can be lost off the screen", "app_window.c", "    move_to(w, w->x, w->y);  ", "    app_damage_window(w);  ", ["windows:%d:160" % i for i in range(1, 7)], "cannot be reached"),
+    ("window: the keyboard goes nowhere", "app_window.c", "if (!app_windows[app_order[i]].hidden) return app_order[i];\n", "return app_windows[app_order[i]].hidden ? -1 : app_order[i];\n",
+     ["windows:%d:160" % i for i in range(1, 7)], "none has the keyboard"),
+    ("window: the lock is not given back", "app_window.c", "TITLE_H + 1 });      /* the line under it reaches one row further */\n        app_unlock();",
+     "TITLE_H + 1 });      /* the line under it reaches one row further */\n        static int n; if (++n % 40) app_unlock();", ["windows:1:80"], "hang"),
+    ("window: a program gives up and takes the text with it", "user/applib.c", " &&\n            (sys_app_size(a->window, w, h) || !new_picture(a, w, h))) return false;",
+     ") return false;\n        (void)w; (void)h;", ["windows:%d:160" % i for i in range(1, 13)], "nobody closed it"),
+    ("devices: the keyboard stops after a while", "kbd.c", "    give((unsigned)id);\n    REG(NOTIFY) = 0;", "    static int n; if (++n < 400) give((unsigned)id);\n    REG(NOTIFY) = 0;",
+     ["desktop:1:10", "desktop:2:10"], "keyboard no longer"),
+    ("devices: the pointer stops after a while", "app_pointer.c", "        if (!give(buffer_of[id])) {", "        static int n; if (++n < 200 && !give(buffer_of[id])) {",
+     ["desktop:1:10", "desktop:2:10"], "the pointer is not at"),
+    ("program: sizes in a file are believed", "elf.c", "        if (s.filesz > s.memsz || s.offset > size || s.filesz > size - s.offset) return false;\n", "",
+     ["program:%d:60" % i for i in range(1, 9)], "crash"),
+    ("program: a copy of the file is not given back", "proc.c", "if (!p) { app_image_free(&file); return E_AGAIN; }", "if (!p) return E_AGAIN;", ["stress:%d:80" % i for i in range(1, 7)], "memory pages lost"),
+    ("settings: noise is believed", "app_note.c", "&& *value >= '1' && *value < '1' + APP_SPEEDS)", "&& *value >= '1')", ["settings:13", "settings:22", "settings:38", "settings:40"], "was saved as|crash"),
+    ("big: the kernel image is twice as large", "log.c", "/* ", 'const char lab_ballast[1500000] __attribute__((used)) = "x";\n/* ', ["measure:0"], "fail size: "),
 ]
 
 

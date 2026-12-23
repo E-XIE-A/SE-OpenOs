@@ -304,11 +304,17 @@ def desktop(lab: Lab, seed: int, seconds: int = 15) -> None:
         while m.process.poll() is None and not re.search(r"LAB-USER: stop|LAB-FAIL", m.text()):
             user.act()
             m.check_alive()
+        need(m.text())
         user.let_go()
-        while m.process.poll() is None and not re.search(r"LAB-(COUNT|FAIL|RESULT)", m.text()):
-            m.send("\rdone")                            # the first Enter ends whatever was typed at the console
-            time.sleep(1)
-            m.check_alive()
+        # After all that the pointer still moves, and typing still reaches the console. The first Enter ends what was typed there before.
+        m.follow([look.move(1100, 700), look.pointer_at(1100, 700), look.combo("alt", "1"), ("keys", "\ndone\n")])
+        try:
+            m.wait("LAB-USER: done", 30)
+        except Trouble:
+            if m.process.poll() is not None or re.search(machine.CRASH, m.text()):
+                raise
+            lab.result.problems.append("the keyboard no longer reaches the console")
+            m.send("\rdone")
         text = m.finish(400)
     counts = re.search(r"LAB-COUNT: (.*)", text)
     need(text, "LAB-RESULT: PASS", "LAB-COUNT: started [1-9]")

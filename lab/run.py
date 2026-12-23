@@ -18,6 +18,7 @@ import platform
 import subprocess
 import sys
 import time
+import webbrowser
 from dataclasses import asdict
 from pathlib import Path
 
@@ -75,6 +76,7 @@ def main(argv=None) -> int:
     parser.add_argument("--minutes", type=float, help="start no new case after this long (quick 4, long 60, matrix 120)")
     parser.add_argument("--compare", type=Path, help="results.json to compare with (default: the newest run without failures)")
     parser.add_argument("--elf", type=Path, default=boots.ELF)
+    parser.add_argument("--open", action="store_true", help="show the report in the browser at the end")
     parser.add_argument("--output", type=Path, help="folder for the results (default: a new one in lab-results/)")
     o = parser.parse_args(argv)
     qemu = boots.find_qemu()
@@ -127,6 +129,8 @@ def main(argv=None) -> int:
     print(f"LAB: {record['passed']}/{len(results)} cases passed, {record['boots']} starts, {record['images']} disk images checked, "
           f"{len(worse)} regressions, {len(skipped)} not run, {record['minutes']} minutes")
     print(f"Report: {out / 'report.html'}")
+    if o.open:
+        webbrowser.open((out / "report.html").as_uri())
     return 1 if record["failed"] or worse or not results else 0
 
 
