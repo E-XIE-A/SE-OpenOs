@@ -18,7 +18,7 @@ run serve 8080 &                     files under /www, or a built-in page
 run netstat
 ```
 
-A web address can have at most about 60 characters, because program arguments are that short.
+In the shell, a web address can have up to 255 characters. A line at the `openos>` prompt holds 63.
 
 ## Who can reach whom
 

@@ -37,7 +37,7 @@ static bool split_url(const char *url, char *host, uint16_t *port, const char **
 }
 int main(const char *arg, uint64_t leftovers) {
     (void)leftovers;
-    char host[ARG_MAX], request[256];
+    char host[ARG_MAX], request[ARG_MAX + 96];
     const char *path;
     uint16_t port;
     if (starts(arg, "https:")) { print("fetch: https needs encryption, which this system does not have. Only plain http works.\n"); return 2; }
@@ -51,7 +51,7 @@ int main(const char *arg, uint64_t leftovers) {
 
     const char *parts[] = {"GET ", path, " HTTP/1.0\r\nHost: ", host, "\r\nUser-Agent: SE-OpenOS\r\nConnection: close\r\n\r\n"};
     size_t n = 0;
-    for (size_t i = 0; i < sizeof parts / sizeof *parts; i++) for (const char *s = parts[i]; *s; s++) request[n++] = *s;     /* at most 63 + 90 */
+    for (size_t i = 0; i < sizeof parts / sizeof *parts; i++) for (const char *s = parts[i]; *s; s++) request[n++] = *s;     /* the argument and at most 70 more */
     if (!write_all(h, request, n)) return fail(host, ": the connection broke");
 
     size_t have = 0, body = 0;                              /* the head ends at the first empty line */
