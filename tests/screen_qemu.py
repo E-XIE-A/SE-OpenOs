@@ -28,6 +28,11 @@ SIZE = (1280, 800)
 COLS, ROWS, LINE_H = 109, 36, 18
 
 
+def typed(data: bytes) -> bytes:
+    """What to send for these keys. QEMU on Windows drops a carriage return that comes from a pipe."""
+    return data.replace(b"\r", b"\n") if sys.platform == "win32" else data
+
+
 def theme() -> dict[str, int]:
     values: dict[str, int] = {}
     for name, text in re.findall(r"(?m)^#define (\w+) +(.+?)(?: +/\*.*)?$", (ROOT / "kernel" / "theme.h").read_text(encoding="utf-8")):
@@ -227,7 +232,7 @@ def run_screen(qemu, s, elf, base_command, version, timeout=90):
                     for char in value:
                         qmp.press(char)
                 elif kind == "serial":
-                    proc.stdin.write(value.encode())
+                    proc.stdin.write(typed(value.encode()))
                     proc.stdin.flush()
                 elif kind == "see":                         # drawing lags printing a little, so look again for a while
                     patience = time.monotonic() + 8

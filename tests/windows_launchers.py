@@ -35,7 +35,7 @@ class Launcher:
 
     def type(self, line: str, expect: str, seconds: float = 30) -> None:
         start = len(self.text)
-        self.process.stdin.write(line.encode() + b"\r")
+        self.process.stdin.write(line.encode() + b"\n")      # QEMU drops a piped carriage return
         self.process.stdin.flush()
         self.wait_for(expect, seconds, start)
 
