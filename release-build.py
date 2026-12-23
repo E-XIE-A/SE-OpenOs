@@ -42,7 +42,7 @@ with ZipFile(engineering, "w", compression=ZIP_DEFLATED, compresslevel=9) as zf:
         if not path.is_file():
             continue
         rel = path.relative_to(ROOT)
-        if any(part in {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "release-output"} for part in rel.parts):
+        if any(part in {".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "release-output"} for part in rel.parts):
             continue
         if rel.as_posix() == manifest.NAME:                     # from the release this tree came from; a new one is made below
             continue
