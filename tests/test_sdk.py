@@ -145,6 +145,8 @@ def test_new_disks_have_the_programs(tmp_path):
     assert sefs.main(["putdir", str(path), str(ROOT / "kernel" / "bin"), "/file"]) == 1
     assert sefs.main(["putdir", str(path), str(ROOT / "kernel" / "bin"), "/none/bin"]) == 1
     assert sefs.main(["putdir", str(path), str(tmp_path / "missing"), "/bin"]) == 1
+    (tmp_path / "nothing").mkdir()                      # not even an empty folder can become a file
+    assert sefs.main(["putdir", str(path), str(tmp_path / "nothing"), "/file"]) == 1
     assert path.read_bytes() == before
 
 

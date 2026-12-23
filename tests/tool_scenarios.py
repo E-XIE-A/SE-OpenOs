@@ -41,8 +41,8 @@ def scenarios(scenario, forbid):
     # "mem" before and after: every page a program or the shell used has come back.
     same_memory = r"(?s)free (\d+) KiB, page.*free \1 KiB, page.*Shutting down"
 
-    def tools(name, lines, want, disk=with_programs(4), after=storage_scenarios.clean, harmless=("heap: ",), **more):
-        s = scenario(f"tools-{name}", send=["mem", "run sh", *lines, "exit 0", "ps", "mem", "off"], disk=disk, after=after, forbid=forbid + list(harmless),
+    def tools(name, lines, want, disk=with_programs(4), after=storage_scenarios.clean, never=("heap: ", r"\nnot here\n"), **more):
+        s = scenario(f"tools-{name}", send=["mem", "run sh", *lines, "exit 0", "ps", "mem", "off"], disk=disk, after=after, forbid=forbid + list(never),
                      want=[*want, r"openos> ps\nPID.*\nopenos> ", same_memory], **more)
         return s
     both = b"hello\nagain\n"
@@ -64,7 +64,7 @@ def scenarios(scenario, forbid):
               disk=with_programs(1, [("/list", b"10\n2\n1\n10\n1\n")])),
         tools("shell", ["/home/s.sh 'one two' x", "echo $?", "source /home/s2.sh", "pwd", "cat < /home/s2.sh > /copy", "/home/wait.sh", CTRL_C, "echo 'a | b' \"> c\" \\; d", "spin; echo not here", CTRL_C,
                         "sleep 0 &", "sleep 1", "sh 'ls /home; pwd'", "!7", "history", "echo 'open", "cat < /copy < /copy", "sh /home/self.sh", "ls | cat | cat | cat | cat | wc", "/limit.sh", "/home/wait.sh | cat", CTRL_C],
-              [r"\nscript one two of 2\n42\n", r"\nsh: /home/s.sh: status 7|\nsh: probe: status 7\n(?s:.*)echo \$\?\n7\n", r"sh> pwd\n/home\n", r"\^C\n", r"\na \| b > c ; d\n", r"spin; echo not here\n\^C\nsh: spin: killed\nsh> ",
+              [r"\nscript one two of 2\n42\n", r"\nsh: /home/s.sh: status 7|\nsh: probe: status 7\n(?s:.*)echo \$\?\n7\n", r"sh> pwd\n/home\n", r"sh> /home/wait\.sh\n\^C\nsh: /home/wait\.sh: killed\nsh> ", r"\na \| b > c ; d\n", r"spin; echo not here\n\^C\nsh: spin: killed\nsh> ",
                r"\[pid \d+\] started(?s:.*)\[pid \d+\] ended", r"answer\nhi\ns.sh\ns2.sh\nself.sh\nwait.sh\n/home\n", r"!7\necho 'a \| b' .*\na \| b > c ; d\n", r"  12  echo 'a", "a quote is not closed", "two files for the same purpose", "too many programs running", r"limit\.sh\n1 1 256\nsh: echo: name or argument too long\n",
                r"wc\n1?\d \d+ \d+\n"],
               disk=with_programs(1, [("/home", None), ("/home/s.sh", script), ("/home/s2.sh", b"cd /home\n"), ("/home/wait.sh", b"spin\necho not here\n"), ("/home/self.sh", b"sh /home/self.sh\n"),
@@ -74,7 +74,7 @@ def scenarios(scenario, forbid):
                                  "lantern 5", b"eess l\r", b"q\r", "lamps 5", b"1 2 n\r", b"\x04"],
               ["wrong kind of file", r"cat /text\nthe 1st line\nsecond\n", "changes that are not saved", r"Saved 2 lines, 20 bytes", "sh: edit: killed", r"\n2 4 20 /text\n", "A crystal hums 22 steps away", "You climb out with 0 of 3",
                "1 changes 1 6\n2 changes 2 8"], after=storage_scenarios.holds("/text", b"the 1st line\nsecond\n")),
-        tools("memory", harmless=(), lines=["tooltest", "tooltest all-memory"] + [f"tooltest {how}" for how in ("over", "twice", "after")] + ["cat /big | sort", "cat /big | tail -1", "sort /half | tail -1"],
+        tools("memory", never=(), lines=["tooltest", "tooltest all-memory"] + [f"tooltest {how}" for how in ("over", "twice", "after")] + ["cat /big | sort", "cat /big | tail -1", "sort /half | tail -1"],
               want=["library passed", "memory passed", "past the end of a block; stopping\nsh: tooltest: status 90", "freed twice; stopping", "freed memory was changed; stopping",
                "sort: input: not enough memory", r"tail -1\n0999999\n(?s:.*)tail -1\n0099999\n"],
               disk=with_programs(8, [("/big", b"".join(b"%07d\n" % (i % 1000000) for i in range(600_000, 1_000_000))), ("/half", b"".join(b"%07d\n" % (i * 7919 % 100_000) for i in range(100_000)))])),
