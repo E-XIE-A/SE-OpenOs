@@ -21,7 +21,6 @@ user/%.o: user/%.c user/openos.h syscall.h
 	$(CLANG) $(CFLAGS) -c $< -o $@
 user/%.elf: user/%.o user/start.o user/user.ld
 	$(LD_LLD) -T user/user.ld -nostdlib -s -z max-page-size=16384 user/start.o $< -o $@
-include tools.mk
 programs.o: $(USER_ELFS)
 %.o: %.S
 	$(CLANG) $(ASFLAGS) -c $< -o $@
@@ -33,3 +32,5 @@ clean:
 	rm -f *.o user/*.o user/*.elf kernel.elf kernel.map
 .PHONY: all clean
 .PRECIOUS: user/%.o user/%.elf
+
+include tools.mk
