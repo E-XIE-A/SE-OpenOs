@@ -47,7 +47,7 @@ def test_kernel_banner_explicitly_disclaims_iphone_firmware():
 
 def test_ci_uses_current_macos_runner_and_never_claims_to_emulate_se2():
     workflow = (ROOT / ".github/workflows/build-ios-app.yml").read_text(encoding="utf-8")
-    assert "runs-on: macos-26" in workflow
+    assert "macos-26" in workflow and "runs-on: ${{ matrix.os }}" in workflow
     assert "xcode-select -p" in workflow
     assert '"iPhone 16e"' in workflow
     assert "not an iPhone SE 2/A13/iOS 16.5 emulator" in workflow
