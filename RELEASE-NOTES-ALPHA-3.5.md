@@ -16,7 +16,7 @@ Every program now gets only the rights it needs, the kernel checks where a progr
 
 ## If you come from 3.0
 
-- **Your disks keep working.** The kernel refuses programs from another build, so the Windows app and the runner put the current ones in `/bin` and `/apps` before each start. Nothing else on the disk is changed.
+- **Your disks keep working.** The kernel refuses programs from another build, so the Windows app and the runner put the current ones in `/bin` and `/apps` before each start. Nothing else on the disk is changed. A program of your own there with the same name as one of ours is replaced, so rename it first.
 - **Your own programs** need `run-unsigned` or a signature now. `sdk/README.md` shows both ways.
 - `/bin` and `/apps` can no longer be changed from the shell or the file manager.
 - What you open from the launcher has limits of its own and does not share them with other programs.
