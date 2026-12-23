@@ -1,0 +1,4 @@
+PASS: YAML parse .github/workflows/build-ios-app.yml
+PASS: YAML parse .github/workflows/offline-validation.yml
+PASS: Ubuntu workflow installs QEMU ARM package and invokes boot script
+PASS: macOS workflow invokes Xcode UI test/build steps

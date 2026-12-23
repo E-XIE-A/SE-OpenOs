@@ -1,0 +1,23 @@
+{
+  "release": "SE OpenOS Alpha 0.10",
+  "target": {
+    "device": "iPhone SE (2nd generation, 2020)",
+    "product_type": "iPhone12,8",
+    "soc": "A13 Bionic",
+    "ios_target": "16.5"
+  },
+  "python_regression": {"tests_per_run": 101, "parameterized_subtests_per_run": 69, "runs": 5, "all_passed": true},
+  "chromium_pwa": {"checks_per_run": 50, "runs": 3, "all_passed": true},
+  "swift_calculator": {"named_scenarios": 10, "arithmetic_cases": 2000, "all_passed": true},
+  "kernel": {"cross_compiled": true, "elf_structural_validation": true, "qemu_runtime_boot": "NOT_RUN_QEMU_UNAVAILABLE"},
+  "fault_models": {
+    "main": {"iterations": 10000, "invariant_violations": 0},
+    "orchard": {"iterations": 5000, "invariant_violations": 0, "real_device_writes": 0, "personal_data_reads": 0, "backups_created": 0}
+  },
+  "native_ios": {"swift_syntax_parse": true, "xcodebuild": "NOT_RUN_LINUX_NO_XCODE"},
+  "service_worker_integration": "BLOCKED_BY_ADMINISTRATOR_LOCALHOST_POLICY",
+  "physical_device_test": "NOT_PERFORMED",
+  "device_data_access": false,
+  "backup_created": false,
+  "firmware_write": false
+}

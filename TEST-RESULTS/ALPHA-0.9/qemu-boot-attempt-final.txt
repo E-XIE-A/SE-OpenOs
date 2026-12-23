@@ -1,0 +1,2 @@
+Missing tool: qemu-system-aarch64. See kernel/install-qemu-deps-ubuntu.sh
+qemu-runner-exit=2

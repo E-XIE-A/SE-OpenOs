@@ -1,0 +1,25 @@
+{
+  "invariant_violations": 0,
+  "iterations_completed": 10000,
+  "iterations_requested": 10000,
+  "outcome_codes": {
+    "BATTERY_POLICY_GATE": 27,
+    "DEVELOPER_MODE_REQUIRED": 2,
+    "DEVICE_LOCKED": 3,
+    "DEVICE_REBOOTED": 2,
+    "HARDWARE_MISMATCH": 1812,
+    "HOST_NOT_TRUSTED": 2,
+    "INSTALLER_SOURCE_UNKNOWN": 32,
+    "INVALID_IOS_VERSION": 27,
+    "JAILBREAK_APP_NOT_INSTALLED": 2,
+    "JAILBREAK_ATTEMPT_CRASHED": 1,
+    "NATIVE_OPENOS_PACKAGE_NOT_BUILT": 17,
+    "SIMULATED_DISCONNECT": 1664,
+    "TROLLINSTALLERX_VERSION_UNSUPPORTED": 27,
+    "VIRTUAL_DEVICE_NOT_PRESENT": 809,
+    "WRONG_DEVICE": 5573
+  },
+  "scope": "synthetic model only; not physical iPhone, USB, exploit, or firmware testing",
+  "seed": 20261222,
+  "violation_examples": []
+}

@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Build SE OpenOS release ZIPs from the checked-in project tree."""
+from __future__ import annotations
+import hashlib
+import subprocess
+import sys
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
+
+ROOT = Path(__file__).resolve().parent
+OUT = ROOT.parent
+VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+
+# Never package a tree whose labels or kernel disagree with VERSION.
+subprocess.run([sys.executable, str(ROOT / "tools" / "version.py")], check=True)
+
+# Prevent accidentally packaging a deploy tree that differs from tested source.
+for name in ("index.html", "app.js", "styles.css", "sw.js", "manifest.webmanifest"):
+    assert (ROOT / "install-site" / name).read_bytes() == (ROOT / "ui-pwa" / name).read_bytes(), name
+assert (ROOT / "install-site" / "index.html").is_file()
+assert "No phone-backup feature" in (ROOT / "README.md").read_text(encoding="utf-8")
+
+
+def write_hash(path: Path) -> None:
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    Path(str(path) + ".sha256").write_text(f"{digest}  {path.name}\n", encoding="ascii")
+
+# User-facing deploy bundle: index.html is at the ZIP root after extraction.
+mobile = OUT / f"SE-OpenOS-Mobile-Install-Ready-{VERSION}.zip"
+with ZipFile(mobile, "w", compression=ZIP_DEFLATED, compresslevel=9) as zf:
+    for path in sorted((ROOT / "install-site").rglob("*")):
+        if path.is_file():
+            zf.write(path, path.relative_to(ROOT / "install-site").as_posix())
+write_hash(mobile)
+
+# Full reproducible engineering tree. Exclude Python cache noise and nested release archives.
+engineering = OUT / f"SE-OpenOS-Engineering-Lab-{VERSION}.zip"
+with ZipFile(engineering, "w", compression=ZIP_DEFLATED, compresslevel=9) as zf:
+    for path in sorted(ROOT.rglob("*")):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(ROOT)
+        if any(part in {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "release-output"} for part in rel.parts):
+            continue
+        if path.suffix in {".pyc", ".pyo", ".o"}:
+            continue
+        zf.write(path, Path(f"SE-OpenOS-Engineering-Lab-{VERSION}") / rel)
+write_hash(engineering)
+
+# Verify both archives and the root-level install page.
+for path in (mobile, engineering):
+    with ZipFile(path) as zf:
+        bad = zf.testzip()
+        assert bad is None, (path.name, bad)
+with ZipFile(mobile) as zf:
+    names = set(zf.namelist())
+    required = {"index.html", "app.js", "styles.css", "sw.js", "manifest.webmanifest", "_headers", "assets/icon-180.png"}
+    assert required.issubset(names), required - names
+    assert "install-site/index.html" not in names
+
+print(f"Mobile bundle: {mobile} ({mobile.stat().st_size:,} bytes)")
+print(f"Engineering bundle: {engineering} ({engineering.stat().st_size:,} bytes)")
+print(f"Mobile SHA-256: {hashlib.sha256(mobile.read_bytes()).hexdigest()}")
+print(f"Engineering SHA-256: {hashlib.sha256(engineering.read_bytes()).hexdigest()}")
+print("ZIP integrity: PASS; deploy bundle root index.html: PASS; source/deploy parity: PASS")

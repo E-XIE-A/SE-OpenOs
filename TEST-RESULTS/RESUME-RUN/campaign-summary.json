@@ -1,0 +1,18 @@
+{
+  "main_installer": {
+    "runs": 5,
+    "cases": 500000,
+    "invariant_violations": 0,
+    "real_device_writes": 0,
+    "personal_data_reads": 0,
+    "backups_created": 0
+  },
+  "orchard_d79": {
+    "runs": 5,
+    "cases": 50000,
+    "invariant_violations": 0,
+    "real_device_writes": 0,
+    "personal_data_reads": 0,
+    "backups_created": 0
+  }
+}

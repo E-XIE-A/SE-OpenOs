@@ -1,0 +1,7 @@
+SE OpenOS Alpha 0.10 validation environment
+Host: Linux x86_64 container
+Available: Python 3.13, pytest, Playwright, Chromium (/usr/bin/chromium), Swift compiler, Clang, LLD, Node.js
+Unavailable: qemu-system-aarch64, xcodebuild, iOS SDK, Apple Simulator runtime
+Network/package status: apt update timed out; package index/network resolution unavailable
+Browser policy: Playwright localhost navigation blocked with net::ERR_BLOCKED_BY_ADMINISTRATOR
+No physical iPhone, USB, user data, backup, or firmware was accessed.

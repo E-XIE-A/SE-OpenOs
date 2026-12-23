@@ -1,0 +1,2 @@
+PWA source/deploy parity: PASS
+Deploy security headers: PASS

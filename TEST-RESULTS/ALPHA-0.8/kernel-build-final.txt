@@ -1,0 +1,6 @@
+make: Entering directory '/mnt/data/SE-OpenOS-Engineering-Lab-0.8/kernel'
+rm -f start.o kernel.o kernel.elf kernel.map
+clang --target=aarch64-none-elf -ffreestanding -fno-pic -Wall -Wextra -Werror -c start.S -o start.o
+clang --target=aarch64-none-elf -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -mgeneral-regs-only -O2 -Wall -Wextra -Werror -c kernel.c -o kernel.o
+ld.lld -T linker.ld -nostdlib -Map=kernel.map start.o kernel.o -o kernel.elf
+make: Leaving directory '/mnt/data/SE-OpenOS-Engineering-Lab-0.8/kernel'

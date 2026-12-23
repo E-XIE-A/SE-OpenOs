@@ -1,0 +1,8 @@
+PASS: ELF64 little-endian
+PASS: ET_EXEC / AArch64 machine
+PASS: 3 loadable segments; no W+X segment
+PASS: executable entry point 0x40080000
+PASS: writable zero-fill region present
+PASS: load segments fit generic QEMU virt RAM window
+PASS: required diagnostic strings are present
+PASS: ELF structural verification completed (not a runtime or iPhone test).

@@ -1,0 +1,7 @@
+qemu-system-aarch64: NOT INSTALLED
+apt-get update: timed out attempting package-network access
+xcodebuild: NOT INSTALLED (Linux environment)
+xcrun: NOT INSTALLED (Linux environment)
+Chromium localhost service-worker test: ERR_BLOCKED_BY_ADMINISTRATOR
+GitHub Actions: workflows configured; no connected repository/run result available in this session
+Physical iPhone: not connected or modified

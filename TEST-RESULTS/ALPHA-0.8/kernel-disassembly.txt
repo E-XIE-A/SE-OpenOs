@@ -1,0 +1,280 @@
+
+/mnt/data/SE-OpenOS-Engineering-Lab-0.8/kernel/kernel.elf:	file format elf64-littleaarch64
+
+Disassembly of section .text:
+
+0000000040080000 <_start>:
+40080000:      	mrs	x0, MPIDR_EL1
+40080004:      	and	x0, x0, #0xff
+40080008:      	cbnz	x0, 0x40080050 <_start+0x50>
+4008000c:      	msr	DAIFSet, #0xf
+40080010:      	nop
+40080014:      	adr	x0, 0x40091160 <__stack_top>
+40080018:      	mov	sp, x0
+4008001c:      	nop
+40080020:      	adr	x0, 0x40081140 <se_openos_bss_probe>
+40080024:      	nop
+40080028:      	adr	x1, 0x40091160 <__stack_top>
+4008002c:      	cmp	x0, x1
+40080030:      	b.hs	0x4008003c <_start+0x3c>
+40080034:      	str	xzr, [x0], #0x8
+40080038:      	b	0x4008002c <_start+0x2c>
+4008003c:      	dsb	sy
+40080040:      	isb
+40080044:      	bl	0x40080058 <kernel_main>
+40080048:      	wfe
+4008004c:      	b	0x40080048 <_start+0x48>
+40080050:      	wfe
+40080054:      	b	0x40080050 <_start+0x50>
+
+0000000040080058 <kernel_main>:
+40080058:      	mov	w8, #0x18               // =24
+4008005c:      	mov	w9, #0x7ff              // =2047
+40080060:      	mov	w10, #0x1               // =1
+40080064:      	movk	w8, #0x900, lsl #16
+40080068:      	mov	w11, #0x70              // =112
+4008006c:      	str	wzr, [x8, #0x18]
+40080070:      	str	wzr, [x8, #0x20]
+40080074:      	str	w9, [x8, #0x2c]
+40080078:      	mov	w9, #0xd                // =13
+4008007c:      	str	w9, [x8, #0xc]
+40080080:      	str	w10, [x8, #0x10]
+40080084:      	mov	w10, #0x101             // =257
+40080088:      	str	w11, [x8, #0x14]
+4008008c:      	mov	w11, #0x9000000         // =150994944
+40080090:      	str	w10, [x8, #0x18]
+40080094:      	nop
+40080098:      	adr	x10, 0x40081071
+4008009c:      	dsb	sy
+400800a0:      	ldrb	w12, [x10]
+400800a4:      	cmp	w12, #0xa
+400800a8:      	b.eq	0x400800b8 <kernel_main+0x60>
+400800ac:      	cbnz	w12, 0x400800cc <kernel_main+0x74>
+400800b0:      	b	0x400800e0 <kernel_main+0x88>
+400800b4:      	yield
+400800b8:      	ldr	w13, [x8]
+400800bc:      	tbnz	w13, #0x5, 0x400800b4 <kernel_main+0x5c>
+400800c0:      	str	w9, [x11]
+400800c4:      	b	0x400800cc <kernel_main+0x74>
+400800c8:      	yield
+400800cc:      	ldr	w13, [x8]
+400800d0:      	tbnz	w13, #0x5, 0x400800c8 <kernel_main+0x70>
+400800d4:      	add	x10, x10, #0x1
+400800d8:      	str	w12, [x11]
+400800dc:      	b	0x400800a0 <kernel_main+0x48>
+400800e0:      	adrp	x9, 0x40081000
+400800e4:      	add	x9, x9, #0xee
+400800e8:      	mov	w10, #0x9000000         // =150994944
+400800ec:      	mov	w11, #0xd               // =13
+400800f0:      	ldrb	w12, [x9]
+400800f4:      	cmp	w12, #0xa
+400800f8:      	b.eq	0x40080108 <kernel_main+0xb0>
+400800fc:      	cbnz	w12, 0x4008011c <kernel_main+0xc4>
+40080100:      	b	0x40080130 <kernel_main+0xd8>
+40080104:      	yield
+40080108:      	ldr	w13, [x8]
+4008010c:      	tbnz	w13, #0x5, 0x40080104 <kernel_main+0xac>
+40080110:      	str	w11, [x10]
+40080114:      	b	0x4008011c <kernel_main+0xc4>
+40080118:      	yield
+4008011c:      	ldr	w13, [x8]
+40080120:      	tbnz	w13, #0x5, 0x40080118 <kernel_main+0xc0>
+40080124:      	add	x9, x9, #0x1
+40080128:      	str	w12, [x10]
+4008012c:      	b	0x400800f0 <kernel_main+0x98>
+40080130:      	adrp	x9, 0x40081000
+40080134:      	add	x9, x9, #0x94
+40080138:      	mov	w10, #0x9000000         // =150994944
+4008013c:      	mov	w11, #0xd               // =13
+40080140:      	ldrb	w12, [x9]
+40080144:      	cmp	w12, #0xa
+40080148:      	b.eq	0x40080158 <kernel_main+0x100>
+4008014c:      	cbnz	w12, 0x4008016c <kernel_main+0x114>
+40080150:      	b	0x40080180 <kernel_main+0x128>
+40080154:      	yield
+40080158:      	ldr	w13, [x8]
+4008015c:      	tbnz	w13, #0x5, 0x40080154 <kernel_main+0xfc>
+40080160:      	str	w11, [x10]
+40080164:      	b	0x4008016c <kernel_main+0x114>
+40080168:      	yield
+4008016c:      	ldr	w13, [x8]
+40080170:      	tbnz	w13, #0x5, 0x40080168 <kernel_main+0x110>
+40080174:      	add	x9, x9, #0x1
+40080178:      	str	w12, [x10]
+4008017c:      	b	0x40080140 <kernel_main+0xe8>
+40080180:      	adrp	x9, 0x40081000
+40080184:      	ldr	x10, [x9, #0x140]
+40080188:      	cbz	x10, 0x400801e4 <kernel_main+0x18c>
+4008018c:      	adrp	x9, 0x40081000
+40080190:      	add	x9, x9, #0x0
+40080194:      	mov	w10, #0x9000000         // =150994944
+40080198:      	mov	w11, #0xd               // =13
+4008019c:      	ldrb	w12, [x9]
+400801a0:      	cmp	w12, #0xa
+400801a4:      	b.eq	0x400801b4 <kernel_main+0x15c>
+400801a8:      	cbnz	w12, 0x400801c8 <kernel_main+0x170>
+400801ac:      	b	0x400801dc <kernel_main+0x184>
+400801b0:      	yield
+400801b4:      	ldr	w13, [x8]
+400801b8:      	tbnz	w13, #0x5, 0x400801b0 <kernel_main+0x158>
+400801bc:      	str	w11, [x10]
+400801c0:      	b	0x400801c8 <kernel_main+0x170>
+400801c4:      	yield
+400801c8:      	ldr	w13, [x8]
+400801cc:      	tbnz	w13, #0x5, 0x400801c4 <kernel_main+0x16c>
+400801d0:      	add	x9, x9, #0x1
+400801d4:      	str	w12, [x10]
+400801d8:      	b	0x4008019c <kernel_main+0x144>
+400801dc:      	wfe
+400801e0:      	b	0x400801dc <kernel_main+0x184>
+400801e4:      	adrp	x10, 0x40081000
+400801e8:      	add	x10, x10, #0xb4
+400801ec:      	mov	w11, #0x9000000         // =150994944
+400801f0:      	mov	w12, #0xd               // =13
+400801f4:      	ldrb	w13, [x10]
+400801f8:      	cmp	w13, #0xa
+400801fc:      	b.eq	0x4008020c <kernel_main+0x1b4>
+40080200:      	cbnz	w13, 0x40080220 <kernel_main+0x1c8>
+40080204:      	b	0x40080234 <kernel_main+0x1dc>
+40080208:      	yield
+4008020c:      	ldr	w14, [x8]
+40080210:      	tbnz	w14, #0x5, 0x40080208 <kernel_main+0x1b0>
+40080214:      	str	w12, [x11]
+40080218:      	b	0x40080220 <kernel_main+0x1c8>
+4008021c:      	yield
+40080220:      	ldr	w14, [x8]
+40080224:      	tbnz	w14, #0x5, 0x4008021c <kernel_main+0x1c4>
+40080228:      	add	x10, x10, #0x1
+4008022c:      	str	w13, [x11]
+40080230:      	b	0x400801f4 <kernel_main+0x19c>
+40080234:      	mov	x11, #0x4f53            // =20307
+40080238:      	adrp	x10, 0x40081000
+4008023c:      	adrp	x12, 0x40081000
+40080240:      	movk	x11, #0x454e, lsl #16
+40080244:      	mov	w13, #0x8               // =8
+40080248:      	movk	x11, #0x4f50, lsl #32
+4008024c:      	movk	x11, #0x5345, lsl #48
+40080250:      	str	x11, [x9, #0x140]
+40080254:      	adrp	x9, 0x40081000
+40080258:      	add	x9, x9, #0x3a
+4008025c:      	str	x11, [x10, #0x148]
+40080260:      	mov	w11, #0x9000000         // =150994944
+40080264:      	str	x13, [x12, #0x150]
+40080268:      	mov	w12, #0xd               // =13
+4008026c:      	ldrb	w13, [x9]
+40080270:      	cmp	w13, #0xa
+40080274:      	b.eq	0x40080284 <kernel_main+0x22c>
+40080278:      	cbnz	w13, 0x40080298 <kernel_main+0x240>
+4008027c:      	b	0x400802ac <kernel_main+0x254>
+40080280:      	yield
+40080284:      	ldr	w14, [x8]
+40080288:      	tbnz	w14, #0x5, 0x40080280 <kernel_main+0x228>
+4008028c:      	str	w12, [x11]
+40080290:      	b	0x40080298 <kernel_main+0x240>
+40080294:      	yield
+40080298:      	ldr	w14, [x8]
+4008029c:      	tbnz	w14, #0x5, 0x40080294 <kernel_main+0x23c>
+400802a0:      	add	x9, x9, #0x1
+400802a4:      	str	w13, [x11]
+400802a8:      	b	0x4008026c <kernel_main+0x214>
+400802ac:      	ldr	x9, [x10, #0x148]
+400802b0:      	mov	w13, #0x3c              // =60
+400802b4:      	adrp	x10, 0x40081000
+400802b8:      	add	x10, x10, #0xdd
+400802bc:      	mov	w11, #0x9000000         // =150994944
+400802c0:      	b	0x400802d0 <kernel_main+0x278>
+400802c4:      	str	w13, [x11]
+400802c8:      	sub	x13, x12, #0x4
+400802cc:      	cbz	x12, 0x400802f8 <kernel_main+0x2a0>
+400802d0:      	mov	x12, x13
+400802d4:      	lsr	x13, x9, x13
+400802d8:      	and	x13, x13, #0xf
+400802dc:      	ldrb	w13, [x10, x13]
+400802e0:      	ldr	w14, [x8]
+400802e4:      	tbz	w14, #0x5, 0x400802c4 <kernel_main+0x26c>
+400802e8:      	yield
+400802ec:      	ldr	w14, [x8]
+400802f0:      	tbnz	w14, #0x5, 0x400802e8 <kernel_main+0x290>
+400802f4:      	b	0x400802c4 <kernel_main+0x26c>
+400802f8:      	adrp	x9, 0x40081000
+400802fc:      	add	x9, x9, #0xdb
+40080300:      	mov	w10, #0x9000000         // =150994944
+40080304:      	mov	w11, #0xd               // =13
+40080308:      	ldrb	w12, [x9]
+4008030c:      	cmp	w12, #0xa
+40080310:      	b.eq	0x40080320 <kernel_main+0x2c8>
+40080314:      	cbnz	w12, 0x40080334 <kernel_main+0x2dc>
+40080318:      	b	0x40080348 <kernel_main+0x2f0>
+4008031c:      	yield
+40080320:      	ldr	w13, [x8]
+40080324:      	tbnz	w13, #0x5, 0x4008031c <kernel_main+0x2c4>
+40080328:      	str	w11, [x10]
+4008032c:      	b	0x40080334 <kernel_main+0x2dc>
+40080330:      	yield
+40080334:      	ldr	w13, [x8]
+40080338:      	tbnz	w13, #0x5, 0x40080330 <kernel_main+0x2d8>
+4008033c:      	add	x9, x9, #0x1
+40080340:      	str	w12, [x10]
+40080344:      	b	0x40080308 <kernel_main+0x2b0>
+40080348:      	adrp	x9, 0x40081000
+4008034c:      	add	x9, x9, #0x4a
+40080350:      	mov	w10, #0x9000000         // =150994944
+40080354:      	mov	w11, #0xd               // =13
+40080358:      	ldrb	w12, [x9]
+4008035c:      	cmp	w12, #0xa
+40080360:      	b.eq	0x40080370 <kernel_main+0x318>
+40080364:      	cbnz	w12, 0x40080384 <kernel_main+0x32c>
+40080368:      	b	0x40080398 <kernel_main+0x340>
+4008036c:      	yield
+40080370:      	ldr	w13, [x8]
+40080374:      	tbnz	w13, #0x5, 0x4008036c <kernel_main+0x314>
+40080378:      	str	w11, [x10]
+4008037c:      	b	0x40080384 <kernel_main+0x32c>
+40080380:      	yield
+40080384:      	ldr	w13, [x8]
+40080388:      	tbnz	w13, #0x5, 0x40080380 <kernel_main+0x328>
+4008038c:      	add	x9, x9, #0x1
+40080390:      	str	w12, [x10]
+40080394:      	b	0x40080358 <kernel_main+0x300>
+40080398:      	adrp	x9, 0x40081000
+4008039c:      	add	x9, x9, #0x1c
+400803a0:      	mov	w10, #0x9000000         // =150994944
+400803a4:      	mov	w11, #0xd               // =13
+400803a8:      	ldrb	w12, [x9]
+400803ac:      	cmp	w12, #0xa
+400803b0:      	b.eq	0x400803c0 <kernel_main+0x368>
+400803b4:      	cbnz	w12, 0x400803d4 <kernel_main+0x37c>
+400803b8:      	b	0x400803e8 <kernel_main+0x390>
+400803bc:      	yield
+400803c0:      	ldr	w13, [x8]
+400803c4:      	tbnz	w13, #0x5, 0x400803bc <kernel_main+0x364>
+400803c8:      	str	w11, [x10]
+400803cc:      	b	0x400803d4 <kernel_main+0x37c>
+400803d0:      	yield
+400803d4:      	ldr	w13, [x8]
+400803d8:      	tbnz	w13, #0x5, 0x400803d0 <kernel_main+0x378>
+400803dc:      	add	x9, x9, #0x1
+400803e0:      	str	w12, [x10]
+400803e4:      	b	0x400803a8 <kernel_main+0x350>
+400803e8:      	adrp	x9, 0x40081000
+400803ec:      	add	x9, x9, #0x100
+400803f0:      	mov	w10, #0x9000000         // =150994944
+400803f4:      	mov	w11, #0xd               // =13
+400803f8:      	ldrb	w12, [x9]
+400803fc:      	cmp	w12, #0xa
+40080400:      	b.eq	0x40080410 <kernel_main+0x3b8>
+40080404:      	cbnz	w12, 0x40080424 <kernel_main+0x3cc>
+40080408:      	b	0x40080438 <kernel_main+0x3e0>
+4008040c:      	yield
+40080410:      	ldr	w13, [x8]
+40080414:      	tbnz	w13, #0x5, 0x4008040c <kernel_main+0x3b4>
+40080418:      	str	w11, [x10]
+4008041c:      	b	0x40080424 <kernel_main+0x3cc>
+40080420:      	yield
+40080424:      	ldr	w13, [x8]
+40080428:      	tbnz	w13, #0x5, 0x40080420 <kernel_main+0x3c8>
+4008042c:      	add	x9, x9, #0x1
+40080430:      	str	w12, [x10]
+40080434:      	b	0x400803f8 <kernel_main+0x3a0>
+40080438:      	wfe
+4008043c:      	b	0x40080438 <kernel_main+0x3e0>

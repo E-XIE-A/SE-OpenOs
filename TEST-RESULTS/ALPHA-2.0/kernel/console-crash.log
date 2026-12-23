@@ -1,0 +1,32 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-2.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32614 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+
+Type 'help' for commands.
+openos> crash
+
+=== KERNEL FAULT ===
+Cause:   memory access fault, write at 0x0000000000000008: address is not mapped (PC 0xfffffff040205d90)
+Vector:  4 (sync)
+Thread:  main
+ELR 0xfffffff040205d90  SP  0xfffffff04025ff00  SPSR 0x60400345  ESR 0x96000046
+x00 0x0000000000000001  x01 0xfffffff040209502  x02 0x000000000000003f
+x03 0x0000000000000010  x04 0x0000000100000000  x05 0x0000000000000000
+x06 0x0000000000000090  x07 0x0000000000000063  x08 0x0000000000000001
+x09 0x0000000000000008  x10 0x0000000000000068  x11 0x0000000000000001
+x12 0x000000000000000a  x13 0x0000000000000025  x14 0xcccccccccccccccd
+x15 0xfffffff040209470  x16 0xfffffff04025fe18  x17 0x000000000000002d
+x18 0xfffffff040209665  x19 0xfffffff040208c21  x20 0xfffffff040208dfc
+x21 0xfffffff040208ed8  x22 0xfffffff0402491d8  x23 0xfffffff04025ff18
+x24 0x0000000000000000  x25 0xfffffff04020966c  x26 0xfffffff04025ff1b
+x27 0xfffffff04020854b  x28 0xfffffff04025ff1b  x29 0xfffffff04025ff80
+x30 0xfffffff040205d80
+Call trace: 0xfffffff040205d90 0xfffffff040201888 0xfffffff0402000e0
+
+KERNEL PANIC: unrecoverable fault
+System halted.

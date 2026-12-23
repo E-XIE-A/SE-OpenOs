@@ -1,0 +1,59 @@
+.....................................F.........F [ 48%]
+...F..............................................                                                  [100%]
+=================================== FAILURES ===================================
+_______ test_pwa_service_worker_cache_version_is_bumped_for_this_release _______
+
+    def test_pwa_service_worker_cache_version_is_bumped_for_this_release():
+        worker = read("ui-pwa/sw.js")
+>       assert "se-openos-alpha07-static-v2" in worker
+E       assert 'se-openos-alpha07-static-v2' in "'use strict';\nconst CACHE_NAME = 'se-openos-alpha09-static-v1';\nconst ASSETS = [\n  './',\n  './index.html',\n  './...catch(() => {\n      return caches.match(new URL('./index.html', self.registration.scope).href);\n    }))\n  );\n});\n"
+
+../SE-OpenOS-Engineering-Lab-0.8/tests/test_project_guardrails.py:123: AssertionError
+________________ test_install_site_has_restrictive_host_headers ________________
+
+    def test_install_site_has_restrictive_host_headers():
+>       headers = (ROOT / "install-site/_headers").read_text()
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+../SE-OpenOS-Engineering-Lab-0.8/tests/test_release_artifacts.py:108: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.13/pathlib/_local.py:548: in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/pathlib/_abc.py:632: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/mnt/data/SE-OpenOS-Engineering-Lab-0.9/install-site/_headers')
+mode = 'r', buffering = -1, encoding = 'utf-8', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '/mnt/data/SE-OpenOS-Engineering-Lab-0.9/install-site/_headers'
+
+/usr/lib/python3.13/pathlib/_local.py:539: FileNotFoundError
+_____ test_install_instructions_use_drag_drop_and_disclose_public_hosting ______
+
+    def test_install_instructions_use_drag_drop_and_disclose_public_hosting():
+        guide = (ROOT / "install-site/INSTALL-ON-IPHONE.md").read_text().lower()
+        assert "app.netlify.com/drop" in guide
+        assert "add to home screen" in guide
+        assert "public by url" in guide
+>       assert "visitor's ip address" in guide
+E       assert "visitor's ip address" in '# install se openos alpha 0.9 on iphone se 2\n\n1. publish this `install-site` folder to a static https host (for exa...les are held in memory only and disappear on reload/close. the service worker caches only static application assets.\n'
+
+../SE-OpenOS-Engineering-Lab-0.8/tests/test_release_artifacts.py:149: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_project_guardrails.py::test_pwa_service_worker_cache_version_is_bumped_for_this_release - assert 'se-openos-alpha07-static-v2' in "'use strict';\nconst CACHE_NAME = 'se-openos-alpha09-static-v1';\nconst ASSETS = [\n  './',\n  './index.html',\n  './...catch(() => {\n      return caches.match(new URL('./index.html', self.registration.scope).href);\n    }))\n  );\n});\n"
+FAILED tests/test_release_artifacts.py::test_install_site_has_restrictive_host_headers - FileNotFoundError: [Errno 2] No such file or directory: '/mnt/data/SE-OpenOS-Engineering-Lab-0.9/install-site/_headers'
+FAILED tests/test_release_artifacts.py::test_install_instructions_use_drag_drop_and_disclose_public_hosting - assert "visitor's ip address" in '# install se openos alpha 0.9 on iphone se 2\n\n1. publish this `install-site` folder to a static https host (for exa...les are held in memory only and disappear on reload/close. the service worker caches only static application assets.\n'
+3 failed, 95 passed, 69 subtests passed in 1.88s

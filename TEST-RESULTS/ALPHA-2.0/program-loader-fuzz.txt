@@ -1,0 +1,1 @@
+fuzz: 200000 corrupted programs, 41301 accepted, all of those safe to load, no memory errors

@@ -1,0 +1,4 @@
+PASS: ELF64, little-endian, ET_EXEC, EM_AARCH64.
+PASS: entry 0x40080000 lies in executable PT_LOAD.
+PASS: BSS/zero-fill segment present.
+PASS: kernel itself labels image as not iPhone firmware.

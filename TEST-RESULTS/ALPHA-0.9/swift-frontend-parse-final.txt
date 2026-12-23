@@ -1,0 +1,1 @@
+Swift frontend syntax parse: PASS

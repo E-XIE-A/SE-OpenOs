@@ -1,0 +1,1 @@
+PASS: native Swift source syntax parsed; this is not an Xcode build or simulator test.

@@ -1,0 +1,9 @@
+{
+  "main_cases": 500000,
+  "main_violations": 0,
+  "orchard_cases": 50000,
+  "orchard_violations": 0,
+  "orchard_real_device_writes": 0,
+  "personal_data_reads": 0,
+  "backups_created": 0
+}

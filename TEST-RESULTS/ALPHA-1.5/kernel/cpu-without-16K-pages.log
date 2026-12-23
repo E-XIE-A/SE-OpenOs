@@ -1,0 +1,8 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-1.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32625 pages free
+
+KERNEL PANIC: CPU has no 16K page support; use cortex-a76
+System halted.

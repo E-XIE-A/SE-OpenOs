@@ -1,0 +1,20 @@
+{
+  "python_runs": 5,
+  "python_passed_each_run": 99,
+  "python_parameterized_subtests_each_run": 69,
+  "chromium_checks_passed": 50,
+  "chromium_checks_total": 50,
+  "chromium_runs": 1,
+  "main_fault_cases": 500000,
+  "main_model_invariant_violations": 0,
+  "orchard_fault_cases": 50000,
+  "orchard_model_invariant_violations": 0,
+  "orchard_simulated_device_writes": 0,
+  "orchard_simulated_personal_data_reads": 0,
+  "orchard_simulated_backups": 0,
+  "qemu_runtime_boot": "NOT RUN: qemu-system-aarch64 unavailable; runner exits 2 before launch",
+  "xcode_build": "NOT RUN: xcodebuild/xcrun unavailable on Linux host",
+  "service_worker_offline_integration": "BLOCKED LOCALLY: browser administrator policy blocks localhost; wired into CI",
+  "physical_iphone": "NOT TESTED; no backup/data read/USB write/erase/restore/jailbreak/firmware operation",
+  "scope": "software tests and abstract simulations only; no physical device safety guarantee"
+}

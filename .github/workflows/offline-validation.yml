@@ -1,0 +1,124 @@
+name: SE OpenOS offline regression and AArch64 boot validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install offline validation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm make binutils qemu-system-arm
+          python -m pip install --upgrade pip pytest
+
+      - name: Run Python regression suite five times
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p TEST-RESULTS/GITHUB-ACTIONS
+          for run in 1 2 3 4 5; do
+            python -m pytest -q --disable-warnings 2>&1 | tee "TEST-RESULTS/GITHUB-ACTIONS/pytest-${run}.txt"
+          done
+
+      - name: Run 500,000 main-model fault cases
+        shell: bash
+        run: |
+          set -euo pipefail
+          for run in 1 2 3 4 5; do
+            seed=$((20261220 + run))
+            python simulator.py campaign 100000 "$seed" > "TEST-RESULTS/GITHUB-ACTIONS/main-campaign-${run}.json"
+          done
+          python - <<'PY'
+          import json, glob
+          items = [json.load(open(p)) for p in glob.glob('TEST-RESULTS/GITHUB-ACTIONS/main-campaign-*.json')]
+          assert len(items) == 5
+          assert sum(x['iterations_completed'] for x in items) == 500000
+          assert all(x['invariant_violations'] == 0 for x in items)
+          print('Main model: 500,000 cases; zero modeled invariant violations.')
+          PY
+
+      - name: Run 50,000 Orchard-model fault cases
+        shell: bash
+        run: |
+          set -euo pipefail
+          for run in 1 2 3 4 5; do
+            seed=$((20261340 + run))
+            python orchard_simulator.py --campaign 10000 --seed "$seed" > "TEST-RESULTS/GITHUB-ACTIONS/orchard-campaign-${run}.json"
+          done
+          python - <<'PY'
+          import json, glob
+          items = [json.load(open(p)) for p in glob.glob('TEST-RESULTS/GITHUB-ACTIONS/orchard-campaign-*.json')]
+          assert len(items) == 5
+          assert sum(x['iterations'] for x in items) == 50000
+          assert all(x['invariant_violations'] == 0 for x in items)
+          assert all(x['real_device_writes'] == x['personal_data_reads'] == x['backups_created'] == 0 for x in items)
+          print('Orchard model: 50,000 cases; zero invariant violations or real-device/data operations.')
+          PY
+
+      - name: Test the virtual device lab
+        run: node --test virtual-device-lab/core.test.js
+
+      - name: Build, structurally verify, and boot generic AArch64 kernel
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p TEST-RESULTS/GITHUB-ACTIONS
+          bash kernel/run-qemu-test.sh | tee TEST-RESULTS/GITHUB-ACTIONS/kernel-qemu-runner.txt
+          cp -r "TEST-RESULTS/ALPHA-$(cat VERSION)/kernel" TEST-RESULTS/GITHUB-ACTIONS/kernel
+          cp kernel/kernel.elf TEST-RESULTS/GITHUB-ACTIONS/kernel.elf
+
+      - name: Run interactive PWA browser checks (three repetitions)
+        run: |
+          python -m pip install -r requirements-browser.txt
+          python -m playwright install --with-deps chromium
+          python tests/run_pwa_browser_smoke.py --repeat 3 --output TEST-RESULTS/GITHUB-ACTIONS/pwa-browser-smoke.json
+
+      - name: Exercise deployed PWA CSP and service-worker offline cache
+        run: python tests/run_pwa_service_worker_smoke.py
+
+      - name: Check JavaScript and PWA manifest
+        run: |
+          node --check ui-pwa/app.js
+          node --check ui-pwa/sw.js
+          node - <<'NODE'
+          const fs = require('fs');
+          const manifest = JSON.parse(fs.readFileSync('ui-pwa/manifest.webmanifest', 'utf8'));
+          if (manifest.name !== 'SE OpenOS') throw new Error('PWA manifest name mismatch');
+          if (!['standalone', 'fullscreen'].includes(manifest.display)) throw new Error('Unexpected PWA display mode');
+          for (const path of ['ui-pwa/index.html','ui-pwa/styles.css','ui-pwa/app.js','ui-pwa/sw.js']) {
+            if (!fs.existsSync(path)) throw new Error(`Missing PWA asset: ${path}`);
+          }
+          console.log('PWA syntax, manifest and required assets passed.');
+          NODE
+
+      - name: Upload validation logs and generic kernel
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SEOpenOS-offline-validation
+          path: |
+            TEST-RESULTS/GITHUB-ACTIONS/
+            kernel/kernel.elf
+          if-no-files-found: warn

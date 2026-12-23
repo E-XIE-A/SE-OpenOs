@@ -1,0 +1,3 @@
+Main model cases: 500000; invariant violations: 0
+Orchard model cases: 50000; invariant violations: 0
+Orchard modeled real-device writes: 0; personal-data reads: 0; backups: 0

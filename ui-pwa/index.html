@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#091426">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SE OpenOS">
+  <meta name="description" content="SE OpenOS mobile interface prototype for the iPhone SE (2nd generation).">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <link rel="icon" href="assets/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <title>SE OpenOS</title>
+</head>
+<body>
+  <main id="device" class="device" aria-label="SE OpenOS mobile interface">
+    <span id="app-state" class="sr-only" aria-live="polite">LOCKED</span>
+    <section id="screen" class="screen wallpaper-ocean">
+      <div class="wallpaper-art" aria-hidden="true"><div class="planet"></div><div class="orbit orbit-a"></div><div class="orbit orbit-b"></div></div>
+
+      <section id="lock-screen" class="lock-screen view" aria-label="Lock screen">
+        <div class="lock-date" id="lock-date"></div>
+        <div class="lock-clock" id="lock-clock">9:41</div>
+        <div class="lock-bottom">
+          <div class="lock-mark">◈</div>
+          <h1>SE OpenOS</h1>
+          <p>Your phone. Your operating system.</p>
+          <p class="lock-subtitle">iPhone SE · 2nd generation · Development build</p>
+        </div>
+        <button class="unlock-button" id="unlock-button">↑ &nbsp; Swipe up to unlock</button>
+      </section>
+
+      <section id="home-screen" class="home-screen view hidden" aria-label="Home screen">
+        <div class="home-widget">
+          <div class="widget-row"><strong id="widget-date">WELCOME BACK</strong><div class="widget-actions"><button class="widget-action" id="notifications-open" aria-label="Open notifications" title="Notifications">♧</button><button class="widget-action" id="control-open" aria-label="Open control center" title="Control center">☰</button><span>SE OPENOS</span></div></div>
+          <div class="widget-clock" id="widget-clock">9:41</div>
+          <div class="widget-caption-row">
+            <div class="widget-caption">iPhone SE · 2nd generation · Alpha 2.0</div>
+            <button class="widget-search" type="button" data-action="open-search" aria-label="Search apps">⌕ Search apps</button>
+          </div>
+        </div>
+        <div id="app-grid" class="app-grid" aria-label="Applications"></div>
+        <nav id="dock" class="dock" aria-label="Favorite applications"></nav>
+      </section>
+
+      <section id="app-screen" class="app-screen view hidden" aria-label="Application">
+        <header class="app-header">
+          <button class="back-button" id="app-back">‹ Home</button>
+          <h2 id="app-title">Application</h2>
+          <span class="header-mark">◈</span>
+        </header>
+        <div id="app-content" class="app-content"></div>
+      </section>
+
+      <section id="control-center" class="overlay hidden" aria-label="Control center">
+        <div class="overlay-top"><span>CONTROL CENTER</span><button data-action="close-overlays" aria-label="Close">×</button></div>
+        <h2>Controls</h2>
+        <div id="control-grid" class="control-grid"></div>
+        <div class="control-slider"><div><span>☀ Brightness</span><b id="brightness-value">80%</b></div><input id="brightness-slider" type="range" min="15" max="100" value="80"></div>
+        <div class="control-slider"><div><span>🔊 Volume</span><b id="volume-value">60%</b></div><input id="volume-slider" type="range" min="0" max="100" value="60"></div>
+        <p class="overlay-footnote">Controls are simulated in this prototype; they do not change the iPhone's actual radios or hardware.</p>
+      </section>
+
+      <section id="notification-center" class="overlay hidden" aria-label="Notification center">
+        <div class="overlay-top"><span>NOTIFICATION CENTER</span><button data-action="close-overlays" aria-label="Close">×</button></div>
+        <h2>Notifications</h2>
+        <div id="notification-list"></div>
+        <button class="wide-muted-button" id="clear-notifications">Clear all notifications</button>
+      </section>
+
+      <section id="search-overlay" class="overlay hidden" aria-label="Search">
+        <div class="overlay-top"><span>SEARCH</span><button data-action="close-overlays">Done</button></div>
+        <h2>Search OpenOS</h2>
+        <input id="app-search" class="light-input" placeholder="Search apps and settings…" autocomplete="off">
+        <div id="search-results" class="search-results"></div>
+      </section>
+
+      <section id="power-screen" class="power-screen hidden" aria-label="Power off">
+        <div class="power-logo">◈ SE</div><p>Device is powered off</p><button class="primary-button" id="power-on">Power on</button>
+      </section>
+
+      <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    </section>
+  </main>
+  <script src="app.js" defer></script>
+</body>
+</html>
