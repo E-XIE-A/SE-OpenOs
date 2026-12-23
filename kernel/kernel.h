@@ -193,6 +193,7 @@ int input_pop(void);
 void selftest_check(bool ok, const char *name);
 void selftest_ipc(void);                    /* selftest_ipc.c */
 int selftest_run(void);                    /* number of failures */
+bool lab_boot_test(const char *mode);       /* lab.c: test=lab-... for the virtual laboratory */
 void crash_overflow(void);
 void console_run(void) __attribute__((noreturn));
 #endif

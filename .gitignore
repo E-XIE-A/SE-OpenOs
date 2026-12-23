@@ -7,3 +7,4 @@ TEST-RESULTS/LOCAL-WINDOWS/
 kernel/user/*.o
 kernel/user/*.elf
 disk.img
+lab-results/

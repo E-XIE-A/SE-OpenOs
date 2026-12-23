@@ -48,7 +48,7 @@ void kernel_main(void) {
         thread_join(thread_create("deep", overflow_thread, NULL));
     } else if (streq(mode, "test=panic")) {
         panic("requested by the test runner");
-    } else if (storage_boot_test(mode)) {
+    } else if (storage_boot_test(mode) || lab_boot_test(mode)) {
         power_off();
     } else if (mode[0]) {
         panic("unknown boot argument '%s'", mode);

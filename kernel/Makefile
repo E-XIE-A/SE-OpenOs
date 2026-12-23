@@ -10,10 +10,12 @@ LDFLAGS = -T linker.ld -nostdlib -z max-page-size=16384 -Map=kernel.map
 OBJS = entry.o main.o lib.o fdt.o pmm.o vmm.o trap.o timer.o sched.o elf.o proc.o handle.o programs.o console.o selftest.o \
   pipe.o input.o log.o selftest_ipc.o \
   virtio.o blk.o fs.o file.o filecmd.o selftest_fs.o \
-  gfx.o font.o fwcfg.o term.o kbd.o desktop.o selftest_gfx.o
+  gfx.o font.o fwcfg.o term.o kbd.o desktop.o selftest_gfx.o \
+  lab.o
 
 PROGRAMS = hello counter spin probe \
-  sh echo cat upper wc ps sleep log init service ipctest fstest
+  sh echo cat upper wc ps sleep log init service ipctest fstest \
+  lab_work
 USER_ELFS = $(PROGRAMS:%=user/%.elf)
 
 all: kernel.elf
