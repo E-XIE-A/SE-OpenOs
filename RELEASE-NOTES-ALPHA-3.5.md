@@ -41,7 +41,7 @@ Every program now gets only the rights it needs, the kernel checks where a progr
 - Permissions belong to programs, not to people. There are no users and no login.
 - One trusted key, and a signature cannot be cancelled.
 - The audit log says that a program used the network, not where it connected to.
-- No IPv6, no `https`, no sound.
+- No IPv6, no `https`, no sound. The machine for the UTM app has no network at all.
 - No copy and paste, no undo in the editor, and files over 256 KiB cannot be edited.
 - `sort`, `tail` and `edit` hold the text in memory. A file of a few megabytes is refused with a message.
 - Error messages of programs go to the same place as their output, so `> file` catches them too.
