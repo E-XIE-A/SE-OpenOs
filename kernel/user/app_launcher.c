@@ -1,4 +1,5 @@
-/* The launcher: type a few letters, press Enter. Programs in /bin on the disk are listed too. */
+/* The launcher: type a few letters, press Enter. Programs on the disk are listed too: those in /apps
+ * have a window, those in /bin get a terminal. */
 #include "app.h"
 struct item { char name[PATH_MAX], what[48]; };
 static struct item all[40];
@@ -37,7 +38,7 @@ static void row(struct app *app, int i, struct rect r, uint32_t ink) {
 /* The window goes first, so that the new one never has to share the screen with it. */
 static void start(const char *name) {
     app_shut(&a);
-    int64_t pid = sys_spawn(name, "");
+    int64_t pid = app_start_file(name);
     if (pid >= 0) return;
     struct app_str s = {0};
     app_add(&s, app_reason(pid));
@@ -45,6 +46,17 @@ static void start(const char *name) {
     app_add(&s, name);
     s.s[APP_NOTE_MAX - 1] = '\0';
     sys_app_notify(s.s);
+}
+static void list_folder(const char *folder, const char *what) {
+    struct dirent d;
+    for (uint64_t i = 0; sys_list(folder, i, &d) == 1; i++) {
+        char path[PATH_MAX];
+        app_copy(path, folder, sizeof path);
+        int n = app_length(path);
+        path[n++] = '/';
+        app_copy(path + n, d.name, (int)sizeof path - n);
+        if (d.type == FILE_REGULAR) add(path, what);
+    }
 }
 int main(const char *arg, uint64_t leftovers) {
     (void)arg; (void)leftovers;
@@ -54,12 +66,8 @@ int main(const char *arg, uint64_t leftovers) {
     add("monitor", "running programs, memory and cpu");
     add("settings", "accent colour, clock, pointer speed");
     add("notices", "messages from programs and the system");
-    struct dirent d;
-    for (uint64_t i = 0; sys_list("/bin", i, &d) == 1; i++) {
-        char path[PATH_MAX] = "/bin/";
-        app_copy(path + 5, d.name, sizeof path - 5);
-        if (d.type == FILE_REGULAR) add(path, "from the disk");
-    }
+    list_folder("/apps", "from the disk");
+    list_folder("/bin", "from the disk, in a terminal");
     if (!app_open(&a, "launcher", 520, 404, APP_CENTRED)) return 1;
     app_field_set(&field, "");
     filter();

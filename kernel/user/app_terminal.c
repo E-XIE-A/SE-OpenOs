@@ -1,4 +1,5 @@
-/* A window with a shell in it. The shell reads and writes pipes; editing the line happens here. */
+/* A window with a shell in it. The shell reads and writes pipes; editing the line happens here.
+ * "terminal /bin/NAME" types that path when the shell is ready. */
 #include "app.h"
 #define COLS  152
 #define LINES 500
@@ -49,6 +50,12 @@ static void enter(void) {
     write_all(to_shell, "\n", 1);
     set_typed("");
 }
+/* A name from a disk could hold anything, and the shell would read "; rm" as a second command. */
+static bool plain(const char *s) {
+    for (; *s; s++) if (!((*s | 32) >= 'a' && (*s | 32) <= 'z') && !(*s >= '0' && *s <= '9') && *s != '/' && *s != '_' && *s != '-' && *s != '.') return false;
+    return true;
+}
+static bool at_prompt(void) { return at(last)->n == 4 && at(last)->text[0] == 's' && at(last)->text[1] == 'h' && at(last)->text[2] == '>'; }
 static bool key(uint32_t k, uint32_t mods) {    /* false: end */
     if (mods & APP_CTRL) {
         if (k == 'c') {
@@ -112,10 +119,12 @@ static void draw(void) {
     }
 }
 int main(const char *arg, uint64_t leftovers) {
-    (void)arg; (void)leftovers;
+    (void)leftovers;
+    const char *first = plain(arg) ? arg : "";
     if (!app_open(&a, "terminal", 680, 452, APP_RESIZABLE)) return 1;
     a.keep_tab = true;
     cols = 80;
+    if (*arg && !*first) { say("That file name has unusual characters, so it was not typed."); next_line(); }
     if (!start()) { sys_app_notify("The shell could not start."); return 1; }
     a.input = from_shell;
     bool open = true;
@@ -136,6 +145,7 @@ int main(const char *arg, uint64_t leftovers) {
             int64_t n = sys_read(from_shell, buf, sizeof buf);
             if (n <= 0) break;              /* the shell has ended */
             put(buf, n);
+            if (*first && at_prompt()) { set_typed(first); enter(); first = ""; }
         } else if (sys_wait_now(shell) != E_AGAIN) { shell = 0; break; }
         draw();
     }

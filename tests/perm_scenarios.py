@@ -17,6 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+import app_scenarios  # noqa: E402
+import screen_qemu  # noqa: E402
 import sefs  # noqa: E402
 import new_disk  # noqa: E402
 import sign  # noqa: E402
@@ -55,7 +57,7 @@ def disk(files):
     """files() is called when the scenario starts, because it needs built programs."""
     def make(path):
         image = sefs.Image.create(4 << 20)
-        for folder in ("/bin", "/data"):
+        for folder in ("/bin", "/apps", "/data"):
             image.mkdir(folder)
         for name, content in files().items():
             image.write(name, content)
@@ -263,6 +265,16 @@ def scenarios(scenario, suite, forbid):
                             "/bin/garbage: not a program", "/bin/empty: not a program", "No program called '/bin/none'", "/bin/other: signed with a key that this kernel does not trust",
                             "/bin/more: the signature is wrong", r"/bin/stripped: not from this build, and not signed\n  permissions: console\n"]
                            + [rf"{how} /bin/{name} signed\n/bin/{name}: REFUSED" for name in REFUSED for how in ("run", "run-unsigned")])
+    # Signed programs with the names of the system's own: they get what their manifest says, not what the name suggests.
+    at, text, tabs, combo = app_scenarios.at, app_scenarios.text, app_scenarios.tabs, app_scenarios.combo
+    window = sign.BITS["screen"] | sign.BITS["inspect"]
+    impostors = dict(screen_qemu.screen("perm-impostor", steps=[
+        ("wait", "openos> "), ("keys", "run spin &\n"), ("wait", "Started as pid 1"), ("keys", "run /apps/monitor\n"), tabs("1 console 2 monitor"), text(at(1, 76, 54), "spin", "bright", "chosen"),
+        ("keys", "\t\n"), ("keys", "\t\n"), text(at(1, 20, 368), "It could not be stopped.", "dim"), combo("alt", "w"), ("wait", "status 0"),
+        ("keys", "run /apps/launcher &\n"), tabs("1 console 2 launcher"), combo("alt", "spc"), ("see", app_scenarios.launcher_open), ("keys", ["esc"]), tabs("1 console 2 launcher"),
+        combo("alt", "1"), ("keys", "off\n")], want=["Shutting down"], forbid=forbid, devices=app_scenarios.DEVICES), kernel=keyed_kernel,
+        disk=disk(lambda: {"/apps/monitor": sign.sign(program("app_monitor"), SEED, "monitor", window), "/apps/launcher": sign.sign(program("app_clock"), SEED, "launcher", window)}),
+        after=audit_holds("monitor: no permission: system"))
     default = scenario("perm-no-trusted-key", disk=disk(signed_files), forbid=forbid + ["signed: exactly"], send=["run /bin/good signed", "run-unsigned /bin/good signed", "perms /bin/good", "off"],
                        want=["(?s)good: REFUSED.*good: REFUSED.*good: signed with a key that this kernel does not trust"])
-    return out + [dict(signed, kernel=keyed_kernel), default]
+    return out + [dict(signed, kernel=keyed_kernel), impostors, default]

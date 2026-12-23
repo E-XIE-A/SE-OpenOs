@@ -45,6 +45,11 @@ int64_t app_start(const char *program, const char *arg) {
     for (int i = 0; pid > 0 && i < 12; i++) if (!started[i]) { started[i] = pid; break; }
     return pid;
 }
+int64_t app_start_file(const char *path) {
+    static const char text[] = "/bin/";
+    for (int i = 0; text[i]; i++) if (path[i] != text[i]) return app_start(path, "");
+    return app_start("terminal", path);
+}
 static void collect(void) { for (int i = 0; i < 12; i++) if (started[i] && sys_wait_now(started[i]) != E_AGAIN) started[i] = 0; }
 
 bool app_next(struct app *a, uint64_t limit) {
