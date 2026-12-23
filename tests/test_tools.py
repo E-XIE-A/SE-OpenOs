@@ -1,4 +1,5 @@
 """The programs and the library in kernel/user, built for Linux with memory checks (needs gcc)."""
+import datetime
 import posixpath
 import random
 import re
@@ -15,6 +16,7 @@ import tool_build  # noqa: E402
 from tool_build import Disk  # noqa: E402
 
 E_FAULT, E_NOMEM, E_IO, E_NOSPC, E_PIPE = -2, -5, -12, -13, -14
+DAYS, MONTHS = "Mon Tue Wed Thu Fri Sat Sun".split(), "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
 
 @pytest.fixture(scope="session")
@@ -277,7 +279,12 @@ def test_hexdump(programs):
 
 def test_uptime_and_date(programs):
     assert text(programs.run("uptime", TICKS=100 * (86400 * 3 + 3600 * 4 + 5 * 60 + 6) + 7)) == (0, "up 3 days 04:05:06.07\n")
-    assert "no real clock" in text(programs.run("date"))[1]
+    moments = [0, 1, 59, 86399, 86400, 951782399, 951782400, 951868799, 951868800, 1709164800, 1709251199, 4107542399, 4107542400, 2**31, 2**32 - 1]
+    r = random.Random(3)
+    for s in moments + [r.randrange(2**32) for _ in range(60)]:                 # 2000 was a leap year, 2100 will not be one
+        t = datetime.datetime(1970, 1, 1) + datetime.timedelta(seconds=s)
+        assert text(programs.run("date", TIME=s)) == (0, f"{DAYS[t.weekday()]} {t.day} {MONTHS[t.month - 1]} {t:%Y %H:%M:%S} UTC\n"), s
+    assert text(programs.run("date", "-u"))[0] != 0
 
 
 # ---- calc: random sums, checked at every step against numbers without a limit ----

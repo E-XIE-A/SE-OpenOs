@@ -152,11 +152,7 @@ int64_t app_look_call(struct process *p, uint64_t in, uint64_t out) {
 }
 
 /* ---- the clock of the QEMU board (PL031), UTC ---- */
-uint32_t app_clock_seconds(void) {
-    const uint64_t at = P2V(0x09010000UL);
-    if (!vmm_mapped(at)) vmm_map(at, VM_DEVICE);
-    return mmio32(at);
-}
+uint32_t app_clock_seconds(void) { return mmio32(RTC_BASE); }
 static size_t two(char *out, uint32_t v, char pad) { out[0] = v < 10 ? pad : (char)('0' + v / 10 % 10); out[1] = (char)('0' + v % 10); return 2; }
 size_t app_clock_text(char out[16], uint32_t seconds, uint32_t clock) {
     uint32_t minute = seconds / 60 % 60, hour = seconds / 3600 % 24;

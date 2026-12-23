@@ -533,6 +533,7 @@ int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2, uin
     case SYS_YIELD:  thread_yield(); return 0;
     case SYS_SLEEP:  return sys_sleep(p, a0);
     case SYS_TICKS:  return (int64_t)ticks();
+    case SYS_TIME:   return app_clock_seconds();
     case SYS_SPAWN:  return sys_spawn(p, a0, a1, a2, a3);
     case SYS_WAIT:   return sys_wait(p, a0, a1);
     case SYS_KILL:   return proc_kill(a0, p->pid);

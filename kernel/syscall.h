@@ -43,6 +43,7 @@ enum syscall_number {
     SYS_APP_LOOK,   /* app_look(new, current): struct app_look pointers, 0 = none */
     SYS_APP_STOP,   /* app_stop(pid, below): below 1 = whatever a child of ours started, not the child itself: how many;
                      * below 0 = any program, only for the built-in monitor */
+    SYS_TIME,       /* time(): seconds since the start of 1970, UTC, from the clock of the QEMU board */
     SYS_COUNT
 };
 enum syscall_error {

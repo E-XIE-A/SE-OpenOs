@@ -16,6 +16,7 @@
 /* QEMU virt physical addresses. None of these are iPhone addresses. */
 #define RAM_BASE      0x40000000UL
 #define UART_BASE     P2V(0x09000000UL)
+#define RTC_BASE      P2V(0x09010000UL)
 #define GICD_BASE     P2V(0x08000000UL)
 #define GICC_BASE     P2V(0x08010000UL)
 

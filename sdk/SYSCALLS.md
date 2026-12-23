@@ -9,7 +9,7 @@ The number goes in `x8` and the arguments in `x0` to `x3`; then `svc #0`. The re
 | 0 | exit(code): never returns; code is kept as 0-255 | none |
 | 1 | write(handle, buf, len): bytes written, at most IO_MAX per call | `sys_hwrite(int64_t h, const void *p, size_t n)` |
 | 2 | getpid() | `sys_getpid()` |
-| 3 | yield() | none |
+| 3 | yield() | `sys_yield()` |
 | 4 | sleep(ticks) | `sys_sleep(uint64_t ticks)` |
 | 5 | ticks(): 100 per second since boot | `sys_ticks()` |
 | 6 | spawn(name, arg, in, out): new pid; in and out become its handles 0 and 1, -1 = same as ours | `sys_spawn(const char *name, const char *arg)`, `sys_spawn_io(const char *name, const char *arg, int64_t in, int64_t out)` |
@@ -19,7 +19,7 @@ The number goes in `x8` and the arguments in `x0` to `x3`; then `svc #0`. The re
 | 10 | unmap(address, pages) | `sys_unmap(int64_t addr, uint64_t pages)` |
 | 11 | info(struct proc_info *): own resource use | `sys_info(struct proc_info *i)` |
 | 12 | read(handle, buf, len): bytes read, 0 at the end | `sys_read(int64_t h, void *p, size_t n)` |
-| 13 | close(handle) | `sys_close(int64_t h)` |
+| 13 | close(handle): always closes; E_IO = the disk has failed, so what was written may be lost | `sys_close(int64_t h)` |
 | 14 | pipe(int32_t out[2]): out[0] reads what is written to out[1] | `sys_pipe(int32_t ends[2])` |
 | 15 | procs(index, struct proc_entry *): E_NOENT = empty slot, E_INVAL = past the last | `sys_procs(uint64_t index, struct proc_entry *e)` |
 | 16 | log_read(number, struct log_entry *): number to ask for next, 0 = no more | `sys_log_read(uint64_t number, struct log_entry *e)` |
@@ -40,6 +40,7 @@ The number goes in `x8` and the arguments in `x0` to `x3`; then `svc #0`. The re
 | 31 | app_notes(number, struct app_note *): like log_read | `sys_app_notes(uint64_t from, struct app_note *n)` |
 | 32 | app_look(new, current): struct app_look pointers, 0 = none | `sys_app_look(const struct app_look *to, struct app_look *now)` |
 | 33 | app_stop(pid, below): below 1 = whatever a child of ours started, not the child itself: how many; below 0 = any program, only for the built-in monitor | `sys_app_stop(int64_t pid, uint64_t below)` |
+| 34 | time(): seconds since the start of 1970, UTC, from the clock of the QEMU board | `sys_time()` |
 
 ## Errors
 
