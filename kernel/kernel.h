@@ -25,6 +25,7 @@
 #define USER_IMAGE_END   0x100000000UL
 #define USER_HEAP_BASE   0x400000000UL
 #define USER_HEAP_END    0x800000000UL
+#define USER_STACK_LOW   0xe00000000UL       /* the stack is at a random place between these two */
 #define USER_STACK_TOP   0xff0000000UL
 #define USER_STACK_PAGES 4u
 
@@ -157,7 +158,7 @@ int proc_count(void);
 extern uint64_t proc_next_pid;             /* changed only by tests */
 void proc_list(void);
 void proc_programs(void);
-struct proc_row { uint64_t pid, pages; int tid; char name[16]; };
+struct proc_row { uint64_t pid, pages, family; int tid; char name[16]; };
 bool proc_row(int slot, struct proc_row *out);          /* false for an unused slot */
 int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3);
 int copy_user_string(char *dst, uint64_t src, size_t max);     /* from the current process; 0 or error */

@@ -3,6 +3,7 @@
 #ifndef SE_OPENOS_SYSCALL_H
 #define SE_OPENOS_SYSCALL_H
 #include <stdint.h>
+#include "perm_abi.h"
 
 enum syscall_number {
     SYS_EXIT,       /* exit(code): never returns; code is kept as 0-255 */
@@ -42,8 +43,11 @@ enum syscall_number {
     SYS_APP_NOTES,  /* app_notes(number, struct app_note *): like log_read */
     SYS_APP_LOOK,   /* app_look(new, current): struct app_look pointers, 0 = none */
     SYS_APP_STOP,   /* app_stop(pid, below): below 1 = whatever a child of ours started, not the child itself: how many;
-                     * below 0 = any program, only for the built-in monitor */
+                     * below 0 = any program: needs PERM_SYSTEM */
     SYS_TIME,       /* time(): seconds since the start of 1970, UTC, from the clock of the QEMU board */
+    SYS_RANDOM,     /* random(buf, len, flags): len, at most PERM_RANDOM_MAX; PERM_RANDOM_STRONG refuses a weak source */
+    SYS_PERM_GET,   /* perm_get(struct perm_info *): own permissions and use of the limits */
+    SYS_PERM_DROP,  /* perm_drop(keep, path or NULL, PERM_DROP_ who): give up permissions for ever */
     SYS_COUNT
 };
 enum syscall_error {
@@ -61,6 +65,9 @@ enum syscall_error {
     E_IO = -12,     /* device or filesystem damage */
     E_NOSPC = -13,  /* disk full */
     E_PIPE = -14,   /* nobody is reading */
+    E_PERM = -15,   /* the program does not have that permission */
+    E_NOSIG = -16,  /* the program file is not from this build, and not signed */
+    E_BADSIG = -17, /* the program file has a wrong signature, or one by an unknown key */
 };
 /* Exit status: 0-255 from exit(), or one of these. */
 #define STATUS_FAULT  256

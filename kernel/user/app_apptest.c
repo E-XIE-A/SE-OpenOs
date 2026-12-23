@@ -205,7 +205,7 @@ static int stop(void) {
     for (int tries = 0; tries < 200 && !found; tries++, sys_sleep(1))
         for (uint64_t i = 0; i < 16; i++) if (sys_procs(i, &e) == 0 && e.parent == (uint64_t)child) found = (int64_t)e.pid;
     STEP(2, found);
-    STEP(3, sys_app_stop(found, 0) == E_CHILD && sys_app_stop(child, 0) == E_CHILD);     /* only the monitor may do that */
+    STEP(3, sys_app_stop(found, 0) == E_PERM && sys_app_stop(child, 0) == E_PERM);       /* only the monitor may do that */
     STEP(4, sys_app_stop(found, 1) == E_CHILD && sys_app_stop(sys_getpid(), 1) == E_CHILD && sys_app_stop(99999, 1) == E_CHILD);
     STEP(5, sys_app_stop(child, 1) == 1);
     STEP(6, sys_wait(child) == 42);         /* it saw its own child killed */

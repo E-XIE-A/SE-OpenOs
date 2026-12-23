@@ -40,6 +40,10 @@ static inline int64_t sys_mkdir(const char *path) { return syscall(SYS_MKDIR, (u
 static inline int64_t sys_rename(const char *from, const char *to) { return syscall(SYS_RENAME, (uintptr_t)from, (uintptr_t)to); }
 static inline int64_t sys_stat(const char *path, struct file_stat *s) { return syscall(SYS_STAT, (uintptr_t)path, (uintptr_t)s); }
 
+static inline int64_t sys_random(void *p, size_t n, uint64_t flags) { return syscall4(SYS_RANDOM, (uintptr_t)p, n, flags, 0); }
+static inline int64_t sys_perm_get(struct perm_info *i) { return syscall(SYS_PERM_GET, (uintptr_t)i, 0); }
+static inline int64_t sys_perm_drop(uint64_t keep, const char *path, uint64_t who) { return syscall4(SYS_PERM_DROP, keep, (uintptr_t)path, who, 0); }
+
 static inline bool same(const char *a, const char *b) {
     while (*a && *a == *b) { a++; b++; }
     return *a == *b;

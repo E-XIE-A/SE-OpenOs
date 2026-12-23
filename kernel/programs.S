@@ -29,6 +29,7 @@ PROGRAM init
 PROGRAM service
 PROGRAM ipctest
 PROGRAM fstest
+PROGRAM permtest
 /* Programs with a window: user/app_NAME.c */
 .macro APP name
 .section .rodata.programs, "a"

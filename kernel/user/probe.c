@@ -25,7 +25,13 @@ static int attack(const char *a) {
     if (same(a, "run-data")) { data = 0xd65f03c0; ((void (*)(void))(uintptr_t)&data)(); }
     if (same(a, "run-stack")) ((void (*)(void))(uintptr_t)&local)();
     if (same(a, "null")) *(volatile uint64_t *)8 = 1;
-    if (same(a, "stack-overflow")) return (int)deep(&local);
+    if (same(a, "stack-overflow")) {                            /* say where the guard page is: the fault must be there */
+        static char text[] = "guard page at 0x???????0000\n";
+        uint64_t guard = ((uintptr_t)a & ~(USER_PAGE - 1)) - 4 * USER_PAGE;
+        for (int i = 0; i < 7; i++) text[16 + i] = "0123456789abcdef"[guard >> (40 - 4 * i) & 15];
+        print(text);
+        return (int)deep(&local);
+    }
     uint64_t v = 0;
     if (same(a, "privileged-read")) __asm__ volatile("mrs %0, sctlr_el1" : "=r"(v));
     if (same(a, "mask-interrupts")) __asm__ volatile("msr daifset, #2");
@@ -184,6 +190,7 @@ static int random_calls(void) {
         if (nr == SYS_READ || nr == SYS_CLOSE) arg[0] |= 8;     /* keep our own output open */
         /* Skip long sleeps, console noise, and writes that could land on our own variables. */
         if (nr == SYS_SLEEP || nr == SYS_WRITE) continue;
+        if (nr == SYS_PERM_DROP) arg[0] |= 256;                  /* refused: keep our permissions for the calls that follow */
         if (nr == SYS_INFO) arg[0] |= 1UL << 62;
         if (nr == SYS_UNMAP && arg[0] == (uint64_t)page) continue;
         syscall(nr, arg[0], arg[1]);

@@ -1,14 +1,14 @@
 /* Self-tests for windows, the pointer, messages, settings and programs from the disk. They work
  * with or without a screen, and next to the screen thread. */
 #include "app.h"
+#include "perm.h"
 #include "file.h"
 #include "fs.h"
 #include "theme.h"
 
 static void check(bool ok, const char *name) { selftest_check(ok, name); }
 static void settle(void) { for (int i = 0; i < 300 && proc_count(); i++) thread_sleep(1); }
-static int run(const char *name, const char *arg) {
-    int pid = proc_spawn(name, arg, 0);
+static int finish(int pid) {                /* its status, or -100 if it had to be stopped */
     if (pid < 0) return pid;
     for (int i = 0; i < 1500 && !proc_finished((uint64_t)pid); i++) thread_sleep(1);
     bool ended = proc_finished((uint64_t)pid);
@@ -16,6 +16,7 @@ static int run(const char *name, const char *arg) {
     int status = proc_wait((uint64_t)pid, 0);
     return ended ? status : -100;
 }
+static int run(const char *name, const char *arg) { return finish(proc_spawn(name, arg, 0)); }
 static void stop(int pid) { if (pid > 0) { proc_kill((uint64_t)pid, 0); proc_wait((uint64_t)pid, 0); } }
 static int windows_of(int pid, int *last) {
     int n = 0;
@@ -300,6 +301,8 @@ static void test_settings(void) {
 
 /* ---- programs from the disk ---- */
 #define PATH "/apptest-prog"
+/* These files are not from this build, so the kernel's console has to insist (run-unsigned). */
+static int run_file(const char *path, const char *arg) { return finish(proc_spawn_unsigned(path, arg)); }
 static bool put(const uint8_t *data, size_t n) {
     void *f;
     if (file_open(PATH, OPEN_WRITE | OPEN_CREATE | OPEN_TRUNCATE, &f)) return false;
@@ -315,23 +318,24 @@ static void test_disk_programs(void) {
     struct app_image good;
     if (!storage_ready() || !app_builtin("probe", &good) || !put(good.data, good.size)) { kprintf("SKIP: programs from the disk: no writable disk\n"); return; }
     size_t before = pmm_free_count();
-    bool ok = run(PATH, "exit-7") == 7 && run(PATH, "registers") == 0;
-    ok = ok && run("/missing", "") == E_NOENT && run("/", "") < 0 && run("//", "") < 0;
+    bool ok = run_file(PATH, "exit-7") == 7 && run_file(PATH, "registers") == 0;
+    ok = ok && run_file("/missing", "") == E_NOENT && run_file("/", "") < 0 && run_file("//", "") < 0;
     check(ok && pmm_free_count() == before, "disk programs: a file runs like a built-in program");
+    check(run(PATH, "exit-7") == E_NOSIG && pmm_free_count() == before, "disk programs: a file that is not from this build needs an explicit command");
 
-    int pid = proc_spawn(PATH, "sleep-forever", 0);
+    int pid = proc_spawn_unsigned(PATH, "sleep-forever");
     struct proc_row row = {0};
     for (int i = 0; i < MAX_PROCS; i++) if (proc_row(i, &row) && row.pid == (uint64_t)pid) break;
     ok = pid > 0 && streq(row.name, "apptest-prog");
     stop(pid);
-    pid = proc_spawn(PATH, "nap", 0);
+    pid = proc_spawn_unsigned(PATH, "nap");
     static uint8_t junk[2048];
     memset(junk, 0xd4, sizeof junk);
     ok = ok && put(junk, sizeof junk) && proc_wait((uint64_t)pid, 0) == 0;
     check(ok, "disk programs: changing the file does not touch a running program");
 
-    ok = run(PATH, "") == E_BADELF;
-    for (size_t n = 0; n < 700; n += 63) ok = ok && put(good.data, n) && run(PATH, "exit-7") == E_BADELF;   /* cut short */
+    ok = run_file(PATH, "") == E_BADELF;
+    for (size_t n = 0; n < 700; n += 63) ok = ok && put(good.data, n) && run_file(PATH, "exit-7") == E_BADELF;   /* cut short */
     uint32_t ino;
     storage_lock(true);
     if (!fs_open(PATH, OPEN_WRITE | OPEN_CREATE | OPEN_TRUNCATE, &ino)) {
@@ -339,7 +343,7 @@ static void test_disk_programs(void) {
         fs_close(ino);
     }
     storage_unlock();
-    ok = ok && run(PATH, "") == E_BADELF;   /* one byte too large */
+    ok = ok && run_file(PATH, "") == E_BADELF;   /* one byte too large */
     check(ok && pmm_free_count() == before, "disk programs: files that are cut short, too large or not programs are refused");
 
     /* Damage in the headers: refused, or run as whatever it says, but never the kernel's problem. */
@@ -355,7 +359,7 @@ static void test_disk_programs(void) {
         if (file_open(PATH, OPEN_WRITE, &f)) { ok = false; break; }
         for (size_t at = 0; at < sizeof copy; at += 512) ok = ok && file_ops.write(f, (char *)copy + at, 512) == 512;
         file_ops.release(f);
-        int status = run(PATH, "");
+        int status = run_file(PATH, "");
         if (status < 0) refused++; else others++;
         ok = ok && status != -100 && pmm_free_count() == before;
     }

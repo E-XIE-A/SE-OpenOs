@@ -2,6 +2,7 @@
  * A program never sees kernel memory or another window: it hands over copies of its pixels, and
  * a window number means nothing in a process that does not own the window. */
 #include "app.h"
+#include "perm.h"
 #include "theme.h"
 
 struct window app_windows[APP_WINDOWS];
@@ -311,6 +312,14 @@ static int64_t resize(struct process *p, struct window *w, uint64_t width, uint6
     return rc;
 }
 
+bool app_owns_window(uint64_t pid) {
+    bool found = false;
+    app_lock();
+    for (int i = 1; i < APP_WINDOWS; i++) found = found || (app_windows[i].used && app_windows[i].owner && app_process_pid(app_windows[i].owner) == pid);
+    app_unlock();
+    return found;
+}
+
 /* ---- system calls ---- */
 static int64_t event(struct process *p, uint64_t out, uint64_t limit, uint64_t h) {
     struct app_event e = { .type = APP_INPUT };
@@ -352,8 +361,11 @@ int64_t app_syscall(struct process *p, uint64_t nr, uint64_t a0, uint64_t a1, ui
         return *text ? app_note(p, text) : E_INVAL;
     case SYS_APP_STOP:
         if (a1 == 1) return proc_interrupt_below(a0, app_process_pid(p));
-        if (a1 || !app_process_is(p, "monitor")) return E_CHILD;
-        return a0 == app_process_pid(p) ? E_INVAL : proc_kill(a0, 0);
+        if (a1) return E_INVAL;
+        if (!perm_check(PERM_SYSTEM)) return E_PERM;
+        if (a0 == app_process_pid(p)) return E_INVAL;
+        perm_audit(AUDIT_USE, process_tree(p), process_pid(p), "%s: asks to stop pid %lu", process_name(p), a0);
+        return proc_kill(a0, 0);
     }
     struct window *w = own(p, a0);
     if (!w) return E_BADH;

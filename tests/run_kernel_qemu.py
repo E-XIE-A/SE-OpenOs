@@ -25,6 +25,7 @@ import new_disk  # noqa: E402
 import app_scenarios  # noqa: E402
 import storage_scenarios  # noqa: E402
 import tool_scenarios  # noqa: E402
+import perm_scenarios  # noqa: E402
 ELF = ROOT / "kernel" / "kernel.elf"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 PROMPT = b"openos> "
@@ -37,12 +38,14 @@ ATTACKS = [rf"\[probe, pid {i}\] stopped: {why}" for i, why in enumerate([
     f"memory access fault, read at {K}200000: {D}", f"memory access fault, write at {K}240000: {D}",
     f"instruction fetch fault, execute at {K}200000: {D}", f"memory access fault, read at 0x0000000009000000: {N}",
     f"memory access fault, write at 0x0000000000400000: {D}", rf"memory access fault, write at 0x0000000000\w+: {D}",
-    rf"instruction fetch fault, execute at 0x0000000000\w+: {D}", rf"instruction fetch fault, execute at 0x0000000fef\w+: {D}",
-    f"memory access fault, write at 0x0000000000000008: {N}", rf"memory access fault, write at 0x0000000fefe\w+: {N}|memory access fault, write at 0x0000000feffe\w+: {N}",
+    rf"instruction fetch fault, execute at 0x0000000000\w+: {D}", rf"instruction fetch fault, execute at 0x0000000[ef]\w{{8}}: {D}",
+    f"memory access fault, write at 0x0000000000000008: {N}", rf"memory access fault, write at 0x0000000[ef]\w{{8}}: {N}",
     "(undefined|privileged) instruction", "privileged instruction", "(undefined|privileged) instruction", "undefined instruction",
     "undefined instruction", "breakpoint", "floating point use", "privileged instruction", "privileged instruction",
     "privileged instruction", f"memory access fault, write at {K}240000: {D}", "misaligned program counter",
-    f"memory access fault, read at 0x0000000400000000: {N}", "privileged instruction"], 1)]
+    rf"memory access fault, read at 0x0000000[45]\w{{8}}: {N}", "privileged instruction"], 1)]
+# The stack is at a random place: the overflow must hit the guard page that the program announced.
+ATTACKS.append(rf"guard page at 0x(\w{{7}})0000\n\[probe, pid 10\] stopped: memory access fault, write at 0x00000\1\w{{4}}: {N}")
 CLEAN = ["KERNEL PANIC", "KERNEL FAULT", "FAIL", "Unknown probe"]
 SUITE = [f"Build: alpha-{VERSION}", "not iPhone firmware", r"SELFTEST: (\d{2,}) passed, 0 failed", "RESULT: PASS"] + ATTACKS
 
@@ -95,6 +98,7 @@ SCENARIOS = [
 ] + screen_qemu.scenarios(SUITE, CLEAN, FAULT)
 SCENARIOS += storage_scenarios.scenarios(scenario, SUITE, CLEAN)
 SCENARIOS += tool_scenarios.scenarios(scenario, CLEAN)
+SCENARIOS += perm_scenarios.scenarios(scenario, SUITE, CLEAN)
 # Everything at once: typed on the virtual keyboard, shown on the screen, kept on the disk.
 WHOLE = screen_qemu.screen("whole-system", steps=[
     ("wait", "openos> "), ("keys", "mkdir /home\n"), ("wait", "openos> "), ("keys", "write /home/note it works\n"), ("wait", "openos> "),
@@ -141,6 +145,8 @@ def command(qemu, cpu="cortex-a76", ram="512M", cpus=4, args="", elf=ELF, machin
 
 
 def run(qemu, s, elf=ELF, timeout=90):
+    if s.get("kernel"):                             # a kernel built for this scenario, with a throwaway key
+        elf = s["kernel"]()
     if "steps" in s:
         with tempfile.TemporaryDirectory() as folder:
             disk = Path(folder) / "test.img" if s.get("disk") else None
@@ -266,11 +272,11 @@ def main() -> int:
             new_disk.image(16).save(disk)
             print(f"Made a new 16 MB disk: {disk}")
     if opts.screen:
-        cmd = command(qemu, elf=opts.elf, disk=disk) + app_scenarios.DEVICES + ["-name", "SE OpenOS"]
+        cmd = command(qemu, elf=opts.elf, disk=disk, extra=perm_scenarios.RNG) + app_scenarios.DEVICES + ["-name", "SE OpenOS"]
         at = cmd.index("-display")                  # leave it out: QEMU then opens its usual window
         return subprocess.call(cmd[:at] + cmd[at + 2:])
     if opts.interactive:
-        return subprocess.call(command(qemu, elf=opts.elf, disk=disk))
+        return subprocess.call(command(qemu, elf=opts.elf, disk=disk, extra=perm_scenarios.RNG))
     if opts.cuts:
         return every_cut(qemu, opts.elf, opts.cuts)
     chosen = [s for s in SCENARIOS if not opts.only or opts.only in s["name"]]

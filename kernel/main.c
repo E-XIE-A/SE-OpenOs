@@ -1,12 +1,14 @@
 /* SE OpenOS generic AArch64 QEMU-virt kernel. NOT an iPhone kernel: never flash it. */
 #include "kernel.h"
 #include "file.h"
+#include "perm.h"
 
 static struct boot_info info;
 
 static void overflow_thread(void *arg) { (void)arg; crash_overflow(); }
 
-void kernel_main(void) {
+/* Never returns, so it can set the stack guard that every other function checks. */
+__attribute__((no_stack_protector)) void kernel_main(void) {
     uart_init();
     trap_init();
     kprintf("\nSE OpenOS generic AArch64 kernel\nBuild: alpha-" OPENOS_VERSION "\n");
@@ -19,6 +21,8 @@ void kernel_main(void) {
     vmm_init(info.ram_base, pmm_total() * PAGE_SIZE);
     kprintf("[ok] virtual memory: 16 KiB pages, code read-only, data no-execute\n");
     sched_init();
+    perm_random_init((const void *)P2V(RAM_BASE), __builtin_bswap32(*(const uint32_t *)P2V(RAM_BASE + 4)));   /* fdt_read checked the size */
+    __stack_chk_guard = perm_random64() << 8;   /* a zero byte first stops string copies */
     proc_init();
     input_init();
     timer_init();
@@ -31,11 +35,13 @@ void kernel_main(void) {
     klog("boot: memory %lu MiB, %lu pages free", info.ram_size >> 20, pmm_free_count());
     klog("boot: scheduler, timer, console input and processes started");
     storage_init();
+    perm_audit_init();
     screen_init();
 
     const char *mode = info.bootargs;
     if (streq(mode, "test=all")) {
         int failures = selftest_run();
+        perm_audit_flush();
         kprintf("RESULT: %s\n", failures ? "FAIL" : "PASS");
         power_off();
     } else if (streq(mode, "test=fault")) {
@@ -52,7 +58,7 @@ void kernel_main(void) {
         kprintf("Removing the serial port, then stopping.\n");
         vmm_unmap(UART_BASE);               /* every attempt to report anything now faults again */
         panic("nobody can read this");
-    } else if (storage_boot_test(mode)) {
+    } else if (storage_boot_test(mode) || perm_boot_test(mode)) {
         power_off();
     } else if (mode[0]) {
         panic("unknown boot argument '%s'", mode);

@@ -5,9 +5,11 @@ On a busy computer, LIMIT=90 gives each start more than the usual 40 seconds.
 """
 import os,shutil,subprocess,sys,tempfile
 from pathlib import Path
+import perm_planted_bugs
 SRC=Path(__file__).resolve().parents[1]; W=Path(tempfile.mkdtemp())/'mut'
 VERSION=(SRC/'VERSION').read_text().strip()
 HOST='host'; SELF='selftest-512M'
+HOST_TESTS={HOST:['tests/test_storage.py'],perm_planted_bugs.HOST_PERM:['tests/test_perm.py']}      # bugs that a host test must catch
 M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("no preemption","sched.c","if (started) schedule();","(void)started;"),
 ("allocator reuses a live page","pmm.c","for (size_t j = start; j <= i; j++) set_used(j, true);","for (size_t j = start; j <= i; j++) if (j % 97) set_used(j, true);"),
@@ -241,6 +243,7 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("review: shell forgets its last background program","user/sh.c","#define MAX_JOBS 16","#define MAX_JOBS 10"),
 ("review: no Ctrl+backslash on the keyboard","kbd.c","(letter || c == '\\\\')","letter"),
 ("review: a fault while panicking never ends","lib.c","if (++entered > 3) power_off();","(void)entered;","panic-broken")]
+M+=perm_planted_bugs.BUGS
 if len(sys.argv)>1: M=[m for m in M if any(w in m[0]+' '+m[1] for w in sys.argv[1:])]     # optional: only names or files containing these
 if not M: raise SystemExit('no planted bug has a name or file like that')
 part,parts=map(int,os.environ.get('PART','1/1').split('/')); M=M[part-1::parts]     # PART=1/2 runs every second bug
@@ -260,12 +263,12 @@ for name,f,a,b,*how in M:
     if r.returncode: print("BUILD?",name,r.stderr[-300:]); missed+=1; continue
     src=(W/'tests/run_kernel_qemu.py'); src.write_text(src.read_text().replace('timeout=90','timeout='+os.environ.get('LIMIT','40')))
     caught=None
-    if HOST in how:
-        r=subprocess.run([sys.executable,'-m','pytest','-xq',str(W/'tests/test_storage.py')],capture_output=True,text=True,cwd=W)
-        assert 'skipped' not in r.stdout,'the host tests need gcc on Linux'
+    for kind in [k for k in how if k in HOST_TESTS]:
+        r=subprocess.run([sys.executable,'-m','pytest','-xq','-rs',*HOST_TESTS[kind]],capture_output=True,text=True,cwd=W)
+        assert 'needs gcc' not in r.stdout,'the host tests need gcc on Linux'
         if r.returncode: caught='host: '+([l for l in r.stdout.splitlines() if l.startswith('E  ')] or ['?'])[0][4:150].strip()
     for only in how or USUAL:
-        if only==HOST: continue
+        if only in HOST_TESTS: continue
         r=subprocess.run([sys.executable,str(src),'--only',only],capture_output=True,text=True)
         if r.returncode:
             caught=[l.strip() for l in r.stdout.splitlines() if l.startswith('FAIL')][0]

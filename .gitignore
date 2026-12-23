@@ -10,3 +10,7 @@ disk.img
 kernel/user/bin/*.o
 kernel/user/lib/*.o
 /build/
+kernel/perm_key.stamp
+kernel/perm_known.h
+keys/
+*.key

@@ -10,6 +10,11 @@ _start:
     orr  x1, x1, x2
     mrs  x2, tpidrro_el0
     orr  x1, x1, x2
+    mov  x19, x0
+    mov  x20, x1
+    bl   perm_guard_init
+    mov  x0, x19
+    mov  x1, x20
     bl   main
     mov  x8, #0
     svc  #0

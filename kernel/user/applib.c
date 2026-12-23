@@ -272,6 +272,9 @@ const char *app_reason(int64_t rc) {
     case E_NOMEM: return "Not enough memory.";
     case E_AGAIN: return "Too many programs are running.";
     case E_BADELF: return "This is not a program that can run here.";
+    case E_PERM: return "That is not allowed.";
+    case E_NOSIG: return "Not from this build, so not started.";
+    case E_BADSIG: return "Its signature is wrong, so not started.";
     default: return "It did not work.";
     }
 }
