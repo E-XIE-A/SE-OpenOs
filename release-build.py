@@ -10,6 +10,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "tools"))
+import make_utm  # noqa: E402
 import manifest  # noqa: E402
 import sign  # noqa: E402
 OUT = ROOT.parent
@@ -62,8 +63,13 @@ with ZipFile(engineering, "w", compression=ZIP_DEFLATED, compresslevel=9) as zf:
     zf.writestr(f"SE-OpenOS-Engineering-Lab-{VERSION}/{manifest.NAME}", manifest.build(ROOT))
 write_hash(engineering)
 
-# Verify both archives and the root-level install page.
-for path in (mobile, engineering):
+# The machine for the UTM app on iPhone, iPad and Mac.
+phone = OUT / f"SE-OpenOS-{VERSION}.utm.zip"
+make_utm.write(phone)
+write_hash(phone)
+
+# Verify the archives and the root-level install page.
+for path in (mobile, engineering, phone):
     with ZipFile(path) as zf:
         bad = zf.testzip()
         assert bad is None, (path.name, bad)
@@ -79,6 +85,7 @@ with ZipFile(mobile) as zf:
 
 print(f"Mobile bundle: {mobile} ({mobile.stat().st_size:,} bytes)")
 print(f"Engineering bundle: {engineering} ({engineering.stat().st_size:,} bytes)")
+print(f"UTM machine: {phone} ({phone.stat().st_size:,} bytes)")
 print(f"Mobile SHA-256: {hashlib.sha256(mobile.read_bytes()).hexdigest()}")
 print(f"Engineering SHA-256: {hashlib.sha256(engineering.read_bytes()).hexdigest()}")
 print("ZIP integrity: PASS; deploy bundle root index.html: PASS; source/deploy parity: PASS")

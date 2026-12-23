@@ -1,0 +1,16 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32532 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 1024 KiB, 900 KiB free
+
+Type 'help' for commands.
+openos> run fstest close-error
+filesystem: disk error, files are off until restart
+Finished with status 0.
+openos> off
+Shutting down.

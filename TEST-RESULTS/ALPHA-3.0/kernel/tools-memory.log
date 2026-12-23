@@ -1,0 +1,43 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32532 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 8192 KiB, 3756 KiB free
+
+Type 'help' for commands.
+openos> mem
+total 524288 KiB, free 520064 KiB, page size 16 KiB
+openos> run sh
+SE OpenOS shell. Type 'help'.
+sh> tooltest
+tooltest: library passed
+sh> tooltest all-memory
+tooltest: memory passed
+sh> tooltest over
+heap: something was written past the end of a block; stopping
+sh: tooltest: status 90
+sh> tooltest twice
+heap: freed twice; stopping
+sh: tooltest: status 90
+sh> tooltest after
+heap: freed memory was changed; stopping
+sh: tooltest: status 90
+sh> cat /big | sort
+sort: input: not enough memory
+sh: sort: status 2
+sh> cat /big | tail -1
+0999999
+sh> sort /half | tail -1
+0099999
+sh> exit 0
+Finished with status 0.
+openos> ps
+PID   PARENT  NAME        STATE     MEM KiB  CPU ms  SYSCALLS
+openos> mem
+total 524288 KiB, free 520064 KiB, page size 16 KiB
+openos> off
+Shutting down.

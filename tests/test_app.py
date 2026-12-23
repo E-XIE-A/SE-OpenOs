@@ -113,6 +113,7 @@ def release(tmp_path_factory):
         (tree / name).write_text(PRIVATE)
     result = subprocess.run([sys.executable, str(tree / "release-build.py")], capture_output=True, text=True, timeout=120)
     assert result.returncode == 0, result.stdout + result.stderr
+    assert len(list(base.glob("*.zip"))) == len(list(base.glob("*.zip.sha256"))) == 3
     with zipfile.ZipFile(next(base.glob("SE-OpenOS-Engineering-Lab-*.zip"))) as z:
         assert len(z.namelist()) == len(set(z.namelist()))
         z.extractall(base / ODD)
@@ -632,6 +633,35 @@ def test_start_use_and_shut_down(pc, store, home):
     wait(lambda: pc.ready)
     assert "[ok] disk" not in pc.text
     assert "Shutting down" in (home / "logs" / "previous-run.log").read_text()
+
+
+@needs_qemu
+def test_the_app_locks_the_disk_where_qemu_does_not(pc, store, monkeypatch):
+    held, start = [], host.spawn
+
+    def spawn(command, folder):
+        with monkeypatch.context() as here:
+            here.setattr(host, "WINDOWS", sys.platform == "win32")
+            return start(command, folder)
+    disk = store.create("d", 16)
+    monkeypatch.setattr(host, "WINDOWS", True)
+    monkeypatch.setattr(host, "lock", held.append)
+    monkeypatch.setattr(host, "spawn", spawn)
+    pc.start(QEMU, KERNEL, machine.TEXT, 128, disk)
+    assert len(held) == 1 and Path(held[0].name) == disk and not held[0].closed
+    wait(lambda: pc.ready)
+    assert pc.stop(30) and held[0].closed
+    monkeypatch.setattr(host, "spawn", lambda cmd, folder: (_ for _ in ()).throw(FileNotFoundError(2, "gone")))
+    with pytest.raises(machine.MachineError, match="could not be started"):
+        pc.start(QEMU, KERNEL, machine.TEXT, 128, disk)
+    assert len(held) == 2 and held[1].closed
+
+    def refuse(file):
+        raise OSError(33, "locked")
+    monkeypatch.setattr(host, "lock", refuse)
+    with pytest.raises(machine.MachineError, match="d is in use"):
+        pc.start(QEMU, KERNEL, machine.TEXT, 128, disk)
+    assert not pc.running and pc.held is None
 
 
 @needs_qemu

@@ -6,7 +6,7 @@
 
 | Keys | Do |
 | --- | --- |
-| Alt+Space, F1 | Open or close the launcher |
+| Alt+Space, F1, or a click on "SE OpenOS" in the status bar | Open or close the launcher |
 | Alt+Tab, F2 | Next window; with Shift, the previous one |
 | Alt+1 to Alt+9 | The window with that number |
 | Alt+M, F3 | Minimise |

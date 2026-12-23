@@ -99,8 +99,10 @@ SCENARIOS = [
              want=[r"cat\n\^\\\nKilled", r"openos> ps\nPID.*\nopenos> ", r"\[init\] steady: running", r"\[init\] crash-test: will restart, starts 1", r"\^C\nKilled",
                    r"hello\nhello\nFinished with status 0", r"cat +alive", r"\[pid 6\] Killed", r"openos> ps\nPID.*\nopenos> off", "Shutting down"], forbid=CLEAN),
     # A program's line holds 255 characters. The rest is dropped and never written past the end of the buffer.
-    scenario("long-line", send=["run cat", b"y" * 300 + b"\r", b"\x04", "run cat", b"after\r", b"\x04", "off"],
-             want=[r"[^y]y{255}\ny{255}\n(?!y)", r"\nafter\nafter\nFinished with status 0", "Shutting down"], forbid=CLEAN + ["y{256}"]),
+    # Text that nobody reads must not keep Ctrl+C away.
+    scenario("long-line", send=["run cat", b"ready\r", ("wait", b"ready\nready\n"), b"y" * 300 + b"\r", b"\x04", "run cat", b"after\r", b"\x04",
+                                "run spin", b"z" * 1500, CTRL_C, "off"],
+             want=[r"[^y]y{255}\ny{255}\n(?!y)", r"\nafter\nafter\nFinished with status 0", r"run spin\n\^C\nKilled", "Shutting down"], forbid=CLEAN + ["y{256}"]),
     scenario("console-crash", send=["crash"], want=FAULT + ["write at 0x0000000000000008"]),
 ] + screen_qemu.scenarios(SUITE, CLEAN, FAULT)
 SCENARIOS += storage_scenarios.scenarios(scenario, SUITE, CLEAN)
@@ -225,6 +227,12 @@ def boot_with(qemu, s, elf, timeout, disk, net):
     problems = []
     index = 0
     for line in s["send"]:                          # type only when a prompt is waiting
+        if isinstance(line, tuple):                 # ("wait", words): the program has printed them, so it is reading
+            with ready:
+                if not ready.wait_for(lambda: line[1] in out.replace(b"\r", b"") or proc.poll() is not None, timeout=20):
+                    problems.append(f"never printed {line[1]!r}")
+                    break
+            continue
         if line == CTRL_C or isinstance(line, bytes):   # except Ctrl+C and bytes, which go to a running program
             time.sleep(0.5)
             screen_qemu.type_into(proc.stdin, b"\x03" if line == CTRL_C else line)
@@ -287,13 +295,25 @@ def prepare(disk: Path) -> None:
         new_disk.image(16).save(disk)
         print(f"Made a new 16 MB disk: {disk}")
         return
-    sys.path.insert(0, str(ROOT))
     from app import disks
     try:
         if changed := disks.refresh(disk):
             print(f"Replaced {len(changed)} programs on {disk.name}: they came from another version. Nothing else on it was changed.")
     except disks.DiskError as error:
         print(error)                                # start anyway: the kernel knows what to do with a damaged disk
+
+
+def keep(disk: Path):
+    """QEMU locks its disk itself, but not on Windows. There this program keeps the lock until it ends."""
+    from app import host
+    if not host.WINDOWS:
+        return None
+    file = open(disk, "rb")
+    try:
+        host.lock(file)
+    except OSError:
+        raise SystemExit(f"{disk.name} is in use. Shut down the other SE OpenOS first.") from None
+    return file
 
 
 def main() -> int:
@@ -314,8 +334,10 @@ def main() -> int:
         return 2
     if opts.screen or opts.interactive:
         disk = None if opts.no_disk else (opts.disk or ROOT / "disk.img").resolve()
+        sys.path.insert(0, str(ROOT))               # for app/
         if disk:
             prepare(disk)
+            held = keep(disk)                       # noqa: F841  closing it would give up the lock
         print("The network is off." if opts.no_net else
               "The network is on: programs in SE OpenOS can reach the internet, this computer and your home network. --no-net leaves it out.")
         sys.stdout.flush()                          # before QEMU writes to the same place
@@ -343,6 +365,8 @@ def main() -> int:
         print(f"{'PASS' if result['passed'] else 'FAIL'}: {s['name']} ({result['seconds']}s)", flush=True)
         for problem in result["problems"]:
             print(f"      {problem}")
+        if not result["passed"]:                    # GitHub shows only this output
+            print("      the last lines of its console:", *(line[:140] for line in text.splitlines()[-12:]), sep="\n      | ")
     good = sum(r["passed"] for r in results)
     qemu_version = subprocess.run([qemu, "--version"], capture_output=True, text=True).stdout.splitlines()[0]
     (opts.output / "summary.json").write_text(json.dumps(

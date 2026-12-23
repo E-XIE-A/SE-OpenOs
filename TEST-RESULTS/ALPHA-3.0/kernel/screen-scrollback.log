@@ -1,0 +1,80 @@
+Could not open option rom 'vgabios-ramfb.bin': No such file or directory
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32532 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+[ok] screen: 1280x800
+[ok] keyboard
+
+Type 'help' for commands.
+openos> help
+help      this list
+version   kernel version
+mem       memory use
+ticks     time since boot
+threads   running threads
+selftest  run every kernel test
+log       kernel messages
+crash     cause a real fault to see the report
+off       shut down
+ls [DIR]  list files
+cat FILE  show a file
+write FILE TEXT
+rm PATH   delete a file or an empty directory
+mkdir DIR
+df        disk space
+openos> help
+help      this list
+version   kernel version
+mem       memory use
+ticks     time since boot
+threads   running threads
+selftest  run every kernel test
+log       kernel messages
+crash     cause a real fault to see the report
+off       shut down
+ls [DIR]  list files
+cat FILE  show a file
+write FILE TEXT
+rm PATH   delete a file or an empty directory
+mkdir DIR
+df        disk space
+openos> help
+help      this list
+version   kernel version
+mem       memory use
+ticks     time since boot
+threads   running threads
+selftest  run every kernel test
+log       kernel messages
+crash     cause a real fault to see the report
+off       shut down
+ls [DIR]  list files
+cat FILE  show a file
+write FILE TEXT
+rm PATH   delete a file or an empty directory
+mkdir DIR
+df        disk space
+openos> help
+help      this list
+version   kernel version
+mem       memory use
+ticks     time since boot
+threads   running threads
+selftest  run every kernel test
+log       kernel messages
+crash     cause a real fault to see the report
+off       shut down
+ls [DIR]  list files
+cat FILE  show a file
+write FILE TEXT
+rm PATH   delete a file or an empty directory
+mkdir DIR
+df        disk space
+openos> off
+Shutting down.

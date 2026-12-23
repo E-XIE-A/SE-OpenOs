@@ -69,6 +69,7 @@ class Machine:
     def __init__(self, home: Path):
         self.home, self.logs = home, home / "logs"
         self.process = None
+        self.held = None                    # the disk, while QEMU has it
         self.stopping = False
         self.output = Output()
         self.guard = threading.Lock()       # for output
@@ -78,7 +79,27 @@ class Machine:
 
     @property
     def running(self) -> bool:
-        return self.process is not None and self.process.poll() is None
+        if self.process is not None and self.process.poll() is None:
+            return True
+        self._release()                     # so the disk is free for anyone who has seen that it stopped
+        return False
+
+    def _hold(self, disk: Path | None):
+        """QEMU locks its disk itself, but not on Windows. There this app keeps the lock for as long as QEMU runs."""
+        if not disk or not host.WINDOWS:
+            return None
+        file = open(disk, "rb")
+        try:
+            host.lock(file)
+        except OSError:
+            file.close()
+            raise MachineError(f"{disk.stem} is in use by another program.") from None
+        return file
+
+    def _release(self) -> None:
+        held, self.held = self.held, None
+        if held:
+            held.close()
 
     @property
     def text(self) -> str:
@@ -104,10 +125,12 @@ class Machine:
             cmd = command(qemu, mode, memory_mb, name, network=network)
             self.output = Output()
             log = self._open_log()
+            self.held = self._hold(disk)
             self.process = host.spawn(cmd, self.home)
         except disks.DiskError as error:
             raise MachineError(str(error)) from error
         except OSError as error:
+            self._release()
             raise MachineError(f"QEMU could not be started: {disks.explain(error)}") from error
         self.stopping, self.started = False, time.monotonic()
         self.mode, self.memory_mb, self.disk, self.network = mode, memory_mb, disk.stem if disk else None, network
@@ -138,6 +161,7 @@ class Machine:
         if log:
             log.close()
         process.wait()
+        self._release()
 
     # ---- typing ----
     def _type(self, data: bytes) -> None:

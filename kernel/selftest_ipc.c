@@ -70,6 +70,9 @@ static void test_kernel_pipe(void) {
     e[1].ops->release(e[1].obj);
     selftest_check(ok && pmm_free_count() == before, "pipes: references are counted and the page is given back once");
 }
+static int pasted;                          /* characters still to come; the last one ends the line, unless there is none */
+static bool endless;
+static int paste(void) { return pasted ? --pasted || endless ? 'q' : '\r' : -1; }
 static void test_input(void) {
     char buf[8];
     type("ab\bcd\x7f\x7f\x7f\x7f\x7fok\x01\r");
@@ -83,10 +86,22 @@ static void test_input(void) {
     type("abcdef\r");
     ok = console_ops.read(NULL, buf, 4) == 4 && buf[3] == 'd';
     selftest_check(ok && line_is("ef\n"), "input: a short read leaves the rest of the line");
-    for (int i = 0; i < 1000; i++) input_push('q');     /* far more than fits; no line end gets in */
+    int reader = proc_spawn("ipctest", "read-console", 0);
+    proc_foreground((uint64_t)reader);
+    pasted = 301;
+    input_poll(paste);                                  /* faster than the program reads, and more than fits */
+    ok = finish(reader) == 1;                           /* it got the end of the line */
+    if (!ok) proc_kill((uint64_t)reader, 0);
+    proc_foreground(0);
+    selftest_check(ok, "input: pasted text is not cut while a program reads it");
+    uint64_t start = ticks();
+    pasted = 1000;
+    endless = true;
+    input_poll(paste);                                  /* far more than fits, nobody reads, and no line end */
+    selftest_check(ticks() - start < 100, "input: text that nobody reads does not hold up what comes after it");
     char line[20];
     /* The queue is full of q. Take it with a small limit, then finish the line. */
-    int reader = proc_spawn("ipctest", "read-console", 0);
+    reader = proc_spawn("ipctest", "read-console", 0);
     proc_foreground((uint64_t)reader);
     for (int i = 0; i < 200 && !proc_finished((uint64_t)reader); i++) { type("\r"); thread_sleep(1); }
     ok = finish(reader) == 1;                           /* a long line, not "hello" */

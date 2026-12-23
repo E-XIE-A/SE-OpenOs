@@ -1,6 +1,7 @@
 """Windows and programs, driven like a person would: real key presses and pointer moves through QEMU,
 checked by reading the pixels. For run_kernel_qemu.py."""
 from __future__ import annotations
+import struct
 import sys
 import time
 from pathlib import Path
@@ -16,8 +17,17 @@ import sefs  # noqa: E402
 DEVICES = [*screen_qemu.DEVICES, "-device", "virtio-tablet-device"]
 MOUSE = [*screen_qemu.DEVICES, "-device", "virtio-mouse-device"]
 RAISED, STEEL, EDGE_ON = 0x171B1F, 0x7FA6C2, 0x3B434A          # as in app_screen.c and app_note.c
-CLOCK, MONITOR = ROOT / "kernel" / "apps" / "clock", ROOT / "kernel" / "user" / "app_monitor.elf"
 UPTIME = ROOT / "kernel" / "bin" / "uptime"
+CLOCK = ROOT / "kernel" / "apps" / "clock"
+
+
+def built_in(words: bytes) -> bytes:
+    """The program in kernel.elf that contains these words. It is not a file of its own unless the kernel was built here."""
+    kernel = (ROOT / "kernel" / "kernel.elf").read_bytes()
+    start = kernel.rfind(b"\x7fELF", 0, kernel.index(words))
+    sections, = struct.unpack_from("<Q", kernel, start + 0x28)          # the table of sections comes last
+    size, count = struct.unpack_from("<HH", kernel, start + 0x3A)
+    return kernel[start:start + sections + size * count]
 INK = {"accent": T["C_ACCENT"], "bright": T["C_BRIGHT"], "text": T["C_TEXT"], "dim": T["C_DIM"], "alert": T["C_ALERT"], "steel": STEEL}
 GROUND = {"desk": T["C_DESK"], "panel": T["C_PANEL"], "raised": RAISED, "chosen": T["C_EDGE"]}
 
@@ -218,7 +228,7 @@ def scenarios(clean: list[str], fault: list[str]) -> list[dict]:
             move(1100, 700), pointer_at(1100, 700), shows(r"(?m)^openos>$"),
             *click(340, 20), *click(260 + 652 - 5 - 14, 260), tabs("1 console"), shows("no programs running", "side"),
             # With everything hidden the desktop says how to go on.
-            combo("alt", "m"), text((360, 412), "Alt+Space opens the launcher.", "dim", "desk"), combo("alt", "spc"), ("see", launcher_open),
+            combo("alt", "m"), text((256, 412), "Alt+Space, or a click on SE OpenOS, opens the launcher.", "dim", "desk"), *click(40, 20), ("see", launcher_open),
             combo("alt", "spc"), tabs("1 console"), combo("alt", "1"), ("keys", "off\n")],
             want=[r"\[ok\] pointer: tablet", "Shutting down"]),
         app("app-mouse", [
@@ -263,7 +273,7 @@ def scenarios(clean: list[str], fault: list[str]) -> list[dict]:
         app("app-impostor", [
             ("keys", "run /apps/monitor\n"), ("wait", "/apps/monitor: not from this build"), ("keys", "run-unsigned /apps/monitor\n"), ("wait", "status 1"), tabs("1 console"),
             *launch("/apps/monitor"), text((964 + 14, 776 - 4 - 80 + 28), "Not from this build, so not", "text", "raised"), ("keys", "off\n")],
-            files=[("/apps/monitor", MONITOR.read_bytes() if MONITOR.is_file() else b"missing")]),
+            files=[("/apps/monitor", built_in(b"It could not be stopped."))]),
         # Text programs get a terminal, where the shell starts them. A name that means more to the shell is not typed.
         app("app-text-program", [
             *launch("zz"), tabs("1 console 2 terminal"), text(at(1, 14, 10), "That file name has unusual characters"), text(at(1, 14, 46), "sh>", "accent"),

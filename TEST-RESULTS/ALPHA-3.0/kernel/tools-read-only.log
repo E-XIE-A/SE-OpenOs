@@ -1,0 +1,46 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32532 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 1024 KiB, 552 KiB free, read-only
+
+Type 'help' for commands.
+openos> mem
+total 524288 KiB, free 520064 KiB, page size 16 KiB
+openos> run sh
+SE OpenOS shell. Type 'help'.
+sh> mkdir /x
+mkdir: /x: damaged or read-only disk, or no disk
+sh: mkdir: status 1
+sh> echo a > /x
+sh: /x: damaged or read-only disk, or no disk
+sh> cp /note /x
+cp: /note: damaged or read-only disk, or no disk
+sh: cp: status 1
+sh> rm /note
+rm: /note: damaged or read-only disk, or no disk
+sh: rm: status 1
+sh> mv /note /x
+mv: /note: damaged or read-only disk, or no disk
+sh: mv: status 1
+sh> cat /note
+text
+sh> edit /note
+/note: 1 lines. h for help.
+* d 1
+* w
+edit: /note: damaged or read-only disk, or no disk
+NOT saved.
+* q!
+sh> exit 0
+Finished with status 0.
+openos> ps
+PID   PARENT  NAME        STATE     MEM KiB  CPU ms  SYSCALLS
+openos> mem
+total 524288 KiB, free 520064 KiB, page size 16 KiB
+openos> off
+Shutting down.
