@@ -18,11 +18,13 @@ NEW = [("apps", True, 4096), ("bin", True, 4096), ("home", True, 4096)]         
 USED = sorted([*NEW, ("audit", True, 4096)])              # and after the first start: the kernel keeps its audit log there
 from app import checks, disks, host, machine  # noqa: E402
 import manifest  # noqa: E402  (tools/, put on the path by app.checks)
+import sign  # noqa: E402
 
 QEMU = checks.find_qemu()
 needs_qemu = pytest.mark.skipif(not QEMU, reason="QEMU is not installed")
 linux = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux only")
 ODD = "José's dïsks, 中文 (1)"
+PRIVATE = sign.KEY_HEADER + "\n" + "0" * 64 + "\n"         # looks like a key; no real one is ever in the project
 
 
 @pytest.fixture
@@ -106,12 +108,30 @@ def release(tmp_path_factory):
     tree = base / "tree"
     shutil.copytree(ROOT, tree, ignore=shutil.ignore_patterns(".git", "TEST-RESULTS", "__pycache__", ".pytest_cache", "*.img"))
     (tree / manifest.NAME).write_text("left over from an older release")
+    for name in ("keys/developer.key", "keys/notes.txt", "kernel/second.key"):          # private: must not go into the ZIP
+        (tree / name).parent.mkdir(exist_ok=True)
+        (tree / name).write_text(PRIVATE)
     result = subprocess.run([sys.executable, str(tree / "release-build.py")], capture_output=True, text=True, timeout=120)
     assert result.returncode == 0, result.stdout + result.stderr
     with zipfile.ZipFile(next(base.glob("SE-OpenOS-Engineering-Lab-*.zip"))) as z:
         assert len(z.namelist()) == len(set(z.namelist()))
         z.extractall(base / ODD)
     return next((base / ODD).iterdir())
+
+
+def test_a_release_holds_no_private_key_and_trusts_none(release):
+    assert not (release / "keys").exists() and not list(release.rglob("*.key"))
+    tree = release.parents[1] / "tree"
+
+    def refused():
+        result = subprocess.run([sys.executable, str(tree / "release-build.py")], capture_output=True, text=True, timeout=120)
+        return result.returncode and result.stdout + result.stderr
+    (tree / "notes.txt").write_text(PRIVATE)
+    assert "notes.txt holds a private key" in refused()
+    (tree / "notes.txt").unlink()
+    kernel = tree / manifest.KERNEL
+    kernel.write_bytes(kernel.read_bytes().replace(b"trusted key: []", b"trusted key: [" + b"ab" * 32 + b"]"))
+    assert "trusts a signing key" in refused()
 
 
 def test_release_zip_holds_a_correct_checksum_list(release):

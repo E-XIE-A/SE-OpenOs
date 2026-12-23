@@ -10,10 +10,13 @@
 #endif
 _Static_assert(sizeof PERM_TRUSTED_KEY == 1 || sizeof PERM_TRUSTED_KEY == 65, "PERM_TRUSTED_KEY must be 64 hexadecimal digits");
 
+/* release-build.py looks for this text in kernel.elf, because a release must not trust anybody's key. */
+#define KEY_LABEL "trusted key: ["
+__attribute__((used)) static const char key_text[] = KEY_LABEL PERM_TRUSTED_KEY "]";
 static const uint8_t *trusted_key(void) {   /* NULL: trust nobody */
-    static const char text[] = PERM_TRUSTED_KEY;
     static uint8_t key[32];
-    if (sizeof text != 65) return NULL;
+    const char *text = key_text + sizeof KEY_LABEL - 1;
+    if (sizeof PERM_TRUSTED_KEY != 65) return NULL;
     for (int i = 0; i < 64; i++) {
         char c = text[i];
         int v = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;

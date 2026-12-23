@@ -91,7 +91,7 @@ What each program may do, and how to run signed programs from the disk: [permiss
 
 ## Programs on the disk
 
-A new `disk.img` has these in `/bin`: `ls cp mv rm mkdir head tail grep sort uniq find hexdump date uptime calc edit`, the games `lantern` and `lamps`, and `tooltest`, which checks the library. `/apps` has `clock`, an example with a window. A wrong option prints how to use a program. For an older disk: `python3 tools/sefs.py putdir disk.img kernel/bin /bin`, and the same with `kernel/apps /apps`.
+A new `disk.img` has these in `/bin`: `ls cp mv rm mkdir head tail grep sort uniq find hexdump date uptime calc edit`, the games `lantern` and `lamps`, and `tooltest`, which checks the library. `/apps` has `clock`, an example with a window. A wrong option prints how to use a program. The kernel starts them only if they come from the same build. `--interactive`, `--screen` and the Windows app therefore replace those on an older disk before each start; your own files stay.
 
 `date` prints UTC from the clock of the QEMU board; there are no time zones. `sort`, `tail` and `edit` hold text in memory, and a process has 4 MiB. If memory is short they say so and change nothing. `cp` and `edit` write a new file and then rename it; if they are killed in between, a file named `.new-` and a number stays behind.
 
@@ -99,7 +99,7 @@ To write your own, see [the developer kit](../sdk/README.md). Tests: `python3 -m
 
 ## Files
 
-`--interactive` creates a 16 MB disk, `disk.img`, in the project folder and keeps it between runs. The kernel also works without one (`--no-disk`).
+`--interactive` creates a 16 MB disk, `disk.img`, in the project folder and keeps it between runs. The kernel also works without one (`--no-disk`), and without a network (`--no-net`).
 
 ```
 mkdir /home
