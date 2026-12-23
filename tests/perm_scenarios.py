@@ -117,13 +117,13 @@ def audit_records(image) -> tuple:
     return problems, records
 
 
-def audit_holds(*texts, continues=0):
+def audit_holds(*texts, continues=0, first=True):
     def after(path):
         image = sefs.Image.load(path)
         problems, records = audit_records(image)
         problems += [f"disk: {p}" for part in image.check() for p in part]
         problems += [f"audit: no record with {t!r}" for t in texts if not any(t in r[3] for r in records)]
-        if records and records[0][0] != 1:
+        if first and records and records[0][0] != 1:
             problems.append("audit: it does not begin at record 1")
         if sum(r[1] == 1 for r in records) < continues:
             problems.append("audit: the second start did not continue the chain")
@@ -180,12 +180,17 @@ def blocked(path):
     image.save(path)
 
 
-def blank(path):
-    sefs.Image.create(1 << 20).save(path)
+def storage(size_mb):
+    return lambda path: sefs.Image.create(size_mb << 20).save(path)
+
+
+blank = storage(1)
 
 
 def scenarios(scenario, suite, forbid):
     out = [
+        scenario("perm-quick", "test=perm", disk=storage(3), after=audit_holds(first=False), want=["PERM-TEST: passed", "audit: the log goes on after that"], forbid=forbid + ["SKIP"]),
+        scenario("perm-quick-no-disk", "test=perm", "128M", 1, want=["PERM-TEST: passed", "SKIP: permission tests for files"], forbid=forbid),
         scenario("perm-selftest-rng", "test=all", cpus=1, extra=RNG, want=suite + ["random numbers: seeded by the entropy device"], forbid=forbid + ["WEAK"]),
         scenario("perm-stack-guard", "test=smash", want=["KERNEL PANIC: a stack buffer was overrun in thread 'main'"], forbid=["KERNEL FAULT"]),
         scenario("perm-console", forbid=forbid,
@@ -210,7 +215,7 @@ def scenarios(scenario, suite, forbid):
         scenario("perm-audit-blocked", disk=blocked, forbid=forbid, send=["run probe null", "audit verify", "write /x fine", "cat /x", "off"],
                  want=["audit: the log cannot be written to the disk", "Memory: complete and unchanged", r"\nfine\n"]),
     ] + [cut(scenario, n, forbid) for n in CUTS]
-    persist = out[3]
+    persist = next(s for s in out if s["name"] == "perm-audit-persist")
     persist["after"] = with_hash(persist["then"])
     if not shutil.which("make") or not shutil.which("clang"):
         print("SKIP: the signed-program scenarios need make and clang", file=sys.stderr)

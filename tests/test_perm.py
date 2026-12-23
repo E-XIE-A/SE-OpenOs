@@ -220,6 +220,10 @@ def test_wrong_manifests_are_refused_even_with_a_good_signature(harness, keys, t
         changed = bytearray(good)
         changed[at + offset:at + offset + len(value)] = value
         assert kernel(bytes(changed)) == "bad-footer - 0 0 0 0", what
+    full = PROGRAM + sign.footer(PROGRAM, public, "name", 1, paths=[(p, 1) for p in ("/a", "/b", "/c", "/d")])
+    assert kernel(full).startswith("signed name 1")
+    for count in (5, 2**31, 2**32 - 1):                 # more than fit, with every place filled
+        assert kernel(full[:at + 28] + struct.pack("<I", count) + full[at + 32:]) == "bad-footer - 0 0 0 0", count
     assert kernel(sign.footer(b"", public, "name", 0)) == "bad-footer - 0 0 0 0"        # no program at all
 
 

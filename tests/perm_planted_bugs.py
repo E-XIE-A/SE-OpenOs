@@ -1,7 +1,7 @@
 """Planted bugs for permissions, signing, the audit log and random numbers. Used by kernel_planted_bugs.py.
 The last item says which test must notice: a scenario of run_kernel_qemu.py, or HOST_PERM for tests/test_perm.py."""
 HOST_PERM = "host-perm"
-RAM, DISK = "selftest-512M", "selftest-disk"
+RAM = DISK = "perm-quick"                 # the tests in selftest_perm.c, with a disk
 CONSOLE = "if (handle->ops == &console_ops && !perm_check"
 BUGS = [
     # sets and paths
@@ -30,7 +30,7 @@ BUGS = [
     ("console input needs no permission", "proc.c", "!handle->ops->read) return E_BADH;\n    " + CONSOLE, "!handle->ops->read) return E_BADH;\n    if (0 && !perm_check", RAM),
     ("children get everything", "proc.c", "self ? self->perms.children : *perm_full();", "*perm_full();", RAM),
     ("limit for children ignored", "proc.c", "self ? self->perms.children :", "self ? self->perms.own :", RAM),
-    ("limit of the program ignored", "proc.c", "    if (limit) perm_intersect(&p->perms.own, limit);\n", "", RAM),
+    ("limit of the program ignored", "proc.c", "    if (limit) perm_intersect(", "    if (0 && limit) perm_intersect(", RAM),
     ("dropped permissions come back", "perm.c", "if (who == PERM_DROP_OWN) perm_intersect(&s->own, &limit);", "if (who == PERM_DROP_OWN) s->own.bits = limit.bits;", RAM),
     ("children keep what the parent dropped", "perm.c", "    perm_intersect(&s->children, &limit);\n", "    if (who) perm_intersect(&s->children, &limit);\n", RAM),
     ("unknown permission bits accepted", "perm.c", "(keep & ~(uint64_t)PERM_ALL) || who", "who", RAM),
@@ -51,7 +51,7 @@ BUGS = [
      "if (u.free_blocks < d->blocks) trees[i].blocks += d->blocks - u.free_blocks;", DISK),
     ("deleting other files adds room", "perm.c", "static uint64_t minus(uint64_t a, uint64_t b) { return a > b ? a - b : 0; }",
      "static uint64_t minus(uint64_t a, uint64_t b) { return a > b || a < 1000 ? a - b : 0; }", DISK),
-    ("limit does not follow a handle", "file.c", "perm_disk_begin(&quota, f->disk_kib);     /*", "perm_disk_begin(&quota, perm_disk_limit());     /*", DISK),
+    ("limit does not follow a handle", "file.c", "perm_disk_begin(&quota, f->disk_kib);     /*", "perm_disk_begin(&quota, perm_disk_limit());     /*", "selftest-disk"),
     ("open files not limited", "perm.c", "if (in_tree < (int)least(process_perms(p)->own.open_files, 1u << 20)) return true;", "(void)in_tree; if (1) return true;", DISK),
     ("open files counted for everybody", "file.c", "perm_file_room(files_open_by(tree),", "perm_file_room(0 * files_open_by(tree),", DISK),
     ("limits not recorded", "perm.c", "if (hit && d->limited)", "if (0 && hit)", DISK),
@@ -73,7 +73,7 @@ BUGS = [
     ("bad paths in a manifest", "perm_sign.c", " || !fs_path_ok(w->path[i].path)", "", HOST_PERM),
     ("path right without its permission", "perm_sign.c", " || (rights & ~w->bits)", "", HOST_PERM),
     ("refused file leaves a manifest", "perm_sign.c", "    struct perm_manifest m;\n    memset(&m, 0, sizeof m);", "    struct perm_manifest m;\n    memset(&m, 0, sizeof m);\n    out->wants.bits = PERM_ALL;", HOST_PERM),
-    ("unsigned programs start like signed ones", "perm_exec.c", "if (rc == E_NOSIG && unsigned_too) rc = 0;", "if (rc == E_NOSIG) rc = 0;", "perm-signed"),
+    ("unsigned programs start like signed ones", "perm_exec.c", "if (rc == E_NOSIG && unsigned_too) rc = 0;", "if (rc == E_NOSIG && (unsigned_too || 1)) rc = 0;", "perm-signed"),
     ("forged programs count as unsigned", "perm_exec.c", "    return E_BADSIG;\n", "    return E_NOSIG;\n", "perm-signed"),
     ("unsigned programs get everything", "perm_exec.c", "out->wants = *perm_minimal();", "out->wants = *perm_full();", "perm-signed"),
     ("manifest ignored", "perm_exec.c", "~0UL, ~0UL, &m.wants);", "~0UL, ~0UL, NULL);", "perm-signed"),

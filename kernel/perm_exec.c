@@ -181,6 +181,11 @@ static void audit_work(int64_t cut) {
     perm_audit_flush();
     kprintf("AUDIT-WORK: done, %lu sectors\n", blk_written - start);
 }
+static int failures;
+static void report(bool ok, const char *name) {
+    kprintf("%s: %s\n", ok ? "PASS" : "FAIL", name);
+    failures += !ok;
+}
 bool perm_boot_test(const char *mode) {
     static const char cut[] = "test=audit-cut-";
     size_t i = 0;
@@ -188,6 +193,12 @@ bool perm_boot_test(const char *mode) {
     if (streq(mode, "test=smash")) {
         volatile size_t size = 48;
         overrun(&size);
+        return true;
+    }
+    if (streq(mode, "test=perm")) {        /* only the tests in selftest_perm.c: seconds in place of a minute */
+        selftest_perm(report);
+        perm_audit_flush();
+        kprintf("PERM-TEST: %s\n", failures ? "failed" : "passed");
         return true;
     }
     if (streq(mode, "test=audit-check")) {
