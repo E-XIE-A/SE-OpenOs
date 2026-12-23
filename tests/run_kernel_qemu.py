@@ -295,6 +295,8 @@ def main() -> int:
         print(f"{'PASS' if result['passed'] else 'FAIL'}: {s['name']} ({result['seconds']}s)", flush=True)
         for problem in result["problems"]:
             print(f"      {problem}")
+        if not result["passed"]:                    # GitHub shows only this output
+            print("      the last lines of its console:", *(line[:140] for line in text.splitlines()[-12:]), sep="\n      | ")
     good = sum(r["passed"] for r in results)
     qemu_version = subprocess.run([qemu, "--version"], capture_output=True, text=True).stdout.splitlines()[0]
     (opts.output / "summary.json").write_text(json.dumps(

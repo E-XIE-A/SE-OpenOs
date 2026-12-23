@@ -166,19 +166,19 @@ static void test_keyboard(void (*check)(bool, const char *)) {
 
     static struct kbd_used used;
     uint16_t seen = 0xffff;                 /* counters wrap around */
-    uint32_t mine = ~0u;
+    uint64_t mine = ~0ull;
     used.idx = 0xffff;
     ok = kbd_take(&used, &seen, &mine) == -1;
     used.ring[0xffff % KBD_QUEUE].id = 5;
     used.ring[0xffff % KBD_QUEUE].len = 8;
     used.idx = 0;
-    ok = ok && kbd_take(&used, &seen, &mine) == 5 && seen == 0 && mine == ~(1u << 5);
-    static const uint32_t bad[][2] = { { 5, 8 } /* not lent out */, { KBD_QUEUE, 8 }, { 0xffffffff, 8 }, { 37, 8 }, { 6, 7 }, { 6, 0xffffffff } };
+    ok = ok && kbd_take(&used, &seen, &mine) == 5 && seen == 0 && mine == ~(1ull << 5);
+    static const uint32_t bad[][2] = { { 5, 8 } /* not lent out */, { KBD_QUEUE, 8 }, { 0xffffffff, 8 }, { KBD_QUEUE + 5, 8 }, { 6, 7 }, { 6, 0xffffffff } };
     for (unsigned i = 0; i < sizeof bad / sizeof *bad; i++) {
         used.ring[0].id = bad[i][0];
         used.ring[0].len = bad[i][1];
         used.idx = 1;
-        ok = ok && kbd_take(&used, &seen, &mine) == -2 && seen == 0 && mine == ~(1u << 5);
+        ok = ok && kbd_take(&used, &seen, &mine) == -2 && seen == 0 && mine == ~(1ull << 5);
     }
     used.ring[0].id = 6;
     used.ring[0].len = 8;

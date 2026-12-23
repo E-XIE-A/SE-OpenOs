@@ -1,6 +1,7 @@
 """Windows and programs, driven like a person would: real key presses and pointer moves through QEMU,
 checked by reading the pixels. For run_kernel_qemu.py."""
 from __future__ import annotations
+import struct
 import sys
 import time
 from pathlib import Path
@@ -17,7 +18,16 @@ DEVICES = [*screen_qemu.DEVICES, "-device", "virtio-tablet-device"]
 MOUSE = [*screen_qemu.DEVICES, "-device", "virtio-mouse-device"]
 RAISED, STEEL, EDGE_ON = 0x171B1F, 0x7FA6C2, 0x3B434A          # as in app_screen.c and app_note.c
 UPTIME = ROOT / "kernel" / "bin" / "uptime"
-CLOCK, MONITOR = ROOT / "kernel" / "apps" / "clock", ROOT / "kernel" / "user" / "app_monitor.elf"
+CLOCK = ROOT / "kernel" / "apps" / "clock"
+
+
+def built_in(words: bytes) -> bytes:
+    """The program in kernel.elf that contains these words. It is not a file of its own unless the kernel was built here."""
+    kernel = (ROOT / "kernel" / "kernel.elf").read_bytes()
+    start = kernel.rfind(b"\x7fELF", 0, kernel.index(words))
+    sections, = struct.unpack_from("<Q", kernel, start + 0x28)          # the table of sections comes last
+    size, count = struct.unpack_from("<HH", kernel, start + 0x3A)
+    return kernel[start:start + sections + size * count]
 INK = {"accent": T["C_ACCENT"], "bright": T["C_BRIGHT"], "text": T["C_TEXT"], "dim": T["C_DIM"], "alert": T["C_ALERT"], "steel": STEEL}
 GROUND = {"desk": T["C_DESK"], "panel": T["C_PANEL"], "raised": RAISED, "chosen": T["C_EDGE"]}
 
@@ -257,7 +267,7 @@ def scenarios(clean: list[str], fault: list[str]) -> list[dict]:
             ("keys", "run spin &\n"), ("wait", "Started as pid 1"), ("keys", "run /apps/monitor\n"), tabs("1 console 2 monitor"), text(at(1, 76, 54), "spin", "bright", "chosen"),
             ("keys", "\t\n"), ("keys", "\t\n"), text(at(1, 20, 368), "It could not be stopped.", "dim"), combo("alt", "w"),
             ("wait", "status 0"), ("keys", "off\n")],
-            files=[("/apps/monitor", MONITOR.read_bytes() if MONITOR.is_file() else b"missing")]),
+            files=[("/apps/monitor", built_in(b"It could not be stopped."))]),
         app("app-messages", [
             ("keys", "run apptest die\n"), ("wait", "Stopped by a fault"), text((964 + 14, 776 - 4 - 80 + 28), "apptest stopped because of a", "text", "raised"),
             text((964 + 14, 776 - 4 - 80 + 46), "fault.", "text", "raised"), pixel(1100, 700, RAISED), combo("alt", "n"), tabs("1 console 2 notices"),
