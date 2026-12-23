@@ -17,20 +17,21 @@ RULES = [
     ("desktop: ", "µs", 1.5, 3.0, 50000),               # with a real disk, whose answers come in host time
     ("size: pages_total", "pages", 1.0, None, 1),
     ("size: pages_used", "pages", 1.1, 2.0, 16),
-    ("size: ", "", 1.1, 2.0, 1024),
+    ("size: kernel_kib", "KiB", 1.1, 2.0, 64),
+    ("size: ", "bytes", 1.1, 2.0, 65536),
     ("wall: ", "s", 3.0, None, 1.0),
 ]
 
 
 def compare(old: dict, new: dict) -> list[dict]:
-    """Verdict for each number: same, better, note or fail."""
+    """Verdict for each number: same, better, note, fail or new."""
     changes = []
     grown = new.get("count: self-tests", 0) != old.get("count: self-tests", 0)
     for name, value in new.items():
         before = old.get(name)
         if before is None or name.startswith("count: "):
             if before != value:
-                changes.append(dict(name=name, old=before, new=value, verdict="note", text="new" if before is None else "changed"))
+                changes.append(dict(name=name, old=before, new=value, verdict="new" if before is None else "note", text="" if before is None else "changed"))
             continue
         _, _, warn, fail, floor = next(rule for rule in RULES if name.startswith(rule[0]))
         ratio = value / before if before else (1.0 if value == before else float("inf"))
@@ -42,7 +43,7 @@ def compare(old: dict, new: dict) -> list[dict]:
             verdict = "fail" if fail and ratio > fail else "note"
         text = f"{ratio - 1:+.1%}" if before else "from nothing"
         if name == "time: selftest" and grown and verdict == "fail":
-            verdict, text = "note", text + ", but the number of self-tests changed"
+            verdict, text = "note", text + ", other self-tests"
         changes.append(dict(name=name, old=before, new=value, verdict=verdict, text=text))
     for name in old.keys() - new.keys():
         changes.append(dict(name=name, old=old[name], new=None, verdict="note", text="no longer measured"))
@@ -108,7 +109,7 @@ def html(r: dict) -> str:
             unit = next((rule[1] for rule in RULES if name.startswith(rule[0])), "")
             verdict = c.get("verdict", "")
             limit = next((f"{rule[3]:g}×" if rule[3] else "–" for rule in RULES if name.startswith(rule[0])), "–")
-            label = {"fail": "worse", "note": "look", "better": "better", "same": "same"}.get(verdict, "")
+            label = {"fail": "worse", "note": "look", "better": "better", "same": "same", "new": "new"}.get(verdict, "")
             rows += f'<tr><td>{e(name.replace("_", " "))}</td><td class="n bright">{number(value)} <span class="dim">{e(unit)}</span></td>' \
                     f'<td class="n">{number(c.get("old"))}</td><td class="n">{e(c.get("text", ""))}</td>' \
                     f'<td class="{"fail" if verdict == "fail" else "note" if verdict == "note" else "dim"}">{label}</td><td class="n dim">{limit}</td></tr>'

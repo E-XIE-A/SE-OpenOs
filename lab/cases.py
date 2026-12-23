@@ -258,7 +258,7 @@ def stress(lab: Lab, seed: int, steps: int = 200, mode: str = "stress", during=N
     text = lab.guest(f"test=lab-{mode}-{seed}-{steps}", 120 + steps * 6, during, **options)
     counts = re.search(r"LAB-COUNT: (.*)", text)
     need(text, "LAB-RESULT: PASS", "LAB-COUNT: started [1-9]", *(["user [1-9]", "windows [1-9]"] if windows else []))
-    lab.result.details += f"; {counts[1]}"
+    lab.result.details += "; " + re.sub(r", (from disk|user|windows) 0\b", "", counts[1])
     if steps >= 80 and re.search(r"clean 0,", counts[1]):
         lab.result.problems.append("no program finished its work, so this proves nothing")
     if has_disk:
@@ -318,7 +318,7 @@ def desktop(lab: Lab, seed: int, seconds: int = 15) -> None:
         text = m.finish(400)
     counts = re.search(r"LAB-COUNT: (.*)", text)
     need(text, "LAB-RESULT: PASS", "LAB-COUNT: started [1-9]")
-    lab.result.details = f"{user.acts} acts in {seconds} s, {options['ram']} MB, {len(more)} more programs; {counts[1]}"
+    lab.result.details = f"{user.acts} acts in {seconds} s, {options['ram']} MB, {len(more)} more programs; " + re.sub(r", (shortages|user|windows) 0\b", "", counts[1])
     after_load(lab, path.read_bytes(), {}, True)
 
 

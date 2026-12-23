@@ -206,6 +206,7 @@ def test_thresholds():
     assert verdict("wall: seconds to the prompt", 30) == "note"     # a busy host never fails a run
     assert verdict("time: selftest", 9000000) == "fail"
     assert verdict("time: selftest", 9000000, **{"count: self-tests": 160}) == "note"
+    assert verdict("desktop: boot", 50000) == "new"
     assert [c["text"] for c in report.compare({"time: x": 1}, {})] == ["no longer measured"]
 
 

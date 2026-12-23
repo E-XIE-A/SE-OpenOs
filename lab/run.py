@@ -122,7 +122,7 @@ def main(argv=None) -> int:
     (out / "results.json").write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
     (out / "report.html").write_text(report.html(record), encoding="utf-8")
     for change in record["changes"]:
-        if change["verdict"] not in ("same", "better"):
+        if change["verdict"] in ("note", "fail"):
             print(f"{'WORSE' if change['verdict'] == 'fail' else 'note'}: {change['name']}: {change['old']} -> {change['new']} ({change['text']})")
     if skipped:
         print(f"NOT RUN, out of time: {' '.join(skipped)}")
