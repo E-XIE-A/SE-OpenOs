@@ -300,7 +300,47 @@ def test_no_private_key_and_no_trusted_key_in_the_project():
     names = names or [p for p in ROOT.rglob("*") if "keys" not in p.parts and p.suffix != ".key"]
     key_file = re.compile(re.escape(sign.KEY_HEADER.encode()) + rb"\s+[0-9a-f]{64}")
     assert [str(p) for p in names if p.is_file() and key_file.search(p.read_bytes())] == []
-    assert re.search(r"(?m)^PERM_TRUSTED_KEY \?=$", (ROOT / "kernel" / "Makefile").read_text())
+    assert re.search(r"(?m)^PERM_TRUSTED_KEY \?=$", (ROOT / "kernel" / "perm.mk").read_text())
+
+
+PROGRAMS = sorted(p for folder in ("bin", "apps") for p in (ROOT / "kernel" / folder).iterdir())
+
+
+def test_the_kernel_knows_the_programs_that_are_next_to_it():
+    """kernel.elf and the programs for the disk must come from one build, or the programs do not start."""
+    kernel = (ROOT / "kernel" / "kernel.elf").read_bytes()
+    assert len(PROGRAMS) >= 20 and [p.name for p in PROGRAMS if hashlib.sha256(p.read_bytes()).digest() not in kernel] == []
+
+
+def test_few_programs_hold_the_network_and_files_or_the_system():
+    """A program with both can send files away. Another one in this list should be a decision, not an accident."""
+    lines = re.findall(r'(?m)^P\((\w+),\s+([^"]+?),\s+"([^"]*)",\s+(.+?)\)', (ROOT / "kernel" / "perm_programs.h").read_text())
+    assert len(lines) > 40
+
+    def holding(*words):
+        return {name for name, holds, *_ in lines if set(words) & set(re.findall(r"\w+", holds))}
+    everything = {"launcher", "files", "terminal", "sh", "apptest", "probe", "permtest"}
+    assert holding("PERM_ALL", "HAND_ON") == everything
+    assert holding("NETWORK", "PERM_NETWORK") & holding("R", "W", "PERM_FILES", "PERM_FILES_READ") == {"serve"}
+    assert [line[2:] for line in lines if line[0] == "serve"] == [("/www", "R")]
+    assert holding("PERM_ALL", "PERM_SYSTEM") == {"launcher", "monitor", "probe", "permtest"}
+
+
+@pytest.mark.skipif(not shutil.which("clang"), reason="needs clang")
+def test_a_program_without_a_line_of_permissions_does_not_build(tmp_path):
+    shutil.copy(ROOT / "kernel" / "perm.c", tmp_path)       # so that it finds the list made here first
+    (tmp_path / "newtool").write_bytes(b"a new program")
+    (tmp_path / "Big").write_bytes(b"a name that cannot be in the table")
+
+    def build(*more):
+        made = subprocess.run([sys.executable, str(ROOT / "tools" / "known_programs.py"), str(tmp_path / "perm_known.h"), *map(str, PROGRAMS), *map(str, more)],
+                              capture_output=True, text=True)
+        assert not more or more[0].name != "Big" or "needs a name of its own" in made.stderr
+        return made.returncode or subprocess.run(["clang", "--target=aarch64-none-elf", "-std=gnu11", "-ffreestanding", "-fsyntax-only", "-mgeneral-regs-only",
+                                                  '-DOPENOS_VERSION="x"', "-I", str(ROOT / "kernel"), str(tmp_path / "perm.c")], capture_output=True, text=True).stderr
+    assert build() == ""
+    assert "undeclared identifier 'line_newtool'" in build(tmp_path / "newtool")
+    assert build(tmp_path / "Big") == 1 and build(PROGRAMS[0]) == 1         # and no program twice
 
 
 @pytest.mark.skipif(not shutil.which("clang") or not shutil.which("make"), reason="needs clang and make")

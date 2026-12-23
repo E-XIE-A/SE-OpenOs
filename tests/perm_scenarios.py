@@ -233,6 +233,12 @@ def scenarios(scenario, suite, forbid):
                        r"run /home/ls /home/a\nls\nFinished with status 0", r"run /home/dir /home\n/home/dir: not from this build, and not signed\. 'run-unsigned'", r"run-unsigned /home/dir /home\n.*/home: not allowed\nFinished with status 1",
                        *[f"sh: /home/{d}/ls: not from this build, and not signed" for d in "abcd"], "sh: /home/dir: not from this build", "cp: /bin/ls: not allowed", "mv: .*not allowed", "rm: /bin/ls: not allowed", "sh: /bin/ls: not allowed",
                        "mkdir: /apps/x: not allowed", "cp: /bin/new: not allowed", r"SIGNATURE +refused: ls: not from this build", r"program +from disk: dir, pid \d+, permissions 0x8"]),
+        # Files, the network and the shell together. The web server sees /www only, whatever its visitors ask for.
+        scenario("perm-files-and-network", disk=known_disk, forbid=forbid, after=programs_unchanged,
+                 send=["mkdir /www", "write /www/index.html a page from the disk", "write /secret mine", "run serve 8080 &", "run sh", "fetch http://127.0.0.1:8080/ > /home/page", "wc /home/page",
+                       "fetch http://127.0.0.1:8080/../secret", "fetch http://127.0.0.1:8080/ > /bin/ls", "fetch http://127.0.0.1:8080/ | grep -c page", "ping 127.0.0.1", "netstat", "/bin/ls /home/page", "exit 0", "audit", "off"],
+                 want=[r"\n1 5 21 /home/page\n", r"/\.\./secret\n(serve: .*\n)?404 Not Found\n", "sh: /bin/ls: not allowed", r"grep -c page\n(serve: .*\n)?1\n", r"\n1  \*:8080  .*listening", r"\n/home/page\n",
+                       "use +serve: uses network", "use +fetch: uses network", "use +ping: uses network", r"DENIED +sh: change /bin/ls"]),
         scenario("perm-audit-persist", disk=blank, forbid=forbid, send=["run probe null", "off"], want=["audit log: will be kept on the disk"],
                  then=scenario("reboot", forbid=forbid, after=audit_holds("address 0x8", "address 0xfffffff040200000", continues=2),
                                send=["run probe read-kernel", "audit verify", "ls /audit", "off"],

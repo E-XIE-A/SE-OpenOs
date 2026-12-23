@@ -229,7 +229,7 @@ def scenarios(clean: list[str], fault: list[str]) -> list[dict]:
             devices=MOUSE, want=[r"\[ok\] pointer: mouse", "Shutting down"], after=left_on_disk({"/etc/settings": b"accent=copper\nclock=uptime\npointer=5\n"})),
         app("app-settings", [
             title.keep(), *launch("settings"), text(at(1, 24, 24), "Accent colour", "bright"), ("keys", ["right", "right"]), ("keys", "\n"),
-            text(at(1, 24, 320), "Saved in /etc/settings.", "dim"), pixel(24, 13, STEEL), text((40, 349), "openos>", "steel"), ("keys", "\t\t\t\t"), ("keys", "\n"),
+            text(at(1, 24, 320), "Saved in /etc/settings.", "dim"), pixel(24, 13, STEEL), text((40, 403), "openos>", "steel"), ("keys", "\t\t\t\t"), ("keys", "\n"),
             shows(r"utc \d\d:\d\d$", "bar"), ("keys", ["right"]), ("keys", "\n"), shows(r"utc [ 1]\d:\d\d [ap]m$", "bar"),
             combo("alt", "w"), tabs("1 console"), pixel(24, 13, STEEL), *LAST],
             after=left_on_disk({"/etc/settings": b"accent=steel\nclock=12\npointer=3\n"})),
