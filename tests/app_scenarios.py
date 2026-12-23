@@ -258,10 +258,10 @@ def scenarios(clean: list[str], fault: list[str]) -> list[dict]:
         # Text programs get a terminal, where the shell starts them. A name that means more to the shell is not typed.
         app("app-text-program", [
             *launch("uptime"), tabs("1 console 2 terminal"), text(at(1, 14, 28), "sh>", "accent"), text(at(1, 14 + 4 * 8, 28), "/bin/uptime", "bright"), text(at(1, 14, 46), "up 0 days 00:00:"),
-            combo("alt", "w"), tabs("1 console"), *launch("rm"), tabs("1 console 2 terminal"), text(at(1, 14, 10), "That file name has unusual characters"), text(at(1, 14, 46), "sh>", "accent"),
+            combo("alt", "w"), tabs("1 console"), *launch("zz"), tabs("1 console 2 terminal"), text(at(1, 14, 10), "That file name has unusual characters"), text(at(1, 14, 46), "sh>", "accent"),
             ("pause", 0.5), nothing(at(1, 14 + 5 * 8, 46), 40),
             combo("alt", "w"), tabs("1 console"), ("keys", "off\n")],
-            files=[("/bin", None), ("/bin/uptime", UPTIME.read_bytes() if UPTIME.is_file() else b"missing"), ("/bin/x;rm -r home", b"\x7fELF")], after=left_on_disk({"/home/note": b"one\ntwo\n"})),
+            files=[("/bin", None), ("/bin/uptime", UPTIME.read_bytes() if UPTIME.is_file() else b"missing"), ("/bin/zz;rm -r home", b"\x7fELF")], after=left_on_disk({"/home/note": b"one\ntwo\n"})),
         app("app-messages", [
             ("keys", "run apptest die\n"), ("wait", "Stopped by a fault"), text((964 + 14, 776 - 4 - 80 + 28), "apptest stopped because of a", "text", "raised"),
             text((964 + 14, 776 - 4 - 80 + 46), "fault.", "text", "raised"), pixel(1100, 700, RAISED), combo("alt", "n"), tabs("1 console 2 notices"),
