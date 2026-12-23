@@ -57,7 +57,7 @@ def test_native_app_does_not_link_personal_data_frameworks_or_persist_state():
 def test_native_ci_uses_generic_ios_simulator_without_claiming_se2_emulation():
     workflow = read(".github/workflows/build-ios-app.yml")
     readme = read("README.md")
-    assert "runs-on: macos-26" in workflow
+    assert "macos-26" in workflow and "runs-on: ${{ matrix.os }}" in workflow
     assert "iPhone 16e" in workflow
     assert "not an iPhone SE 2/A13/iOS 16.5 emulator" in workflow
     assert "iPhone SE 2/A13/iOS 16.5 hardware emulator" in readme
