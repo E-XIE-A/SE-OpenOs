@@ -1,4 +1,4 @@
-SE OpenOS Mobile Interface — Alpha 2.5
+SE OpenOS Mobile Interface — Alpha 3.0
 Status: ready to host as a PWA inside existing iOS.
 Target profile: iPhone SE (2nd generation), iPhone12,8, A13 Bionic.
 This is not replacement firmware or a native SpringBoard replacement.

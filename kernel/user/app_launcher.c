@@ -1,0 +1,99 @@
+/* The launcher: type a few letters, press Enter. Programs on the disk are listed too: those with a
+ * window from /apps, and the commands from /bin, which open in a terminal. */
+#include "app.h"
+struct item { char name[PATH_MAX], what[48]; };
+#define MOST 80
+static struct item all[MOST];
+static int total, shown[MOST], count;
+static struct app a;
+static struct app_field field;
+static struct app_list list;
+
+static void add(const char *name, const char *what) {
+    if (total == MOST) return;
+    app_copy(all[total].name, name, sizeof all[0].name);
+    app_copy(all[total++].what, what, sizeof all[0].what);
+}
+static void add_folder(const char *folder, const char *what) {
+    struct dirent d;
+    int n = app_length(folder);
+    for (uint64_t i = 0; sys_list(folder, i, &d) == 1; i++) {
+        char path[PATH_MAX];
+        app_copy(path, folder, sizeof path);
+        path[n] = '/';
+        app_copy(path + n + 1, d.name, sizeof path - (size_t)n - 1);
+        if (d.type == FILE_REGULAR) add(path, what);
+    }
+}
+static bool contains(const char *in, const char *part) {
+    for (;; in++) {
+        int i = 0;
+        while (part[i] && (in[i] | 32) == (part[i] | 32)) i++;
+        if (!part[i]) return true;
+        if (!*in) return false;
+    }
+}
+static void filter(void) {
+    count = 0;
+    for (int pass = 0; pass < 2; pass++)    /* a match in the name comes before one in the description */
+        for (int i = 0; i < total; i++) {
+            bool named = contains(all[i].name, field.text);
+            if (pass ? !named && contains(all[i].what, field.text) : named) shown[count++] = i;
+        }
+    list = (struct app_list){0};
+}
+static void row(struct app *app, int i, struct rect r, uint32_t ink) {
+    const struct item *it = &all[shown[i]];
+    app_text_fit(app, r.x, r.y, 16, it->name, ink);
+    app_text_fit(app, r.x + 18 * FONT_W, r.y, r.w / FONT_W - 18, it->what, C_DIM);
+}
+/* The window goes first, so that the new one never has to share the screen with it. */
+static void start(const char *name) {
+    app_shut(&a);
+    int64_t pid = app_start(name, "");
+    if (pid >= 0) return;
+    struct app_str s = {0};
+    app_add(&s, app_reason(pid));
+    app_add(&s, " ");
+    app_add(&s, name);
+    s.s[APP_NOTE_MAX - 1] = '\0';
+    sys_app_notify(s.s);
+}
+int main(const char *arg, uint64_t leftovers) {
+    (void)arg; (void)leftovers;
+    add("terminal", "a shell in a window");
+    add("files", "browse, rename and delete files");
+    add("editor", "write and change text files");
+    add("monitor", "running programs, memory and cpu");
+    add("settings", "accent colour, clock, pointer speed");
+    add("notices", "messages from programs and the system");
+    add_folder("/apps", "from the disk");
+    add_folder("/bin", "a command, in a terminal");
+    if (!app_open(&a, "launcher", 520, 404, APP_CENTRED)) return 1;
+    app_field_set(&field, "");
+    filter();
+    while (app_next(&a, APP_FOREVER) && !a.closing) {
+        if (app_key_is(&a, APP_KEY_ESC, 0)) break;
+        if (a.focus == 0 && app_key_is(&a, APP_KEY_DOWN, 0) && list.selected < count - 1) list.selected++;
+        if (a.focus == 0 && app_key_is(&a, APP_KEY_UP, 0) && list.selected > 0) list.selected--;
+        if (app_field(&a, 16, 16, a.w - 32, &field, "Type to search, or the path of a program")) filter();
+        bool enter = field.enter;
+        struct rect r = { 8, 56, a.w - 16, 8 * 24 };
+        int opened = app_list(&a, r, &list, count, row);
+        bool path = field.text[0] == '/' && !count;
+        if (enter && count) opened = list.selected;
+        if (!count) app_text_fit(&a, 20, 60, 60, path ? "Enter runs this file." : "Nothing with that name.", C_DIM);
+        const char *chosen = opened >= 0 && opened < count ? all[shown[opened]].name : enter && path ? field.text : NULL;
+        if (chosen) { start(chosen); return 0; }
+        app_line(&a, 280);
+        static const char *const keys[][2] = {
+            { "Alt+Space, F1", "this window" }, { "Alt+Tab, F2", "next window" }, { "Alt+M, F3", "minimise" },
+            { "Alt+W, F4", "close" }, { "Alt+arrows", "move; with Shift, resize" }, { "Alt+N, F5", "notices" } };
+        for (int i = 0; i < 6; i++) {
+            app_text(&a, 20, 290 + i * APP_LINE, keys[i][0], C_TEXT);
+            app_text(&a, 20 + 18 * FONT_W, 290 + i * APP_LINE, keys[i][1], C_DIM);
+        }
+    }
+    app_shut(&a);
+    return 0;
+}

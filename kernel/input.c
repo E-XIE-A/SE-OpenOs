@@ -7,7 +7,8 @@
 #define CTRL_BACKSLASH 28
 #define LINE_SIZE 256u
 static char queue[256], line[LINE_SIZE];
-static size_t queue_start, queue_count;
+static size_t queue_start;
+static volatile size_t queue_count;
 static size_t length, taken;                /* of the line being typed or handed out */
 static bool complete;
 static char channel;
@@ -82,9 +83,20 @@ void input_line(char *buf, size_t size) {   /* kernel console: one line without 
     if ((size_t)n == size) n--;
     buf[n] = '\0';
 }
+/* Pasted text can arrive faster than a program reads it. When the queue is full, the rest waits in QEMU
+ * for up to 200 ms. If still nobody reads, it is dropped, because a Ctrl+C may be waiting behind it. */
+void input_poll(int (*next)(void)) {
+    static bool nobody_reads;
+    for (int c; (c = next()) >= 0;) {
+        if (queue_count < sizeof queue) nobody_reads = false;
+        for (int i = 0; i < 20 && !nobody_reads && queue_count == sizeof queue; i++) thread_sleep(1);
+        nobody_reads = queue_count == sizeof queue;
+        input_push((char)c);
+    }
+}
 static void serial_poller(void *arg) {
     (void)arg;
-    for (;; thread_sleep(1)) for (int c; (c = uart_getc()) >= 0;) input_push((char)c);
+    for (;; thread_sleep(1)) input_poll(uart_getc);
 }
 void input_init(void) {
     if (thread_create("input", serial_poller, NULL) < 0) panic("cannot start the input thread");

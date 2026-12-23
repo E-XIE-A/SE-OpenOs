@@ -1,14 +1,16 @@
-/* The screen: a status bar, the console, and a side panel with memory and running programs.
- * One kernel thread draws it, a few times a second at most, and only where something changed. */
-#include "screen.h"
+/* The desktop: a status bar and a side panel with memory and running programs, and the picture
+ * in the console window. app_window.c has the windows and app_screen.c puts them on top.
+ * One kernel thread draws it all, and only where something changed. */
+#include "app.h"
 #include "theme.h"
 
 #define FB_BYTES   ((uint64_t)SCREEN_W * SCREEN_H * 4)
 #define FB_PAGES   ((FB_BYTES + PAGE_MASK) / PAGE_SIZE)
+#define CONSOLE_PAGES (((uint64_t)(MAIN_W - 2) * (MAIN_H - TITLE_H - 2) * 4 + PAGE_MASK) / PAGE_SIZE)
 #define FRAME      2u                       /* ticks between looks at the keyboard and console */
 #define SAMPLE     TICK_HZ                  /* ticks between updates of the numbers */
 
-static struct surface front, back;          /* front is what the device shows */
+static struct surface front, back;          /* front is what the device shows, back the desktop under the windows */
 static struct dirty changes;
 static bool active, have_keys;
 static struct cell shown[TERM_ROWS * TERM_COLS];
@@ -65,10 +67,9 @@ static void draw_frame(void) {
     gfx_fill(&back, (struct rect){ 0, 0, SCREEN_W, SCREEN_H }, C_DESK);
     gfx_fill(&back, (struct rect){ 0, 0, SCREEN_W, BAR_H }, C_PANEL);
     gfx_fill(&back, (struct rect){ 0, BAR_H, SCREEN_W, 1 }, C_EDGE);
-    mark(&back, GAP, (BAR_H - 14) / 2, C_ACCENT);
+    mark(&back, GAP, (BAR_H - 14) / 2, app_look.colour);
     gfx_text(&back, GAP + 26, BAR_TEXT, "SE OpenOS", C_BRIGHT, 1);
     gfx_text(&back, GAP + 26 + 10 * FONT_W, BAR_TEXT, "alpha " OPENOS_VERSION, C_DIM, 1);
-    panel(&back, MAIN_X, MAIN_Y, MAIN_W, MAIN_H, C_EDGE, "console", C_DIM);
     panel(&back, SIDE_X, MEM_Y, SIDE_W, MEM_H, C_EDGE, "memory", C_DIM);
     panel(&back, SIDE_X, LIST_Y, SIDE_W, LIST_H, C_EDGE, "processes", C_DIM);
 }
@@ -172,9 +173,15 @@ static void draw_bar(void) {
     static struct text was[4];
     struct text now[4] = {0};
     uint64_t s = ticks() / TICK_HZ;
-    put_num(&now[0], s / 3600 % 100, 2, '0'); put(&now[0], ':');
-    put_num(&now[0], s / 60 % 60, 2, '0'); put(&now[0], ':');
-    put_num(&now[0], s % 60, 2, '0');
+    if (app_look.clock == APP_CLOCK_UPTIME) {
+        put_num(&now[0], s / 3600 % 100, 2, '0'); put(&now[0], ':');
+        put_num(&now[0], s / 60 % 60, 2, '0'); put(&now[0], ':');
+        put_num(&now[0], s % 60, 2, '0');
+    } else {
+        char time[16];
+        app_clock_text(time, app_clock_seconds(), app_look.clock);
+        put_str(&now[0], time);
+    }
     put_mib(&now[1], used_pages[HISTORY - 1]);
     put_str(&now[1], " / ");
     put_num(&now[1], pmm_total() * PAGE_SIZE >> 20, 1, ' ');
@@ -182,11 +189,11 @@ static void draw_bar(void) {
     put_num(&now[2], (uint64_t)proc_count(), 1, ' ');
     put_num(&now[3], (uint64_t)busy_percent, 1, ' ');
     put(&now[3], '%');
-    static const char *const labels[] = { "up", "mem", "processes", "cpu" };
+    const char *const labels[] = { app_look.clock == APP_CLOCK_UPTIME ? "up" : "utc", "mem", "processes", "cpu" };
     bool same = true;
     for (int i = 0; i < 4; i++) { same = same && streq(was[i].s, now[i].s); was[i] = now[i]; }
     if (same) return;
-    gfx_fill(&back, (struct rect){ SCREEN_W / 2, BAR_TEXT, SCREEN_W / 2, FONT_H }, C_PANEL);
+    gfx_fill(&back, (struct rect){ SCREEN_W - GAP - 64 * FONT_W, BAR_TEXT, GAP + 64 * FONT_W, FONT_H }, C_PANEL);
     int right = SCREEN_W - GAP;
     for (int i = 0; i < 4; i++) right = bar_item(right, labels[i], &now[i]);
 }
@@ -212,8 +219,8 @@ static void draw_memory(void) {
     int before = 0;
     for (int i = HISTORY - samples; i < HISTORY; i++) {
         int px = gx + i * 2, py = gy + GRAPH_H - (int)((uint64_t)used_pages[i] * PAGE_SIZE * GRAPH_H / top);
-        gfx_blend(&back, (struct rect){ px, py, 2, gy + GRAPH_H - py }, C_ACCENT, 28);
-        if (i > HISTORY - samples) gfx_line(&back, px - 1, before, px + 1, py, C_ACCENT);
+        gfx_blend(&back, (struct rect){ px, py, 2, gy + GRAPH_H - py }, app_look.colour, 28);
+        if (i > HISTORY - samples) gfx_line(&back, px - 1, before, px + 1, py, app_look.colour);
         before = py;
     }
     struct text scale = {0};
@@ -242,33 +249,48 @@ static void draw_list(void) {
 }
 
 static void draw_console(void) {
-    static struct field note;
-    static uint32_t version;
+    static uint32_t version, color, accent;
     static bool first = true;
     struct term *t = console_term();
+    struct window *w = &app_windows[0];
+    app_cursor = app_focused() == 0 ? app_look.colour : C_EDGE;     /* only the window with the keyboard has a bright one */
+    if (color != app_cursor || accent != app_look.colour) {
+        color = app_cursor;
+        accent = app_look.colour;
+        first = true;
+        memset(shown, 0xff, sizeof shown);
+    }
     uint32_t v = t->version;                /* read first: anything printed later is drawn next time */
     if (v == version && !first) return;
     first = false;
     version = v;
-    term_draw(t, &back, TERM_X, TERM_Y, shown);
+    term_draw(t, &w->s, TERM_X - MAIN_X - 1, TERM_Y - MAIN_Y - TITLE_H - 1, shown);
     struct text s = {0};
     if (t->back) {
-        struct text n = {0};
-        put_num(&n, (uint64_t)t->back, 1, ' ');
-        put_str(&n, " lines up  (Page Down)");
-        pad_to(&s, 30 - n.n);
-        put_str(&s, n.s);
+        put_num(&s, (uint64_t)t->back, 1, ' ');
+        put_str(&s, " lines up  (Page Down)");
     }
-    show(&note, MAIN_X + MAIN_W - PAD - 30 * FONT_W, MAIN_Y + (TITLE_H - FONT_H) / 2 + 1, 30, C_DIM, &s);
+    if (streq(s.s, w->note)) return;
+    for (size_t i = 0; i < sizeof w->note; i++) w->note[i] = i < sizeof w->note - 1 ? s.s[i] : '\0';
+    app_damage((struct rect){ w->x, w->y, APP_FRAME_W(w), TITLE_H });
 }
 
 static void screen_thread(void *arg) {
     (void)arg;
     uint64_t next = 0;
     for (;;) {
+        app_lock();
         if (have_keys) kbd_poll();
+        app_pointer_poll();
         if (active) {
+            if (app_look_new) {
+                app_look_new = false;
+                app_tabs_changed = true;
+                mark(&back, GAP, (BAR_H - 14) / 2, app_look.colour);
+                next = 0;
+            }
             draw_console();
+            app_toast_tick();
             if (ticks() >= next) {
                 next = (ticks() / SAMPLE + 1) * SAMPLE;      /* on the second, so the clock never skips one */
                 sample();
@@ -276,26 +298,39 @@ static void screen_thread(void *arg) {
                 draw_memory();
                 draw_list();
             }
-            gfx_present(&front, &back);
+            app_draw_tabs(&back);
+            app_present();
         }
+        const char *wanted = app_take_wanted();
+        app_unlock();
+        if (wanted && proc_spawn_detached(wanted, "") < 0) app_note(NULL, "Too many programs are running.");
         thread_sleep(FRAME);
     }
 }
 
 void screen_init(void) {
     uint64_t pa = 0;
-    if (ramfb_start(0, 0, 0)) pa = pmm_alloc_contig(2 * FB_PAGES);
+    if (ramfb_start(0, 0, 0)) pa = pmm_alloc_contig(3 * FB_PAGES + CONSOLE_PAGES);
+    app_look_load();
     if (pa) {
         gfx_surface(&front, (uint32_t *)P2V(pa), SCREEN_W, SCREEN_H, SCREEN_W, NULL);
         gfx_surface(&back, (uint32_t *)P2V(pa + FB_PAGES * PAGE_SIZE), SCREEN_W, SCREEN_H, SCREEN_W, &changes);
+        app_screen_init(&front, &back, (uint32_t *)P2V(pa + 2 * FB_PAGES * PAGE_SIZE));
+        app_console_window((uint32_t *)P2V(pa + 3 * FB_PAGES * PAGE_SIZE));
         draw_frame();
-        gfx_present(&front, &back);         /* the first picture is ready before the screen is on */
+        app_draw_tabs(&back);
+        app_present();                      /* the first picture is ready before the screen is on */
         active = ramfb_start(pa, SCREEN_W, SCREEN_H);
-        if (!active) for (uint64_t i = 0; i < 2 * FB_PAGES; i++) pmm_free(pa + i * PAGE_SIZE);
+        app_allowed = active;
+        if (!active) {                      /* no screen after all: no windows either */
+            app_open_count = 0;
+            for (uint64_t i = 0; i < 3 * FB_PAGES + CONSOLE_PAGES; i++) pmm_free(pa + i * PAGE_SIZE);
+        }
     }
     have_keys = kbd_init();
     if (active) kprintf("[ok] screen: %dx%d\n", SCREEN_W, SCREEN_H);
     if (have_keys) kprintf("[ok] keyboard\n");
+    if (active) app_pointer_init();
     if ((active || have_keys) && thread_create("screen", screen_thread, NULL) < 0) panic("cannot start the screen thread");
 }
 
@@ -308,7 +343,7 @@ void screen_panic(void) {
     entered = true;
     struct surface s;
     gfx_surface(&s, front.px, SCREEN_W, SCREEN_H, SCREEN_W, NULL);
-    gfx_blend(&s, (struct rect){ SIDE_X, MAIN_Y, SIDE_W, MAIN_H }, C_DESK, 150);    /* out of date from now on */
+    gfx_blend(&s, (struct rect){ 0, BAR_H, SCREEN_W, SCREEN_H - BAR_H }, C_DESK, 150);    /* out of date from now on */
     gfx_fill(&s, (struct rect){ 0, 0, SCREEN_W, BAR_H }, C_ALERT);
     gfx_fill(&s, (struct rect){ 0, BAR_H, SCREEN_W, 1 }, C_DESK);
     mark(&s, GAP, (BAR_H - 14) / 2, C_DESK);

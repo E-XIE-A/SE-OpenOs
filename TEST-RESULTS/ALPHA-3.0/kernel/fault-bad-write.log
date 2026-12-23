@@ -1,0 +1,30 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32532 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+
+=== KERNEL FAULT ===
+Cause:   memory access fault, write at 0x00000000dead0000: address is not mapped (PC 0xfffffff040201818)
+Vector:  4 (sync)
+Thread:  main
+ELR 0xfffffff040201818  SP  0xfffffff0403a7fe0  SPSR 0x60400345  ESR 0x96000046
+x00 0x0000000000000001  x01 0xfffffff040226e56  x02 0xfffffff0403a7d2c
+x03 0x0000000000000020  x04 0x000000000000003f  x05 0x0000000000000005
+x06 0x0000000000000000  x07 0x0000000000000003  x08 0x00000000dead0000
+x09 0x0000000000000001  x10 0x0000000000000074  x11 0x006000000a000403
+x12 0x0060000000000000  x13 0x00000000fffffffd  x14 0xfffffff040365fc8
+x15 0xfffffff0403200d0  x16 0x0000000000000107  x17 0x0000000000000106
+x18 0x0000000000000000  x19 0xfffffff040320010  x20 0x0000000000000200
+x21 0x0000000000000000  x22 0x0000000000000000  x23 0x0000000000000000
+x24 0x0000000000000000  x25 0x0000000000000000  x26 0x0000000000000000
+x27 0x0000000000000000  x28 0x0000000000000000  x29 0xfffffff0403a7fe0
+x30 0xfffffff04020180c
+Call trace: 0xfffffff040201818 0xfffffff040200124
+
+KERNEL PANIC: unrecoverable fault
+System halted.

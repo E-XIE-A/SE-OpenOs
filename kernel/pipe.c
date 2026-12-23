@@ -68,6 +68,12 @@ int pipe_create(uint64_t owner, struct handle ends[2]) {
     ends[1] = (struct handle){ &write_ops, p };
     return 0;
 }
+bool pipe_ready(const struct handle *h, bool *ready) {
+    if (h->ops != &read_ops) return false;
+    const struct pipe *p = h->obj;
+    *ready = p->count || !p->writers;       /* the end can be read too */
+    return true;
+}
 int64_t sys_pipe(struct process *p, uint64_t pid, uint64_t root, uint64_t out) {
     struct handle end[2];
     int32_t h[2];

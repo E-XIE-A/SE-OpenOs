@@ -1,0 +1,23 @@
+Could not open option rom 'vgabios-ramfb.bin': No such file or directory
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32532 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 4096 KiB, 3944 KiB free
+[ok] screen: 1280x800
+[ok] keyboard
+[ok] pointer: tablet
+
+Type 'help' for commands.
+openos> run apptest flood &
+Started as pid 1.
+openos> echo
+echo: command not found
+openos> 
+[pid 1] Killed.
+openos> off
+Shutting down.

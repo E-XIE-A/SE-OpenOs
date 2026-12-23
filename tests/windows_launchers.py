@@ -4,6 +4,7 @@
 Types into each one the way a person would, then checks what it printed and its screenshot.
 """
 from __future__ import annotations
+import os
 import shutil
 import subprocess
 import sys
@@ -74,6 +75,42 @@ def session(name: str, picture: bool) -> None:
         run.stop()
 
 
+def app_window() -> None:
+    """SE-OpenOS.bat must open exactly one working window, and leave nothing behind when it closes."""
+    import ctypes
+    from PIL import ImageGrab
+    user32 = ctypes.windll.user32
+    home = OUT / "SE OpenOS home ünïcode"
+    home.mkdir(parents=True, exist_ok=True)
+    log = OUT / "SE-OpenOS.bat.txt"                         # a file: the app stays open, so a pipe to it would never end
+    with open(log, "wb") as output:
+        started = subprocess.run(["cmd", "/c", str(ROOT / "windows" / "SE-OpenOS.bat")], cwd="C:\\", stdin=subprocess.DEVNULL,
+                                 stdout=output, stderr=subprocess.STDOUT, timeout=120, env=dict(os.environ, SE_OPENOS_HOME=str(home)))
+    text = log.read_text(encoding="utf-8", errors="replace")
+    assert started.returncode == 0, f"SE-OpenOS.bat ended with {started.returncode}:\n{text}"
+    window, end = 0, time.monotonic() + 60
+    while not window and time.monotonic() < end:
+        window = user32.FindWindowW("TkTopLevel", "SE OpenOS")
+        time.sleep(0.5)
+    errors = [p.read_text(encoding="utf-8", errors="replace") for p in home.rglob("app-error.log")]
+    assert window and not errors, f"the app did not open. Errors: {errors} Output:\n{text}"
+    time.sleep(4)
+    user32.SetForegroundWindow(window)
+    time.sleep(1)
+    ImageGrab.grab().save(OUT / "app-on-windows.png")
+    assert not user32.FindWindowExW(0, window, "TkTopLevel", "SE OpenOS"), "two windows opened"
+    user32.PostMessageW(window, 0x0010, 0, 0)               # WM_CLOSE: the same as clicking the cross
+    end = time.monotonic() + 20
+    while user32.IsWindow(window) and time.monotonic() < end:
+        time.sleep(0.5)
+    assert not user32.IsWindow(window), "the app did not close"
+    time.sleep(2)
+    left = subprocess.run(["tasklist", "/FI", "IMAGENAME eq qemu-system-aarch64.exe"], capture_output=True, text=True).stdout
+    assert "qemu-system-aarch64" not in left, "the app left QEMU running"
+    assert not list(home.rglob("app-error.log")), "the app wrote an error log while closing"
+    print("PASS: SE-OpenOS.bat", flush=True)
+
+
 def main() -> int:
     if sys.platform != "win32":
         print("This test needs Windows.")
@@ -81,6 +118,7 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     disk = ROOT / "disk.img"
     disk.unlink(missing_ok=True)
+    app_window()
     session("Run-Kernel.bat", False)
     assert disk.stat().st_size == 16 << 20, "the disk image was not made"
     session("Run-Desktop.bat", True)

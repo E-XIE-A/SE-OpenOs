@@ -1,4 +1,4 @@
-"""SE OpenOS Engineering Lab 2.5 — offline, mock-only safety model.
+"""SE OpenOS Engineering Lab 3.0 — offline, mock-only safety model.
 
 This module intentionally has no USB, subprocess, network, backup, erase,
 restore, firmware-flash, or personal-data interfaces. All device state is synthetic.

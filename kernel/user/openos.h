@@ -26,6 +26,7 @@ static inline int64_t sys_getpid(void) { return syscall(SYS_GETPID, 0, 0); }
 static inline int64_t sys_yield(void) { return syscall(SYS_YIELD, 0, 0); }
 static inline int64_t sys_sleep(uint64_t ticks) { return syscall(SYS_SLEEP, ticks, 0); }
 static inline int64_t sys_ticks(void) { return syscall(SYS_TICKS, 0, 0); }
+static inline int64_t sys_time(void) { return syscall(SYS_TIME, 0, 0); }
 static inline int64_t sys_spawn(const char *name, const char *arg) { return syscall4(SYS_SPAWN, (uintptr_t)name, (uintptr_t)arg, ~0UL, ~0UL); }
 static inline int64_t sys_wait(int64_t pid) { return syscall(SYS_WAIT, (uint64_t)pid, 0); }
 static inline int64_t sys_kill(int64_t pid) { return syscall(SYS_KILL, (uint64_t)pid, 0); }

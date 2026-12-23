@@ -1,6 +1,6 @@
 /* Keyboard: a virtio-input device on QEMU's virtio-mmio bus, polled from the screen thread.
  * The device is not trusted: every buffer number, length and key code is checked before use. */
-#include "screen.h"
+#include "app.h"
 
 #define SLOTS     P2V(0x0a000000UL)
 #define SLOT(i)   (SLOTS + (uint64_t)(i) * 0x200)
@@ -22,7 +22,7 @@ _Static_assert(sizeof(struct ring) <= PAGE_SIZE && sizeof(struct kbd_event) == 8
 static struct ring *ring;                   /* NULL when there is no working keyboard */
 static uint64_t base;
 static uint16_t seen;
-static uint32_t posted;                     /* bit per buffer the device currently owns */
+static uint64_t posted;                     /* bit per buffer the device currently owns */
 static struct keys keys;
 
 /* ---- characters waiting for the console ----
@@ -70,21 +70,21 @@ int key_event(struct keys *k, unsigned code, unsigned value) {
 }
 
 /* ---- the queue ---- */
-int kbd_take(const struct kbd_used *used, uint16_t *next, uint32_t *owned) {
+int kbd_take(const struct kbd_used *used, uint16_t *next, uint64_t *owned) {
     uint16_t waiting = (uint16_t)(used->idx - *next);
     if (!waiting) return -1;
     if (waiting > KBD_QUEUE) return -2;
     barrier();
     uint32_t id = used->ring[*next % KBD_QUEUE].id, len = used->ring[*next % KBD_QUEUE].len;    /* read once */
     if (id >= KBD_QUEUE || !(*owned >> id & 1) || len != sizeof(struct kbd_event)) return -2;
-    *owned &= ~(1u << id);
+    *owned &= ~(1ull << id);
     ++*next;
     return (int)id;
 }
 static void give(unsigned id) {             /* let the device fill this buffer */
     ring->desc[id] = (struct desc){ V2P(&ring->event[id]), sizeof(struct kbd_event), 2 /* device writes */, 0 };
     ring->avail.ring[ring->avail.idx % KBD_QUEUE] = (uint16_t)id;
-    posted |= 1u << id;
+    posted |= 1ull << id;
     barrier();
     ring->avail.idx++;
     barrier();
@@ -108,6 +108,7 @@ void kbd_poll(void) {
     struct kbd_event e;
     for (unsigned i = 0; i < 2 * KBD_QUEUE && next_event(&e); i++) {    /* bounded: a busy device must not hold us */
         if (e.type != 1) continue;
+        if (app_key(&keys, e.code, e.value)) continue;                  /* for a window, or a shortcut */
         int key = key_event(&keys, e.code, e.value);
         if (key == KEY_PAGE_UP) term_scroll(console_term(), TERM_ROWS - 2);
         else if (key == KEY_PAGE_DOWN) term_scroll(console_term(), 2 - TERM_ROWS);

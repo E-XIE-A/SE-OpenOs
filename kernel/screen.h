@@ -42,11 +42,11 @@ void screen_putc(char c);                   /* called by lib.c for every charact
 enum { KEY_NONE = 0, KEY_PAGE_UP = 0x100, KEY_PAGE_DOWN };
 struct keys { bool shift[2], ctrl[2], caps; };
 int key_event(struct keys *k, unsigned code, unsigned value);   /* a character, a KEY_ value or KEY_NONE */
-#define KBD_QUEUE 32u
+#define KBD_QUEUE 64u           /* all that QEMU offers: what does not fit while the PC is busy is lost */
 struct kbd_event { uint16_t type, code; uint32_t value; };
 struct kbd_used { uint16_t flags; volatile uint16_t idx; struct { volatile uint32_t id, len; } ring[KBD_QUEUE]; };
 /* Next finished buffer: its number, -1 when there is none, -2 when the device broke the rules. */
-int kbd_take(const struct kbd_used *used, uint16_t *seen, uint32_t *posted);
+int kbd_take(const struct kbd_used *used, uint16_t *seen, uint64_t *posted);
 bool kbd_init(void);
 void kbd_poll(void);                        /* passes typed characters to input_push */
 bool kbd_pressed(void);                     /* has any key gone down? For the panic screen. */

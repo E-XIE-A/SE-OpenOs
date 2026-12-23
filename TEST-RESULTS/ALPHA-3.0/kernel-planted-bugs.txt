@@ -1,0 +1,9 @@
+Planted bugs for Alpha 3.0, 23 December 2026.
+
+GitHub, commit 52ed8b3, 15 machines: 302 of 303 caught.
+Missed there: "pasted text loses its end". It depended on the speed of the emulator. A self-test now covers it.
+Run here afterwards:
+CAUGHT text that nobody reads keeps Ctrl+C away -> FAIL: long-line (28.7s) | no prompt before sending 'off'
+CAUGHT pasted text loses its end -> FAIL: selftest-512M (21.9s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT app: a tap on the name does nothing -> FAIL: app-pointer (12.8s) | the launcher is not open
+missed 0 of 3
