@@ -26,7 +26,7 @@ def command(qemu: str, mode: str, memory_mb: int, disk: str | None, kernel: str 
     cmd = [qemu, "-M", "virt", "-cpu", "cortex-a76", "-smp", "4", "-m", f"{memory_mb}M", "-monitor", "none", "-serial", "stdio",
            "-nic", "none", "-no-reboot", "-name", "SE OpenOS", "-kernel", kernel, "-global", "virtio-mmio.force-legacy=false"]
     if mode == WINDOW:
-        cmd += ["-device", "ramfb", "-device", "virtio-keyboard-device"]        # no -display: QEMU opens its usual window
+        cmd += ["-device", "ramfb", "-device", "virtio-keyboard-device", "-device", "virtio-tablet-device"]     # no -display: QEMU opens its usual window
     else:
         cmd += ["-display", "none"]
     if disk:
