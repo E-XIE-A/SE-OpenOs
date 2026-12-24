@@ -26,17 +26,18 @@ static void show(const char *name, int64_t status) {
     else if (status == STATUS_KILLED) say(name, ": killed");
     else if (status) { print("sh: "); print(name); print(": status "); print_number((uint64_t)status); print("\n"); }
 }
+static void show_file_error(const char *path, int64_t rc) {
+    print("sh: "); print(path); print(": "); print(tool_error(rc)); print("\n");
+}
 static void show_error(const char *name, int64_t rc) {
     if (rc == E_NOENT) say(name, ": no such program");
     else if (rc == E_AGAIN) say(name, ": too many programs running");
     else if (rc == E_INVAL) say(name, ": name or argument too long");
+    else if (rc == E_PERM || rc == E_NOSIG || rc == E_BADSIG) show_file_error(name, rc);
     else if (rc == E_BADELF) say(name, ": not a program or a script (a script starts with #! or ends in .sh)");
     else {
         print("sh: "); print(name); print(": cannot start (error -"); print_number((uint64_t)-rc); print(")\n");
     }
-}
-static void show_file_error(const char *path, int64_t rc) {
-    print("sh: "); print(path); print(": "); print(tool_error(rc)); print("\n");
 }
 static void collect(void) {                 /* background jobs that have ended */
     for (int i = 0; i < MAX_JOBS; i++) {

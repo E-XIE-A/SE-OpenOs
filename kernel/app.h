@@ -13,6 +13,7 @@ void app_image_free(struct app_image *image);
 const char *app_base_name(const char *path);
 
 /* proc.c */
+bool app_owns_window(uint64_t pid);         /* app_window.c, for tests */
 bool app_builtin(const char *name, struct app_image *out);      /* for tests: read-only, never to be freed */
 uint64_t app_process_pid(const struct process *p);
 uint64_t app_process_started(const struct process *p);          /* in ticks */
@@ -62,7 +63,8 @@ void app_damage_window(const struct window *w);
 void app_screen_init(struct surface *front, struct surface *desk, uint32_t *scene);
 void app_present(void);                                         /* draw what has changed */
 void app_draw_tabs(struct surface *desk);                       /* the list of windows in the status bar */
-int app_tab_at(int x);                                          /* window number, or -1 */
+#define APP_TAB_NAME (-2)
+int app_tab_at(int x);                                          /* window number, APP_TAB_NAME for the name of the system, or -1 */
 int app_tool_at(const struct window *w, int x, int y);          /* the buttons in a title: 0 none, 1 minimise, 2 close */
 extern bool app_tabs_changed;
 extern uint32_t app_cursor;                 /* term.c: colour of the console's cursor */

@@ -40,6 +40,7 @@ def test_system_call_reference_has_the_numbers_of_the_compiler(tmp_path):
 def test_a_change_makes_the_reference_out_of_date(tmp_path):
     text = (ROOT / "kernel" / "syscall.h").read_text()
     header = tmp_path / "syscall.h"
+    shutil.copy(ROOT / "kernel" / "perm_abi.h", tmp_path)       # syscall.h includes it
 
     def made(old, new):
         assert old in text
@@ -86,7 +87,7 @@ int main(int n, char **names) {
     return 0;
 }''')
     subprocess.run([gcc, "-w", "-I", str(ROOT / "kernel"), "-include", "string.h", str(check), str(ROOT / "kernel" / "elf.c"), "-o", str(tmp_path / "check")], check=True)
-    files = [str(p) for p in (ROOT / "kernel" / "bin").iterdir()] + [str(tmp_path / "greet")]
+    files = [str(p) for folder in ("bin", "apps") for p in (ROOT / "kernel" / folder).iterdir()] + [str(tmp_path / "greet")]
     result = subprocess.run([str(tmp_path / "check"), *files], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout
 

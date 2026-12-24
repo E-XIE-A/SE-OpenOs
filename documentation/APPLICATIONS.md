@@ -6,7 +6,7 @@
 
 | Keys | Do |
 | --- | --- |
-| Alt+Space, F1 | Open or close the launcher |
+| Alt+Space, F1, or a click on "SE OpenOS" in the status bar | Open or close the launcher |
 | Alt+Tab, F2 | Next window; with Shift, the previous one |
 | Alt+1 to Alt+9 | The window with that number |
 | Alt+M, F3 | Minimise |
@@ -17,11 +17,11 @@
 
 The function keys are there for hosts that keep Alt+Tab for themselves. Inside a program, Tab moves between the parts and Enter or Space presses. Closing the console window only hides it.
 
-Programs: `terminal`, `files`, `editor`, `monitor`, `settings`, `notices` and `launcher`. The launcher also lists the programs on the disk: those in `/apps` have a window of their own, and the commands in `/bin` open in a terminal.
+Programs: `terminal`, `files`, `editor`, `monitor`, `settings`, `notices` and `launcher`. The launcher also lists the programs on the disk: those in `/apps` have a window of their own, and the commands in `/bin` open in a terminal, which types their path at its first prompt. It does not type a file name that means more than a name to the shell.
 
 ## Programs from the disk
 
-`run /path/program`, `spawn` with a path that starts with `/`, the launcher and the file manager all start a program from the disk. The file is copied into kernel memory while the storage lock is held, checked by `elf_parse`, and only then mapped, so later changes to the file have no effect. The limit is 1 MiB. `app_image_read` in `app_load.c` is the place for a signature check: it has the finished copy, which is the one that runs.
+`run /path/program`, `spawn` with a path that starts with `/`, the launcher and the file manager all start a program from the disk. The file is copied into kernel memory while the storage lock is held. The kernel checks who made it ([permissions and signing](PERMISSIONS-AND-SIGNING.md)), `elf_parse` checks its structure, and only then it is mapped. Later changes to the file have no effect. The limit is 1 MiB. A program that starts files needs the right to read them.
 
 A name without `/` always means a built-in program.
 
@@ -41,9 +41,11 @@ int main(const char *arg, uint64_t leftovers) {
 }
 ```
 
-The program draws its whole window for every event. `user/app.h` has text, buttons, text fields, lists and safe file saving; `gfx.h` has the shapes. Add the name to `APPS` in the Makefile and to `programs.S` to build it in, or to `DISK_ELFS` to put it on a disk, as `user/app_clock.c` does.
+The program draws its whole window for every event. `user/app.h` has text, buttons, text fields, lists and safe file saving; `gfx.h` has the shapes. Add the name to `APPS` in the Makefile and to `programs.S` to build it in, or to `DISK_APPS` to put it on a disk, as `user/app_clock.c` does. Either way it needs a line in `perm_programs.h`.
 
 ## System calls
+
+All of them need the permission `screen`, and `app_notes` also needs `inspect`. The exception is `app_stop`.
 
 | Call | Does |
 | --- | --- |
@@ -53,7 +55,7 @@ The program draws its whole window for every event. `user/app.h` has text, butto
 | `app_event(event, ticks, handle)` | Waits for an event of any own window, for a time, or for a pipe to have data |
 | `app_notify(text)`, `app_notes(number, note)` | Show a message; read the history |
 | `app_look(new, current)` | Accent colour, clock format and pointer speed |
-| `app_stop(pid, below)` | `below` 1: stop what a child started (the terminal's Ctrl+C). `below` 0: stop any program, only for the built-in monitor |
+| `app_stop(pid, below)` | `below` 1: stop what a child started (the terminal's Ctrl+C). `below` 0: stop any program; needs the permission `system`, which the monitor has |
 
 ## Limits and rules
 
@@ -75,4 +77,4 @@ The program draws its whole window for every event. `user/app.h` has text, butto
 
 ## Not done
 
-No copy and paste, no undo in the editor, no selection of text, and files over 256 KiB cannot be edited. Terminal lines do not reflow when the window gets narrower. A program from the disk may carry the name of a built-in one, and the status bar then shows that name.
+No copy and paste, no undo in the editor, no selection of text, and files over 256 KiB cannot be edited. Terminal lines do not reflow when the window gets narrower. A signed program may carry the name of a built-in one, and the status bar then shows that name.

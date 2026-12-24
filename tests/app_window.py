@@ -183,6 +183,11 @@ def keyboard():
     app.show("start")
     key(app.modes[0], "<Right>")
     assert app.mode.get() == "text" and root.focus_lastfor() is app.modes[1]
+    assert app.network.get() and "this PC and your home network" in status()        # on, and it says what that means
+    key(app.networks[0], "<Right>")
+    assert not app.network.get() and "nothing outside" in status()
+    key(app.networks[1], "<Left>")
+    assert app.network.get() and "home network" in status()
 
 
 def without_qemu():
@@ -285,10 +290,17 @@ def strange_names():
 
 def run_it():
     """Start, type, look at the disk while it is in use, and shut down."""
+    path = app.store.path("My disk")
+    image = disks.sefs.Image.load(path)
+    image.write("/bin/ls", b"from another version")
+    image.save(path)
     app.show("start")
     app.mode.set("text")
     app.memory.set("256 MB")
+    app.networks[1].invoke()
     press(app.go)
+    assert "-netdev" not in app.machine.process.args and all(b.instate(["disabled"]) for b in app.networks)
+    assert disks.sefs.Image(bytearray(path.read_bytes())).read("/bin/ls") == (ROOT / "kernel" / "bin" / "ls").read_bytes()
     until(lambda: app.machine.ready and status().startswith("Running"), "SE OpenOS starts")
     assert app.machine.disk == "My disk" and "memory: 256 MiB" in app.machine.text
     assert app.go.cget("text") == "Shut down" and root.focus_lastfor() is app.entry
@@ -370,7 +382,7 @@ try:
     if "--no-qemu" in sys.argv:
         without_qemu()
     else:
-        assert status() == "Ready. Press Start." and root.focus_lastfor() is app.go
+        assert status() == ui.READY[True] and root.focus_lastfor() is app.go
         if (ROOT / checks.manifest.NAME).exists():                      # a release: nothing at all to remark
             words = [w.cget("text") for w in walk(app.pages["check"]) if isinstance(w, tk.Label)]
             assert "[ok]" in words and "[note]" not in words and "[fix]" not in words, words

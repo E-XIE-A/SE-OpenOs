@@ -1,4 +1,4 @@
-# Generic AArch64 kernel (Alpha 3.0)
+# Generic AArch64 kernel (Alpha 3.5)
 
 This kernel runs on QEMU's generic `virt` machine. It is **not an iPhone boot image** and has no A13 support. Never write `kernel.elf` to a phone.
 
@@ -46,9 +46,14 @@ At the `openos>` prompt, type `help`. Type `off` to shut down.
 | `desktop.c`, `theme.h` | The desktop: status bar, memory graph, process list, console window, panic report |
 | `app_window.c`, `app_screen.c`, `app_pointer.c`, `app_note.c`, `app_load.c`, `app.h` | Windows, drawing them, tablet and mouse, messages and settings, programs from the disk. See `documentation/APPLICATIONS.md` |
 | `user/app.h`, `user/applib.c`, `user/app_*.c` | Library for programs with a window, and those programs |
+| `perm.c`, `perm_programs.h`, `perm_abi.h` | Permissions, allowed folders, limits per family of programs, and what each program of the system may do |
+| `perm_sign.c`, `perm_exec.c` | Which programs from the disk may run, and the console commands for them |
+| `perm_sha.c`, `perm_ed25519.c`, `perm_chacha.c` | Hashes, signature checks, random stream |
+| `perm_audit.c`, `perm_random.c` | Audit log, random numbers |
 | `term.c` | Text terminal; stores everything printed, with history |
 | `gfx.c`, `font.c` | Clipped drawing and the font (drawn in `tools/make_font.py`) |
 | `fwcfg.c`, `kbd.c` | QEMU's `ramfb` display and virtio keyboard; both are optional |
+| `net_*.c`, `net.h` | [Networking](../documentation/NETWORKING.md) |
 | `lib.c` | Serial port, printing, power off |
 
 ## Programs
@@ -67,7 +72,7 @@ run probe read-kernel
 
 The last one attacks the kernel. It is stopped, and the kernel keeps running.
 
-To add a program, write `kernel/user/NAME.c`, add NAME to `PROGRAMS` in the Makefile and to `programs.S`, then rebuild.
+To add a program, write `kernel/user/NAME.c`, add NAME to `PROGRAMS` in the Makefile and to `programs.S`, then rebuild. It may only use the console until it gets a line in the table in `perm.c`.
 
 | Call | Does |
 | --- | --- |
@@ -78,11 +83,15 @@ To add a program, write `kernel/user/NAME.c`, add NAME to `PROGRAMS` in the Make
 | `info` | Own memory, CPU time and call counts |
 | `pipe`, `procs`, `log_read`, `foreground` | See [pipes, input, shell and services](../documentation/IPC-AND-SHELL.md) |
 | `read`, `close` | Use an open file; `write` works on files too |
+| `net_connect`, `net_listen` and others | See [networking](../documentation/NETWORKING.md) |
 | `open`, `stat`, `list`, `mkdir`, `rename`, `remove` | Files and directories |
+| `random`, `perm_get`, `perm_drop` | Random numbers; see and give up own permissions |
+
+What each program may do, and how to run signed programs from the disk: [permissions and signed programs](../documentation/PERMISSIONS-AND-SIGNING.md).
 
 ## Programs on the disk
 
-A new `disk.img` has these in `/bin`: `ls cp mv rm mkdir head tail grep sort uniq find hexdump date uptime calc edit`, the games `lantern` and `lamps`, `tooltest`, which checks the library. `/apps` has `clock`, an example with a window. A wrong option prints how to use a program. For an older disk: `python3 tools/sefs.py putdir disk.img kernel/bin /bin`, and the same with `kernel/apps /apps`.
+A new `disk.img` has these in `/bin`: `ls cp mv rm mkdir head tail grep sort uniq find hexdump date uptime calc edit`, the games `lantern` and `lamps`, and `tooltest`, which checks the library. `/apps` has `clock`, an example with a window. A wrong option prints how to use a program. The kernel starts them only if they come from the same build. `--interactive`, `--screen` and the Windows app therefore replace those on an older disk before each start; your own files stay.
 
 `date` prints UTC from the clock of the QEMU board; there are no time zones. `sort`, `tail` and `edit` hold text in memory, and a process has 4 MiB. If memory is short they say so and change nothing. `cp` and `edit` write a new file and then rename it; if they are killed in between, a file named `.new-` and a number stays behind.
 
@@ -90,7 +99,7 @@ To write your own, see [the developer kit](../sdk/README.md). Tests: `python3 -m
 
 ## Files
 
-`--interactive` creates a 16 MB disk, `disk.img`, in the project folder and keeps it between runs. The kernel also works without one (`--no-disk`).
+`--interactive` creates a 16 MB disk, `disk.img`, in the project folder and keeps it between runs. The kernel also works without one (`--no-disk`), and without a network (`--no-net`).
 
 ```
 mkdir /home
@@ -123,8 +132,8 @@ Storage tests: `python3 -m pytest tests/test_storage.py` on the host, `python3 t
 | `0x40200000` | Kernel: code (read-only), constants (read-only), data (no-execute) |
 | after the kernel | Free pages |
 
-The kernel sees all of this at its physical address plus `0xfffffff000000000`. Each program has its own low addresses: code from `0x400000`, heap from `0x400000000`, stack below `0xff0000000`.
+The kernel sees all of this at its physical address plus `0xfffffff000000000`. Each program has its own low addresses: code from `0x400000`, heap at a random place from `0x400000000`, stack at a random place below `0xff0000000`.
 
 ## Limits
 
-One CPU, first RAM bank only, at most 4 GiB. Up to 16 processes with one thread and 4 MiB each. Programs cannot use floating point; one from the disk may be up to 1 MiB. There is no network, no file permissions or dates, and one disk. Cache maintenance has only been exercised in QEMU, which does not model caches.
+One CPU, first RAM bank only, at most 4 GiB. Up to 16 processes with one thread and 4 MiB each. Programs cannot use floating point; one from the disk may be up to 1 MiB. The network has no encryption and no IPv6. There are no file dates, and only one disk. Permissions belong to programs, not to files, and there are no users. Cache maintenance has only been exercised in QEMU, which does not model caches.

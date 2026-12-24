@@ -1,4 +1,4 @@
-SE OpenOS Mobile Interface — Alpha 3.0
+SE OpenOS Mobile Interface — Alpha 3.5
 Target: iPhone SE (2nd generation, 2020), iPhone12,8, A13, 4.7-inch screen.
 Status: PWA source prepared for HTTPS hosting and Home Screen installation.
 Scope: runs inside iOS. Not a replacement OS, native SpringBoard, or firmware.

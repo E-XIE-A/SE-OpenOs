@@ -1,6 +1,7 @@
 /* Self-tests for windows, the pointer, messages, settings and programs from the disk. They work
  * with or without a screen, and next to the screen thread. */
 #include "app.h"
+#include "perm.h"
 #include "file.h"
 #include "fs.h"
 #include "theme.h"
@@ -281,7 +282,7 @@ static void test_input(void) {
     settle();
     check(pmm_free_count() == before && !app_pages, "windows: nothing is left behind after all that");
 }
-/* What the virtual laboratory has found (lab/): each of these went wrong once. */
+/* Found by the virtual laboratory (branch work/lab): each of these went wrong once. */
 static uint64_t sum_of_screen(void) {
     const struct surface *f = screen_front();
     uint64_t sum = 0;
@@ -455,6 +456,8 @@ static void test_settings(void) {
 
 /* ---- programs from the disk ---- */
 #define PATH "/apptest-prog"
+/* These files are not from this build, so the kernel's console has to insist (run-unsigned). */
+static int run_file(const char *path, const char *arg) { return finish(proc_spawn_unsigned(path, arg)); }
 /* Writes n bytes at a place in the file, which is emptied first if fresh is set. */
 static bool store(bool fresh, uint64_t place, const void *data, size_t n) {
     uint32_t ino;
@@ -477,32 +480,33 @@ static void test_disk_programs(void) {
     struct app_image good;
     if (!storage_ready() || !app_builtin("probe", &good) || !put(good.data, good.size)) { kprintf("SKIP: programs from the disk: no writable disk\n"); return; }
     size_t before = pmm_free_count();
-    bool ok = run(PATH, "exit-7") == 7 && run(PATH, "registers") == 0;
-    ok = ok && run("/missing", "") == E_NOENT && run("/", "") < 0 && run("//", "") < 0;
+    bool ok = run_file(PATH, "exit-7") == 7 && run_file(PATH, "registers") == 0;
+    ok = ok && run_file("/missing", "") == E_NOENT && run_file("/", "") < 0 && run_file("//", "") < 0;
     check(ok && pmm_free_count() == before, "disk programs: a file runs like a built-in program");
+    check(run(PATH, "exit-7") == E_NOSIG && pmm_free_count() == before, "disk programs: a file that is not from this build needs an explicit command");
 
-    int pid = proc_spawn(PATH, "sleep-forever", 0);
+    int pid = proc_spawn_unsigned(PATH, "sleep-forever");
     struct proc_row row = {0};
     for (int i = 0; i < MAX_PROCS; i++) if (proc_row(i, &row) && row.pid == (uint64_t)pid) break;
     ok = pid > 0 && streq(row.name, "apptest-prog");
     stop(pid);
-    pid = proc_spawn(PATH, "nap", 0);
+    pid = proc_spawn_unsigned(PATH, "nap");
     static uint8_t junk[2048];
     memset(junk, 0xd4, sizeof junk);
     ok = ok && put(junk, sizeof junk) && proc_wait((uint64_t)pid, 0) == 0;
     check(ok, "disk programs: changing the file does not touch a running program");
 
-    ok = run(PATH, "") == E_BADELF;
-    for (size_t n = 0; n < 700; n += 63) ok = ok && put(good.data, n) && run(PATH, "exit-7") == E_BADELF;   /* cut short */
+    ok = run_file(PATH, "") == E_BADELF;
+    for (size_t n = 0; n < 700; n += 63) ok = ok && put(good.data, n) && run_file(PATH, "exit-7") == E_BADELF;   /* cut short */
     struct elf_image image;
     size_t end = 0;                         /* of the contents that are needed; section names may follow */
     ok = ok && elf_parse(good.data, good.size, &image);
     for (int i = 0; i < image.count; i++)
         if (image.seg[i].filesz && image.seg[i].offset + image.seg[i].filesz > end) end = image.seg[i].offset + image.seg[i].filesz;
-    for (size_t i = 1; i <= 16; i++) ok = ok && put(good.data, i < 16 ? end * i / 16 : end - 1) && run(PATH, "exit-7") == E_BADELF;
-    ok = ok && put(good.data, end) && run(PATH, "exit-7") == 7;
-    ok = ok && put(good.data, good.size) && stretch(APP_PROGRAM_MAX) && run(PATH, "exit-7") == 7;
-    ok = ok && stretch(APP_PROGRAM_MAX + 1) && run(PATH, "exit-7") == E_BADELF;     /* one byte too large, and otherwise good */
+    for (size_t i = 1; i <= 16; i++) ok = ok && put(good.data, i < 16 ? end * i / 16 : end - 1) && run_file(PATH, "exit-7") == E_BADELF;
+    ok = ok && put(good.data, end) && run_file(PATH, "exit-7") == 7;
+    ok = ok && put(good.data, good.size) && stretch(APP_PROGRAM_MAX) && run_file(PATH, "exit-7") == 7;
+    ok = ok && stretch(APP_PROGRAM_MAX + 1) && run_file(PATH, "exit-7") == E_BADELF;     /* one byte too large, and otherwise good */
     check(ok && pmm_free_count() == before, "disk programs: files that are cut short, too large or not programs are refused");
 
     /* Damage in the headers: refused, or run as whatever it says, but never the kernel's problem. */
@@ -514,7 +518,7 @@ static void test_disk_programs(void) {
         copy[i * 37 % 232] ^= (uint8_t)(1u << i % 8);
         if (i % 3 == 0) copy[64 + i * 5 % 168] = 0xff;
         ok = (i || put(good.data, good.size)) && store(false, 0, copy, sizeof copy);
-        int status = run(PATH, "");
+        int status = run_file(PATH, "");
         if (status < 0) refused++; else others++;
         ok = ok && status != -100 && pmm_free_count() == before;
     }

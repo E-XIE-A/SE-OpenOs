@@ -78,6 +78,9 @@ static inline const char *tool_error(int64_t rc) {
     case E_EXIST:  return "already exists, or the directory is not empty";
     case E_IO:     return "damaged or read-only disk, or no disk";
     case E_NOSPC:  return "the disk is full";
+    case E_PERM:   return "not allowed";
+    case E_NOSIG:  return "not from this build, and not signed";
+    case E_BADSIG: return "its signature is wrong, or its key is not trusted";
     case E_PIPE:   return "nobody is reading";
     default:       return "failed";
     }

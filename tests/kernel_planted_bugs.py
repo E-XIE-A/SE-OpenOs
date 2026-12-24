@@ -5,9 +5,12 @@ On a busy computer, LIMIT=90 gives each start more than the usual 40 seconds.
 """
 import os,shutil,subprocess,sys,tempfile
 from pathlib import Path
+import perm_planted_bugs
 SRC=Path(__file__).resolve().parents[1]; W=Path(tempfile.mkdtemp())/'mut'
 VERSION=(SRC/'VERSION').read_text().strip()
-HOST='host'; SELF='selftest-512M'
+HOST='host'; NET='net host'; SELF='selftest-512M'
+# Bugs that a host test must catch; the rest of these files needs QEMU.
+HOST_TESTS={HOST:['tests/test_storage.py'],NET:['tests/test_net.py','-k','not qemu'],perm_planted_bugs.HOST_PERM:['tests/test_perm.py']}
 M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("no preemption","sched.c","if (started) schedule();","(void)started;"),
 ("allocator reuses a live page","pmm.c","for (size_t j = start; j <= i; j++) set_used(j, true);","for (size_t j = start; j <= i; j++) if (j % 97) set_used(j, true);"),
@@ -81,7 +84,9 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("anyone can take the console","proc.c","    if (!job) return E_INVAL;\n",""),
 ("later pipeline stages in the background","proc.c","if (!lent) { set_foreground","if (1) { set_foreground"),
 ("backspace before the start","input.c","if (length) { length--;","{ length--;"),
-("line longer than its limit","input.c","&& length < limit","&& length < limit + 30","long-line"),
+("text that nobody reads keeps Ctrl+C away","input.c","        nobody_reads = queue_count == sizeof queue;\n","","long-line"),
+ ("pasted text loses its end","input.c","i < 20 && !nobody_reads","i < 0 && !nobody_reads"),
+ ("line longer than its limit","input.c","&& length < limit","&& length < limit + 30","long-line"),
 ("Ctrl+D is not end of file","input.c","(c == CTRL_D) complete = true;","(c == CTRL_D) complete = length > 0;"),
 ("half-read line leaks to the next program","input.c","if (taken) drop_line();","if (0) drop_line();"),
 ("log message overruns","log.c","*n < LOG_TEXT - 1","*n < LOG_TEXT"),
@@ -198,8 +203,8 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("app: hanging program cannot be closed","app_window.c","ticks() - w->asked > NOT_ANSWERING","0",SELF),
 ("app: Shift is lost while Alt is down","app_window.c","value && !modifier && shortcut","value && (modifier || 1) && shortcut",SELF),
 ("app: event pointer unchecked","app_window.c","if (!uvm_lookup(process_root(p), out, true, &pa) || !uvm","if (0 && !uvm",SELF),
-("app: any program can stop any other","app_window.c","if (a1 || !app_process_is(p, \"monitor\")) return E_CHILD;","",SELF),
-("app: a file named monitor counts as the monitor","proc.c","return p->built_in && streq(p->name, name);","return streq(p->name, name);","app-impostor"),
+("app: any program can stop any other","app_window.c","if (!perm_check(PERM_SYSTEM)) return E_PERM;","perm_check(PERM_SYSTEM);",SELF),
+("app: a file named monitor counts as the monitor","proc.c","return p->built_in && streq(p->name, name);","return streq(p->name, name);","perm-impostor"),
 ("app: stops programs of strangers","proc.c","int rc = p && p->parent == parent ? 0 : E_CHILD;","int rc = p ? 0 : E_CHILD; (void)parent;",SELF),
 ("app: messages are not limited","app_note.c","if (senders[slot].sent >= BURST) return false;","",SELF),
 ("app: message text not cleaned","app_note.c","text[i] >= 32 && text[i] < 127 ? text[i] : '.';","text[i];",SELF),
@@ -232,15 +237,16 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("app: file manager deletes at once","user/app_files.c","{ ask(REMOVE); return; }","{ mode = REMOVE; act(); return; }","app-files"),
 ("app: rename replaces another file","user/app_files.c"," : taken ? E_EXIST : "," : taken && 0 ? E_EXIST : ","app-files"),
 ("app: Ctrl+C in the terminal does nothing","user/app_terminal.c","if (sys_app_stop(shell, 1) <= 0)","if (1)","app-terminal"),
-("app: program copy leaked","proc.c","    app_image_free(&file);\n    if (rc) {","    if (rc) {","selftest-disk"),
+("app: program copy leaked","proc.c","    app_image_free(&file);\n    return rc;","    return rc;","selftest-disk"),
 ("app: program size unchecked","app_load.c"," || size > APP_PROGRAM_MAX","","selftest-disk"),
 ("app: program runs from a shared buffer","app_load.c","    uint64_t pa = pmm_alloc_contig(pages_of((size_t)size));\n","    static uint64_t pa; if (!pa) pa = pmm_alloc_contig(64);\n","selftest-disk"),
 ("app: segment may leave the file","elf.c","s.offset > size || s.filesz > size - s.offset","s.offset > size","selftest-disk"),
-("app: a command gets no terminal","user/applib.c","is_command(program) ?","is_command(program) && 0 ?","app-commands"),
- ("app: a file name reaches the shell as it is","user/app_terminal.c","typed[typed_n++] = '\\\\';","{}","app-commands"),
- # Independent review of 2.5
+("app: a tap on the name does nothing","app_window.c","toggle(\"launcher\");\n        else if",";\n        else if","app-pointer"),
+("app: a command gets no terminal","user/applib.c","return app_start(\"terminal\", path);","return app_start(path, \"\");","app-commands"),
+("app: a file name reaches the shell as it is","user/app_terminal.c","plain(arg) ? arg","plain(arg) || 1 ? arg","app-text-program"),
+# Independent review of 2.5
 ("review: a busy program keeps the disk","file.c","if (waiting) thread_yield();","(void)waiting;","selftest-disk"),
-("review: programs can take every open file","file.c","current_process() ? KERNEL_FILES : 0","0","selftest-disk"),
+("review: programs can take every open file","file.c","int i = p ? KERNEL_FILES : 0","int i = 0","selftest-disk"),
 ("review: last handle left open at exit","handle.c","for (uint64_t i = 0; i < MAX_HANDLES; i++) handle_close(p, i);","for (uint64_t i = 0; i < MAX_HANDLES - 1; i++) handle_close(p, i);","selftest-disk"),
 ("review: input file of a child not counted","handle.c","if (to[i].ops && to[i].ops->retain)","if (to[i].ops && to[i].ops->retain && (i || to[i].ops != &file_ops))","selftest-disk"),
 ("review: write without text runs past its path","filecmd.c","while (text[n]) n++;\n","while (text[n]) n++;\n    text[n] = '\\n';\n","disk-write-nothing"),
@@ -250,7 +256,116 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("review: end of a long line runs as a command","input.c","        if (taken) drop_line();\n        irq","        irq"),
 ("review: shell forgets its last background program","user/sh.c","#define MAX_JOBS 16","#define MAX_JOBS 10"),
 ("review: no Ctrl+backslash on the keyboard","kbd.c","(letter || c == '\\\\')","letter"),
-("review: a fault while panicking never ends","lib.c","if (++entered > 3) power_off();","(void)entered;","panic-broken")]
+("review: a fault while panicking never ends","lib.c","if (++entered > 3) power_off();","(void)entered;","panic-broken"),
+# Alpha 3: the network. NET bugs are caught by the host tests, the others in QEMU.
+("net: IP checksum ignored","net_ip.c","|| total > n || net_sum_end(net_sum(0, p, head)))","|| total > n)","net-noise"),
+("net: IP length unchecked","net_ip.c","|| total > n ||","||",NET),
+("net: IP header length unchecked","net_ip.c","head > total ||","",NET),
+("net: fragments taken for whole packets","net_ip.c","if (get16(p + 6) & 0x3fff) {","if (0) {","net-noise"),
+("net: packets for others answered","net_ip.c","!net_is_ours(dst) && !(dhcp","0 && !(dhcp","net-noise"),
+("net: packets that claim to come from us","net_ip.c","|| (net_if.addr && src == net_if.addr)) {",") {",NET),
+("net: pings answered without limit","net_ip.c","return used++ < 200;","return used++ < 200000;",NET),
+("net: any ping answer counts","net_ip.c","|| w->seq != get16(p + 6)","","net-wire"),
+("net: ping checksum ignored","net_ip.c","if (n < 8 || net_sum_end(net_sum(0, p, n)))","if (n < 8)","net-noise"),
+("net: packets to ourselves overwrite each other","net_ip.c","if (loop_count == LOOP_SLOTS ||","if (",NET),
+("net: unasked ARP answers believed","net_eth.c","|| !e->asked) return;",") return;",NET),
+("net: ARP entries never end","net_eth.c","if (e && e->state == ARP_KNOWN && now < e->expires) {","if (e && e->state == ARP_KNOWN) {",NET),
+("net: many neighbours push out the gateway","net_eth.c","if (a->state != ARP_FREE && a->addr == net_if.gateway) continue;","",NET),
+("net: the packet waiting for ARP is lost","net_eth.c","    if (e->held) send_to(e->frame, e->mac, e->held);\n","",NET),
+("net: ARP asks for ever","net_eth.c","if (e->tries++ >= ARP_TRIES)","if (e->tries++ >= ARP_TRIES * 100)",NET),
+("net: UDP length unchecked","net_udp.c","|| length > n)",")",NET),
+("net: UDP checksum ignored","net_udp.c","if (get16(p + 6) && net_sum_end(net_sum(net_pseudo_sum(src, dst, 17, length), p, length)))","if (0)",NET),
+("net: UDP queue overruns","net_udp.c","if (u->count == NET_UDP_QUEUE ||","if (",NET),
+("net: strangers reach a UDP socket with a partner","net_udp.c","|| (u->raddr && (u->raddr != src || u->rport != sport))","",NET),
+("net: UDP buffer leaked","net_udp.c","    net_page_free((uint8_t *)u->queue);\n","",NET),
+("net: UDP sockets per program unlimited","net_udp.c","mine >= NET_UDP_PER_PROCESS","mine < 0","selftest-512M"),
+("net: DHCP option runs past the end","net_dhcp.c","if (i >= n || p[i] > n - i - 1) return false;","",NET),
+("net: DHCP answers for others believed","net_dhcp.c","get32(p + 4) != xid ||","","net-wire"),
+("net: DHCP gives a useless address","net_dhcp.c","if (!net_unicast(addr) || addr >> 24 == 127) return false;","","net-wire"),
+("net: DHCP mask with holes accepted","net_dhcp.c","|| (host & (host + 1))","","net-wire"),
+("net: DHCP lease never ends","net_dhcp.c","if (net_if.addr && now >= lease_end) { lose_address(); begin(now); }","",NET),
+("net: DHCP lease not renewed","net_dhcp.c","        next = renew_at;\n","        next = lease_end;\n",NET),
+("net: DHCP takes an address it did not ask for","net_dhcp.c","if (state == D_REQUESTING && (addr != offered || o.server != server)) return;","",NET),
+("net: DNS number unchecked","net_dns.c","get16(p) != q->id ||","","net-wire"),
+("net: DNS server unchecked","net_dns.c","src != q->server || ","","net-wire"),
+("net: DNS question unchecked","net_dns.c","!name_equal(want, want_n, q->name, q->length) ||","","net-wire"),
+("net: DNS record for another name believed","net_dns.c","class == 1 && name_equal(name, name_n, want, want_n)","class == 1","net-wire"),
+("net: DNS pointers may go in circles","net_dns.c","            if (to >= at) return 0;\n","            if (to >= n) return 0;\n            pointers = 0;\n","net-wire"),
+("net: DNS label runs past the end","net_dns.c"," || c >= n - at) return 0;",") return 0;",NET),
+("net: DNS record runs past the end","net_dns.c","if (size > n - at) return NET_WAIT;","",NET),
+("net: DNS asks only once","net_dns.c","if (q->tries >= TRIES)","if (q->tries >= 1)","net-wire"),
+("net: name too long","net_dns.c","n + 1 + length + 1 > NET_NAME_WIRE","n + 1 + length + 1 > NET_NAME_WIRE + 9",NET),
+("net: TCP checksum ignored","net_tcp.c","if (net_sum_end(net_sum(net_pseudo_sum(src, dst, 6, n), p, n)) || !read","if (!read",NET),
+("net: TCP header length unchecked","net_tcp.c","|| head > n) return false;",") return false;",NET),
+("net: TCP option length unchecked","net_tcp.c","|| p[i + 1] < 2 || p[i + 1] > head - i) return false;",") return false;",NET),
+("net: tiny segment size accepted","net_tcp.c","mss < MSS_DEFAULT ? MSS_DEFAULT : ","",NET),
+("net: data beyond the window stored","net_tcp.c","n = less(n, limit - seq);","",NET),
+("net: too many holes","net_tcp.c","if (seq != c->rcv_nxt && c->ranges == NET_TCP_RANGES)","if (0)",NET),
+("net: overlapping pieces counted twice","net_tcp.c","if (before(end, r.end)) end = r.end;","",NET),
+("net: old data stored again","net_tcp.c","data += old; seq += old; n -= old;","seq += old;",NET),
+("net: use of unannounced room miscounted","net_tcp.c","if (before(c->rcv_edge, end)) c->rcv_edge = end;","",NET),
+("net: window opens in tiny steps","net_tcp.c","if (room - known >= less(c->mss, NET_BUFFER / 2))","if (1)",NET),
+("net: opened window not announced","net_tcp.c","if (!c->fin_done && room -","if (0 && room -",NET),
+("net: early end ends too early","net_tcp.c","if (c->fin_seen && c->rcv_nxt == c->fin_seq)","if (c->fin_seen)",NET),
+("net: data after the end taken","net_tcp.c","if (c->fin_seen && before(c->fin_seq, limit)) limit = c->fin_seq;","c->fin_done = c->fin_done;",NET),
+("net: nothing sent again","net_tcp.c","        if (c->used && now >= c->timer) timed_out(c);\n","",NET),
+("net: no waiting longer each time","net_tcp.c","if (c->shift < 10) c->shift++;","",NET),
+("net: tries for ever","net_tcp.c","if (c->retries > TRIES)","if (0)",NET),
+("net: no fast repair","net_tcp.c","++c->dupacks == 3","++c->dupacks == 300",NET),
+("net: only the first hole repaired fast","net_tcp.c","if (c->recovering && before(ack, c->recover))","if (0)",NET),
+("net: their window ignored","net_tcp.c","allowed = less(c->wnd, c->cwnd);","allowed = c->cwnd;",NET),
+("net: network flooded at the start","net_tcp.c","c->cwnd = 4u * c->mss;","c->cwnd = NET_BUFFER;",NET),
+("net: closed window given up","net_tcp.c","if (!s->wnd) c->retries = 0;","if (0) c->retries = 0;",NET),
+("net: answer to unsent data believed","net_tcp.c","if (before(c->max, s.ack) ||","if (",NET),
+("net: numbers do not wrap","net_tcp.c","{ return (int32_t)(a - b) < 0; }","{ return a < b; }",NET),
+("net: any reset in the window counts","net_tcp.c","if (s.seq != c->rcv_nxt) { answer_oddity(c); return; }","","net-strangers"),
+("net: reset outside the window counts","net_tcp.c","if (c->state == NET_TIME_WAIT || !starts_inside) return;\n        if (s.seq != c->rcv_nxt) { answer_oddity(c); return; }","",NET),
+("net: reset answered with a reset","net_tcp.c","if ((s->flags & RST) || !net_reply_allowed()) return;","if (!net_reply_allowed()) return;",NET),
+("net: refused call not noticed","net_tcp.c","if (acked) end_now(c, E_REFUSED);","","net-fetch"),
+("net: no limit on half-open calls","net_tcp.c","count(HALF_OPEN, 0, true, NULL) >= NET_TCP_HALF_OPEN","0",NET),
+("net: calls dropped during a flood","net_tcp.c","{ send_cookie(src, dst, s); return NULL; }","return NULL;","net-syn-flood"),
+("net: any cookie accepted","net_tcp.c","return value == cookie(src, dst, s, s->seq - 1, period, value & 3) ?","return value ?",NET),
+("net: cookies never expire","net_tcp.c","now >= cookies_until || ","",NET),
+("net: memory for a call before it is complete","net_tcp.c","    c->mss = s->mss;\n    send_syn(c);\n    arm(c);\n    return NULL;","    c->mss = s->mss;\n    get_buffers(c);\n    send_syn(c);\n    arm(c);\n    return NULL;",NET),
+("net: no limit on connections nobody accepts","net_tcp.c","if (here < NET_TCP_BACKLOG && all < NET_TCP_PENDING) return false;","if (here >= 0 && all >= 0) return false;",NET),
+("net: no limit on connections left behind","net_tcp.c","&old) > NET_TCP_LEAVING)","&old) > 9999)",NET),
+("net: no limit per program","net_tcp.c","    if (!net_can_reach(addr)) return E_NONET;\n    if (count(LIVE, owner, false, NULL) >= NET_TCP_PER_PROCESS ||","    if (!net_can_reach(addr)) return E_NONET;\n    if (","selftest-512M"),
+("net: buffers leaked","net_tcp.c","    if (c->rx) net_page_free(c->rx);\n","",NET),
+("net: buffers kept while waiting","net_tcp.c","    else if (c->state == NET_TIME_WAIT) free_buffers(c);\n","",NET),
+("net: a silent partner keeps our memory","net_tcp.c","    c->end = net_now() + LEAVING_MS;\n","",NET),
+("net: unread data lost silently","net_tcp.c","c->state == NET_SYN_RECEIVED || c->rx_len)","c->state == NET_SYN_RECEIVED)",NET),
+("net: old ports blocked after closing","net_tcp.c","if (c && l && c->state == NET_TIME_WAIT &&","if (0 && c && l && c->state == NET_TIME_WAIT &&","net-strangers"),
+("net: closing the port keeps its callers","net_tcp.c","        c->listener = NULL;\n        abort_now(c, E_RESET);\n","",NET),
+("net: sequence numbers can be guessed","net_tcp.c","c->max = (uint32_t)net_random();","c->max = (uint32_t)births * 64000;","selftest-512M"),
+("net: a call to a full queue answers wrongly","net_tcp.c","if (c->error) return c->error;","if (c->error) return 0;",NET),
+("net: killed reader keeps waiting","net_sys.c","    thread_block_until(channel, until);\n    return !process_killed();","    thread_block_until(channel, until);\n    return true;","selftest-512M"),
+("net: waiting never times out","net_sys.c","if (process_killed() || (until && ticks() >= until)) return false;","if (process_killed()) return false;","selftest-512M"),
+("net: a wait with a limit never ends","sched.c","(threads[i].state == BLOCKED && threads[i].wake)","(0 && threads[i].wake)","selftest-512M"),
+("net: a failed call keeps its connection","net_sys.c","        if (rc) net_tcp_release(c);\n","","selftest-512M"),
+("net: connection lost to a full handle table","net_sys.c","    if (!h_free) return E_LIMIT;\n","","selftest-512M"),
+("net: connection lost to a bad pointer","net_sys.c","    if (out && !writable(p, out, sizeof(struct net_addr))) return E_FAULT;\n","","selftest-512M"),
+("net: datagram lost to a bad pointer","net_sys.c","    if (!writable(p, buf, n) || (from && !writable(p, from, sizeof addr))) return E_FAULT;\n","","selftest-512M"),
+("net: wrong kind of handle used","net_sys.c","return handle && handle->ops == kind ? handle->obj : NULL;","(void)kind; return handle ? handle->obj : NULL;","selftest-512M"),
+("net: shared connection not counted","net_sys.c","((struct net_tcp *)obj)->refs++;","(void)obj;","selftest-512M"),
+("net: permission not asked","perm.c","[SYS_NET_CONNECT] = LISTED | PERM_NETWORK,","[SYS_NET_CONNECT] = FREE,","perm-quick"),
+("net: receive buffers not given back","net_dev.c","        if (give(b)) virtq_notify(&rx);\n","","net-large"),
+("net: sent buffers not given back","net_dev.c","{ tx_busy[tx_of[id]] = false; tx_free++; }","{ }","net-large"),
+("net: frame length from the device unchecked","net_dev.c","size_t length = n > VNET_HEAD ? n - VNET_HEAD : 0;","size_t length = n;","net-fetch"),
+("net: device interrupts never switched on","net_dev.c","if (working) virtq_interrupts(&rx, true);","","net-large"),
+("net: device interrupt not quieted","virtio.c","{ REG(d, INTERRUPT_ACK) = REG(d, INTERRUPT_STATUS); }","{ (void)d; }","net-fetch"),
+("net: the web server shows any file","user/serve.c",'static char path[PATH_MAX] = "/www";','static char path[PATH_MAX] = "////";',"net-serve-files"),
+("net: a silent visitor blocks the web server","user/serve.c","if (left <= 0) return refuse","if (0) return refuse","net-crowd"),
+("net: cut-off page taken for complete","user/fetch.c","if (known && total < expect) return fail","if (0) return fail","net-odd-answers"),
+("net: starting the keyboard disturbs the network","kbd.c","if (!vmm_mapped(SLOTS)) vmm_map","vmm_map","net-large")]
+M+=perm_planted_bugs.BUGS
+# Independent review of 3.5
+M+=[("review35: send queue used with interrupts on","net_dev.c","    bool good = r != VIRTQ_BROKEN && (!working || collect_sent());\n    irq_restore(flags);\n","    irq_restore(flags);\n    bool good = r != VIRTQ_BROKEN && (!working || collect_sent());\n","net-fetch"),
+("review35: a long web address runs past its buffer",'user/fetch.c','request[ARG_MAX + 96];','request[256];','net-odd-answers'),
+("review35: a full disk stops the audit log",'perm.h','#define PERM_KERNEL_BLOCKS 40 ','#define PERM_KERNEL_BLOCKS 16 ','perm-audit-full-disk'),
+("review35: a stopped audit log looks complete",'perm_audit.c','if (can_check && !disk) kprintf(','if (0) kprintf(','perm-audit-blocked'),
+("review35: a full editor never ends a tab",'user/app_editor.c','while (!problem && column_of(caret) % TAB);','while (column_of(caret) % TAB);','app-editor-full'),
+("review35: the file manager forgets its 13th program",'user/applib.c','static int64_t started[16];','static int64_t started[12];','app-files-many'),
+]
 if len(sys.argv)>1: M=[m for m in M if any(w in m[0]+' '+m[1] for w in sys.argv[1:])]     # optional: only names or files containing these
 if not M: raise SystemExit('no planted bug has a name or file like that')
 part,parts=map(int,os.environ.get('PART','1/1').split('/')); M=M[part-1::parts]     # PART=1/2 runs every second bug
@@ -270,16 +385,17 @@ for name,f,a,b,*how in M:
     if r.returncode: print("BUILD?",name,r.stderr[-300:]); missed+=1; continue
     src=(W/'tests/run_kernel_qemu.py'); src.write_text(src.read_text().replace('timeout=90','timeout='+os.environ.get('LIMIT','40')))
     caught=None
-    if HOST in how:
-        r=subprocess.run([sys.executable,'-m','pytest','-xq',str(W/'tests/test_storage.py')],capture_output=True,text=True,cwd=W)
-        assert 'skipped' not in r.stdout,'the host tests need gcc on Linux'
+    for kind in [k for k in how if k in HOST_TESTS]:
+        r=subprocess.run([sys.executable,'-m','pytest','-xq','-rs',*HOST_TESTS[kind]],capture_output=True,text=True,cwd=W)
+        assert 'needs gcc' not in r.stdout,'the host tests need gcc on Linux'
         if r.returncode: caught='host: '+([l for l in r.stdout.splitlines() if l.startswith('E  ')] or ['?'])[0][4:150].strip()
     for only in how or USUAL:
-        if only==HOST: continue
+        if only in HOST_TESTS: continue
         r=subprocess.run([sys.executable,str(src),'--only',only],capture_output=True,text=True)
         if r.returncode:
-            caught=[l.strip() for l in r.stdout.splitlines() if l.startswith('FAIL')][0]
-            name_=caught.split()[1]
+            lines=[l.strip() for l in r.stdout.splitlines() if l.startswith('FAIL')]
+            if not lines: caught='the test program itself stopped: '+(r.stderr.strip().splitlines() or ['?'])[-1][:150]; break
+            caught=lines[0]; name_=caught.split()[1]
             log=W/f'TEST-RESULTS/ALPHA-{VERSION}/kernel/{name_}.log'
             why=[l for l in log.read_text().splitlines() if l.startswith(('FAIL','KERNEL PANIC','Cause'))] if name_.startswith('self') else []
             why=why or [l.strip() for l in r.stdout.splitlines() if l.startswith('      ')]

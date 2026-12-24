@@ -108,7 +108,7 @@ static void key(uint32_t k) {
     case APP_KEY_END: caret = end_of(caret); break;
     case APP_KEY_DELETE: erase(caret); break;
     case '\b': if (caret) erase(caret - 1); break;
-    case '\t': do insert(' '); while (column_of(caret) % TAB); break;
+    case '\t': do insert(' '); while (!problem && column_of(caret) % TAB); break;       /* problem: no room for more */
     default: if (k == '\n' || (k >= 32 && k < 127)) insert((char)k);
     }
 }

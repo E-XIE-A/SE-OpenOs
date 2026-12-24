@@ -7,6 +7,7 @@ import random
 import struct
 import sys
 import zlib
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,6 +15,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import new_disk as disks  # noqa: E402
 import sefs  # noqa: E402
 
+KERNEL = ROOT / "kernel"                            # the build whose programs go on the disk
 MASK = (1 << 64) - 1
 SLOTS = 6
 HOST_FILE = ("/host", bytes(i * 13 % 251 for i in range(30000)))     # put there before any fault, never touched by the guest
@@ -61,13 +63,29 @@ def put_save(image: sefs.Image, seed: int, version: int) -> tuple[int, int, int]
     return slot, version, size
 
 
-def new_disk(size_mb: int, seed: int, saves: int, files=()) -> tuple[sefs.Image, dict]:
-    """A disk as tools/new_disk.py makes it, with all programs, and with files that were saved before.
-    files: more (path, contents), or (path, None) for a folder. Also returns {slot: (version, size)}."""
+@contextmanager
+def _of_build(source: Path):
+    """The kernel runs only the programs of its own build, so another kernel needs other files in /bin and /apps."""
+    was = disks.FOLDERS
+    disks.FOLDERS = {"/bin": source / "bin", "/apps": source / "apps"}
     try:
-        image = disks.image(size_mb, [HOST_FILE, ("/save", None), *files])
+        yield
     except disks.NotBuilt as error:
         raise SystemExit(str(error)) from error
+    finally:
+        disks.FOLDERS = was
+
+
+def programs(source: Path = KERNEL) -> dict[str, bytes]:
+    with _of_build(source):
+        return disks.programs()
+
+
+def new_disk(size_mb: int, seed: int, saves: int, files=(), source: Path = KERNEL) -> tuple[sefs.Image, dict]:
+    """A disk as tools/new_disk.py makes it, with all programs, and with files that were saved before.
+    files: more (path, contents), or (path, None) for a folder. Also returns {slot: (version, size)}."""
+    with _of_build(source):
+        image = disks.image(size_mb, [HOST_FILE, ("/save", None), *files])
     held = {}
     for version in range(1, saves + 1):
         slot, _, size = put_save(image, seed, version)
@@ -76,13 +94,9 @@ def new_disk(size_mb: int, seed: int, saves: int, files=()) -> tuple[sefs.Image,
 
 
 # ---- things that are not what they seem ----
-def programs() -> list[Path]:
-    return sorted(p for folder in disks.FOLDERS for p in (ROOT / "kernel" / folder).iterdir() if p.is_file())
-
-
-def damaged_program(rng: random.Random) -> tuple[str, bytes]:
-    """(what is wrong, the file). Some still run, and may then do anything that a program may do."""
-    data = bytearray(rng.choice(programs()).read_bytes())
+def damaged_program(rng: random.Random, good: dict[str, bytes] | None = None) -> tuple[str, bytes]:
+    """(what is wrong, the file). The kernel must refuse to start any of them by itself."""
+    data = bytearray(rng.choice(list((good or programs()).values())))
     phoff, = struct.unpack_from("<Q", data, 32)
     count, = struct.unpack_from("<H", data, 56)
     odd = (0, 1, 0xFFF, 0x4000, 0x400000, 0xFFFFFFFF, 1 << 36, 1 << 47, 0xFFFFFFF040200000, 1 << 63, (1 << 64) - 1, (1 << 64) - 0x4000)
@@ -163,7 +177,7 @@ def interrupted(before: sefs.Image, after: sefs.Image) -> bytearray:
     return data
 
 
-def examine(data, touched: bool = False) -> tuple[list[str], list[str], dict]:
+def examine(data, touched: bool = False, source: Path = KERNEL) -> tuple[list[str], list[str], dict]:
     """(problems, notes, {slot: (version, size)}) of an image as the next start would find it.
     touched: a user was free to change any file, so only the filesystem itself is judged."""
     try:
@@ -174,9 +188,7 @@ def examine(data, touched: bool = False) -> tuple[list[str], list[str], dict]:
         names = {name for name, _, _ in image.listing("/")}
         if image.read(HOST_FILE[0]) != HOST_FILE[1]:
             problems.append("/host changed")
-        for program in programs():
-            if image.read(f"/{program.parent.name}/{program.name}") != program.read_bytes():
-                problems.append(f"the program {program.name} changed")
+        problems += [f"the program {path} changed" for path, right in programs(source).items() if image.read(path) != right]
         held = {}
         for name, _, size in image.listing("/save") if "save" in names else []:
             if name == "new":                       # not finished, so nothing was promised

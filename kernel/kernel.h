@@ -25,6 +25,7 @@
 #define USER_IMAGE_END   0x100000000UL
 #define USER_HEAP_BASE   0x400000000UL
 #define USER_HEAP_END    0x800000000UL
+#define USER_STACK_LOW   0xe00000000UL       /* the stack is at a random place between these two */
 #define USER_STACK_TOP   0xff0000000UL
 #define USER_STACK_PAGES 4u
 
@@ -112,6 +113,7 @@ void enter_user(struct trapframe *frame) __attribute__((noreturn));
 /* timer.c */
 void timer_init(void);
 void irq_handler(struct trapframe *frame);
+void irq_attach(uint32_t id, void (*handler)(void));    /* for a device; the handler must quiet it */
 uint64_t ticks(void);
 uint64_t timer_irqs(void);
 void timer_pause(void);                    /* wait about 20 ms with interrupts masked; panic only */
@@ -129,6 +131,7 @@ void thread_exit(void) __attribute__((noreturn));
 void thread_join(int id);
 void thread_block(const void *channel);    /* call with interrupts masked; recheck the condition and the kill flag before and after */
 void thread_block_for(const void *channel, uint64_t n);     /* the same, for at most n ticks */
+void thread_block_until(const void *channel, uint64_t tick);   /* the same, but at the latest until that tick; 0 = no limit */
 void thread_wake(const void *channel);
 void thread_interrupt(int id);             /* end a sleep or block early, and refuse all later sleeps */
 void thread_drop_user(void);               /* stop using the current user address space */
@@ -157,7 +160,7 @@ int proc_count(void);
 extern uint64_t proc_next_pid;             /* changed only by tests */
 void proc_list(void);
 void proc_programs(void);
-struct proc_row { uint64_t pid, pages; int tid; char name[16]; };
+struct proc_row { uint64_t pid, pages, family; int tid; char name[16]; };
 bool proc_row(int slot, struct proc_row *out);          /* false for an unused slot */
 int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3);
 int copy_user_string(char *dst, uint64_t src, size_t max);     /* from the current process; 0 or error */
@@ -181,6 +184,7 @@ void input_push(char c);                    /* any driver, any context */
 extern volatile bool input_stop;            /* Ctrl+C was typed at the kernel console; its commands clear it first */
 void input_foreground_changed(void);
 void input_line(char *buf, size_t size);
+void input_poll(int (*next)(void));         /* everything a device has now; next() gives -1 when it has no more */
 
 /* log.c */
 void klog(const char *fmt, ...) __attribute__((format(printf, 1, 2)));

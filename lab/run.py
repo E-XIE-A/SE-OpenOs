@@ -88,7 +88,8 @@ def main(argv=None) -> int:
     minutes = o.minutes or {"quick": 4, "long": 60, "matrix": 120, "case": 10 ** 6}[mode]
     out = (o.output or RESULTS / f"{time.strftime('%Y%m%d-%H%M%S')}-{mode}").resolve()
     out.mkdir(parents=True, exist_ok=True)
-    lab = cases.Lab(qemu, o.elf.resolve(), out)
+    built_in = o.elf.resolve().parent                       # its programs belong on the disk, if they are there
+    lab = cases.Lab(qemu, o.elf.resolve(), out, built_in if (built_in / "bin").is_dir() else ROOT / "kernel")
     begin, results, skipped = time.monotonic(), [], []
     for name in o.case or plan(o.mode, seed):
         if time.monotonic() - begin > minutes * 60:

@@ -11,7 +11,7 @@ from pathlib import Path
 from tkinter import filedialog, font, ttk
 
 from app import checks, host, machine
-from app.disks import SIZES_MB, DiskError, DiskExists, Disks, check_name, size_text, suggest_name, windows_name
+from app.disks import SIZES_MB, DiskDamaged, DiskError, DiskExists, Disks, NotRefreshed, check_name, size_text, suggest_name, windows_name
 
 # The same colours as kernel/theme.h.
 DESK, PANEL, EDGE = "#090b0d", "#101316", "#22272c"
@@ -19,6 +19,8 @@ BRIGHT, TEXT, DIM = "#e3e6e8", "#aeb5bb", "#78818a"
 ACCENT, ALERT = "#d4925c", "#e2675d"
 RAISED, HOVER, WARM = "#1a1f23", "#262c32", "#e2a673"
 NO_DISK, NEW_DISK = "No disk", "New disk"
+READY = {True: "Ready. Press Start. Programs can then reach the internet, this PC and your home network.",       # network on or off
+         False: "Ready. Press Start. Programs can reach nothing outside SE OpenOS."}
 OLD_DISK = checks.ROOT / "disk.img"         # made by Run-Desktop.bat and Run-Kernel.bat
 PAGES = (("start", "Start"), ("check", "Check this PC"), ("disks", "Disks"), ("iphone", "iPhone"))
 IPHONE = "SE OpenOS cannot be installed on an iPhone"
@@ -379,6 +381,7 @@ class App:
         row.pack(fill="x")
         row.columnconfigure(2, weight=1)
         self.mode, self.memory, self.disk = tk.StringVar(value=machine.WINDOW), tk.StringVar(value="512 MB"), tk.StringVar()
+        self.network, self.remark = tk.BooleanVar(value=True), ""
 
         def label(text, column):
             tk.Label(row, text=text, bg=PANEL, fg=DIM, font=self.small, anchor="w").grid(row=0, column=column, sticky="w", pady=(0, self.px(5)))
@@ -406,6 +409,14 @@ class App:
         self.status.pack(side="left", fill="x", expand=True)
         self.status.bind("<Configure>", lambda e: self.status.configure(wraplength=max(100, e.width - 6)))
         self.fix = ttk.Button(line, text="Show how to fix it", command=lambda: (self.show("check"), self.nav["check"].focus_set()))
+        net = tk.Frame(line, bg=PANEL)
+        net.pack(side="right", padx=(self.px(16), 0), before=self.status)
+        tk.Label(net, text="Network", bg=PANEL, fg=DIM, font=self.small).pack(side="left", padx=(0, self.px(10)))
+        self.networks = [ttk.Radiobutton(net, text=text, value=value, variable=self.network, style="Seg.Toolbutton", command=self.say_ready)
+                         for text, value in (("On", True), ("Off", False))]
+        for b, gap in zip(self.networks, (self.px(4), 0)):
+            b.pack(side="left", padx=(0, gap))
+        arrow_keys(self.networks)
         self.say("Checking this PC…")
 
         log = Panel(self, page, "console")
@@ -448,9 +459,13 @@ class App:
         else:
             self.fix.pack_forget()
 
+    def say_ready(self):
+        if self.checked and not self.blocked:
+            self.say(READY[self.network.get()])
+
     def say_running(self):
-        self.say("Running. Click in the SE OpenOS window and type help. If it keeps your mouse, press Ctrl+Alt+G." if self.machine.mode == machine.WINDOW
-                 else "Running. Type help below and press Enter.")
+        self.say(("Running. Click in the SE OpenOS window and type help. If it keeps your mouse, press Ctrl+Alt+G." if self.machine.mode == machine.WINDOW
+                  else "Running. Type help below and press Enter.") + (f" {self.remark}" if self.remark else ""), bad=bool(self.remark))
 
     def _show_log(self, text: str):
         """Redraw only from the first changed line."""
@@ -514,7 +529,8 @@ class App:
             return
         if self.blocked or not self.checked:
             return
-        choice, mode, memory = self.disk.get(), self.mode.get(), int(self.memory.get().split()[0])
+        choice, mode, memory, network = self.disk.get(), self.mode.get(), int(self.memory.get().split()[0]), self.network.get()
+        self.remark = ""
 
         def prepare():
             kernel, check = checks.read_kernel()                # again: the file may have changed since the check
@@ -527,17 +543,20 @@ class App:
                 return kernel, self.store.path(name)
             if choice == NO_DISK:
                 return kernel, None
-            path = self.store.path(choice)
-            health = self.store.check(choice)
-            if health.problems:
-                raise DiskError(f"{choice} is damaged, so SE OpenOS was not started. Restore a backup on the Disks page, or choose another disk.")
-            return kernel, path
+            try:
+                self.store.refresh(choice)                      # the programs of this version, for a disk from an older one
+            except DiskDamaged as error:
+                raise DiskError(f"{choice} is damaged, so SE OpenOS was not started. Restore a backup on the Disks page, "
+                                "or choose another disk.") from error
+            except NotRefreshed as error:                       # the user's files are fine, so start and say it
+                self.remark = str(error)
+            return kernel, self.store.path(choice)
 
         def ready(result):
             kernel, path = result
             self.refresh_disks(path.stem if path else "")
             try:
-                self.machine.start(self.qemu.path, kernel, mode, memory, path)      # on the main thread: see host.spawn
+                self.machine.start(self.qemu.path, kernel, mode, memory, path, network)     # on the main thread: see host.spawn
             except machine.MachineError as error:
                 self.say(str(error), bad=True)
                 return
@@ -586,7 +605,7 @@ class App:
             if wrong:
                 self.say(f"SE OpenOS cannot start yet. {self.blocked}", bad=True, fix=True)
             else:
-                self.say("Ready. Press Start.")
+                self.say_ready()
         self._buttons()
         if self.root.focus_lastfor() is self.root:      # nothing was chosen yet
             (self.fix if wrong else self.go).focus_set()
@@ -772,7 +791,7 @@ class App:
                            (self.go, not busy and (running or (self.checked and not self.blocked))),
                            (self.send, running and self.machine.ready), (self.interrupt, running and self.machine.ready),
                            (self.entry, running and self.machine.ready), (self.copy, bool(self.machine.text)), (self.disk_box, not busy and not running),
-                           (self.memory_box, not running), *((m, not running) for m in self.modes)):
+                           (self.memory_box, not running), *((m, not running) for m in (*self.modes, *self.networks))):
             button.state(["!disabled"] if on else ["disabled"])
         self.go.configure(text="Shut down" if running else "Start")
 

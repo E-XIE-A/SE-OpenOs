@@ -1,0 +1,50 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32532 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+
+Type 'help' for commands.
+openos> run sh
+SE OpenOS shell. Type 'help'.
+sh> spin &
+[pid 2] started
+sh> sh
+SE OpenOS shell. Type 'help'.
+sh> cat
+^\
+Killed.
+openos> ticks
+57 ticks, 0.57 seconds
+openos> ps
+PID   PARENT  NAME        STATE     MEM KiB  CPU ms  SYSCALLS
+openos> run cat
+hello
+hello
+Finished with status 0.
+openos> run cat &
+Started as pid 6.
+openos> ps
+PID   PARENT  NAME        STATE     MEM KiB  CPU ms  SYSCALLS
+   6       0  cat         alive         208       0         1
+openos> kill 6
+[pid 6] Killed.
+openos> run init
+[init] steady: running, starts 1, failures in a row 0
+[init] one-time: running, starts 1, failures in a row 0
+[init] crash-test: running, starts 1, failures in a row 0
+[service, pid 10] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400374)
+[init] one-time: finished, starts 1, failures in a row 0
+[init] crash-test: will restart, starts 1, failures in a row 1
+^C
+Killed.
+openos> ticks
+216 ticks, 2.16 seconds
+openos> ps
+PID   PARENT  NAME        STATE     MEM KiB  CPU ms  SYSCALLS
+openos> off
+Shutting down.

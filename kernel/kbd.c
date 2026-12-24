@@ -22,7 +22,7 @@ _Static_assert(sizeof(struct ring) <= PAGE_SIZE && sizeof(struct kbd_event) == 8
 static struct ring *ring;                   /* NULL when there is no working keyboard */
 static uint64_t base;
 static uint16_t seen;
-static uint32_t posted;                     /* bit per buffer the device currently owns */
+static uint64_t posted;                     /* bit per buffer the device currently owns */
 static struct keys keys;
 
 /* ---- characters waiting for the console ----
@@ -70,21 +70,21 @@ int key_event(struct keys *k, unsigned code, unsigned value) {
 }
 
 /* ---- the queue ---- */
-int kbd_take(const struct kbd_used *used, uint16_t *next, uint32_t *owned) {
+int kbd_take(const struct kbd_used *used, uint16_t *next, uint64_t *owned) {
     uint16_t waiting = (uint16_t)(used->idx - *next);
     if (!waiting) return -1;
     if (waiting > KBD_QUEUE) return -2;
     barrier();
     uint32_t id = used->ring[*next % KBD_QUEUE].id, len = used->ring[*next % KBD_QUEUE].len;    /* read once */
     if (id >= KBD_QUEUE || !(*owned >> id & 1) || len != sizeof(struct kbd_event)) return -2;
-    *owned &= ~(1u << id);
+    *owned &= ~(1ull << id);
     ++*next;
     return (int)id;
 }
 static void give(unsigned id) {             /* let the device fill this buffer */
     ring->desc[id] = (struct desc){ V2P(&ring->event[id]), sizeof(struct kbd_event), 2 /* device writes */, 0 };
     ring->avail.ring[ring->avail.idx % KBD_QUEUE] = (uint16_t)id;
-    posted |= 1u << id;
+    posted |= 1ull << id;
     barrier();
     ring->avail.idx++;
     barrier();
@@ -167,7 +167,7 @@ static bool start(void) {
     return true;
 }
 bool kbd_init(void) {
-    vmm_map(SLOTS, VM_DEVICE);
+    if (!vmm_mapped(SLOTS)) vmm_map(SLOTS, VM_DEVICE);     /* mapping again would briefly take it from other drivers */
     for (int i = 0; i < SLOT_N; i++) {
         base = SLOT(i);
         if (REG(MAGIC) != 0x74726976 || REG(VERSION) != 2 || REG(DEVICE) != 18 || !has_letter_keys()) continue;

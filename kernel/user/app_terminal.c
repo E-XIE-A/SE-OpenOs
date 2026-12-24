@@ -1,4 +1,5 @@
-/* A window with a shell in it. The shell reads and writes pipes; editing the line happens here. */
+/* A window with a shell in it. The shell reads and writes pipes; editing the line happens here.
+ * "terminal /bin/NAME" types that path when the shell is ready. */
 #include "app.h"
 #define COLS  152
 #define LINES 500
@@ -9,7 +10,7 @@ struct line { char text[COLS]; uint8_t n; };
 static struct line lines[LINES];
 static int64_t last, back;                  /* line being written, and lines scrolled up */
 static int cols, rows;
-static char typed[2 * PATH_MAX], past[PAST][2 * PATH_MAX];
+static char typed[240], past[PAST][240];
 static int typed_n, caret, past_n, past_at;
 static int64_t shell, to_shell = -1, from_shell = -1;
 static struct app a;
@@ -49,20 +50,12 @@ static void enter(void) {
     write_all(to_shell, "\n", 1);
     set_typed("");
 }
-/* The program this terminal was opened for is typed at the first prompt. A backslash keeps every
- * character that means something to the shell. */
-static void run(const char *path) {
-    typed_n = 0;
-    for (; *path; path++) {
-        char c = *path;
-        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '/' || c == '.' || c == '_' || c == '-')) typed[typed_n++] = '\\';
-        typed[typed_n++] = c;
-    }
-    typed[typed_n] = '\0';
-    caret = typed_n;
-    enter();
+/* A name from a disk could hold anything, and the shell would read "; rm" as a second command. */
+static bool plain(const char *s) {
+    for (; *s; s++) if (!((*s | 32) >= 'a' && (*s | 32) <= 'z') && !(*s >= '0' && *s <= '9') && *s != '/' && *s != '_' && *s != '-' && *s != '.') return false;
+    return true;
 }
-static bool prompted(void) { const struct line *l = at(last); return l->n >= 2 && l->text[l->n - 2] == '>' && l->text[l->n - 1] == ' '; }
+static bool at_prompt(void) { return at(last)->n == 4 && at(last)->text[0] == 's' && at(last)->text[1] == 'h' && at(last)->text[2] == '>'; }
 static bool key(uint32_t k, uint32_t mods) {    /* false: end */
     if (mods & APP_CTRL) {
         if (k == 'c') {
@@ -127,9 +120,11 @@ static void draw(void) {
 }
 int main(const char *arg, uint64_t leftovers) {
     (void)leftovers;
+    const char *first = plain(arg) ? arg : "";
     if (!app_open(&a, "terminal", 680, 452, APP_RESIZABLE)) return 1;
     a.keep_tab = true;
     cols = 80;
+    if (*arg && !*first) { say("That file name has unusual characters, so it was not typed."); next_line(); }
     if (!start()) { sys_app_notify("The shell could not start."); return 1; }
     a.input = from_shell;
     bool open = true;
@@ -150,7 +145,7 @@ int main(const char *arg, uint64_t leftovers) {
             int64_t n = sys_read(from_shell, buf, sizeof buf);
             if (n <= 0) break;              /* the shell has ended */
             put(buf, n);
-            if (arg[0] && prompted()) { run(arg); arg = ""; }
+            if (*first && at_prompt()) { set_typed(first); enter(); first = ""; }
         } else if (sys_wait_now(shell) != E_AGAIN) { shell = 0; break; }
         draw();
     }

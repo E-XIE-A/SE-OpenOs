@@ -1,0 +1,74 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32532 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+
+Type 'help' for commands.
+openos> programs
+hello
+counter
+spin
+probe
+sh
+echo
+cat
+upper
+wc
+ps
+sleep
+log
+init
+service
+ipctest
+fstest
+launcher
+terminal
+files
+editor
+monitor
+settings
+notices
+apptest
+openos> run hello world
+Hello from a protected program. pid 1, argument: world
+Using 192 KiB of 4096 KiB allowed.
+Finished with status 0.
+openos> run counter &
+Started as pid 2.
+openos> [counter] 1
+run nothing
+No program called 'nothing'. Try 'programs'.
+openos> run spin
+^C
+Killed.
+openos> run spin &
+Started as pid 4.
+openos> selftest
+Stop the running programs first ('ps', 'kill'): the tests count memory and processes.
+openos> ps
+PID   PARENT  NAME        STATE     MEM KiB  CPU ms  SYSCALLS
+   2       0  counter     alive         192       0         4
+   4       0  spin        alive         176      38         0
+openos> kill 4
+[pid 4] Killed.
+openos> kill 99
+No such pid.
+openos> run probe read-kernel
+[probe, pid 5] stopped: memory access fault, read at 0xfffffff040200000: permission denied (PC 0x400320)
+Stopped by a fault. The kernel is still running.
+openos> run probe escape
+escape:.[31m.
+Finished with status 0.
+openos> kill 2
+[pid 2] Killed.
+openos> ps
+PID   PARENT  NAME        STATE     MEM KiB  CPU ms  SYSCALLS
+openos> version
+SE OpenOS Alpha 3.0 (generic QEMU kernel, not iPhone firmware)
+openos> off
+Shutting down.

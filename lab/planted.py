@@ -75,6 +75,7 @@ def build(change=None) -> Path:
     """A kernel with one change, in its own folder."""
     folder = Path(tempfile.mkdtemp(prefix="lab-planted-"))
     shutil.copytree(ROOT / "kernel", folder / "kernel")
+    shutil.copytree(ROOT / "tools", folder / "tools", ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copy(ROOT / "VERSION", folder)
     if change:
         name, old, new = change
@@ -98,7 +99,7 @@ class Bench:
         self.known: dict[str, cases.Result] = {}
 
     def run(self, folder: Path, name: str) -> cases.Result:
-        return cases.Lab(self.qemu, folder / "kernel" / "kernel.elf", folder / "out").run(name)
+        return cases.Lab(self.qemu, folder / "kernel" / "kernel.elf", folder / "out", folder / "kernel").run(name)
 
     def unchanged(self, name: str) -> cases.Result:
         if name not in self.known:

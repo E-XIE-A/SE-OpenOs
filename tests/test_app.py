@@ -15,13 +15,16 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 NEW = [("apps", True, 4096), ("bin", True, 4096), ("home", True, 4096)]         # what every new disk starts with, see tools/new_disk.py
+USED = sorted([*NEW, ("audit", True, 4096)])              # and after the first start: the kernel keeps its audit log there
 from app import checks, disks, host, machine  # noqa: E402
 import manifest  # noqa: E402  (tools/, put on the path by app.checks)
+import sign  # noqa: E402
 
 QEMU = checks.find_qemu()
 needs_qemu = pytest.mark.skipif(not QEMU, reason="QEMU is not installed")
 linux = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux only")
 ODD = "José's dïsks, 中文 (1)"
+PRIVATE = sign.KEY_HEADER + "\n" + "0" * 64 + "\n"         # looks like a key; no real one is ever in the project
 
 
 @pytest.fixture
@@ -105,12 +108,31 @@ def release(tmp_path_factory):
     tree = base / "tree"
     shutil.copytree(ROOT, tree, ignore=shutil.ignore_patterns(".git", "TEST-RESULTS", "__pycache__", ".pytest_cache", "*.img"))
     (tree / manifest.NAME).write_text("left over from an older release")
+    for name in ("keys/developer.key", "keys/notes.txt", "kernel/second.key"):          # private: must not go into the ZIP
+        (tree / name).parent.mkdir(exist_ok=True)
+        (tree / name).write_text(PRIVATE)
     result = subprocess.run([sys.executable, str(tree / "release-build.py")], capture_output=True, text=True, timeout=120)
     assert result.returncode == 0, result.stdout + result.stderr
+    assert len(list(base.glob("*.zip"))) == len(list(base.glob("*.zip.sha256"))) == 3
     with zipfile.ZipFile(next(base.glob("SE-OpenOS-Engineering-Lab-*.zip"))) as z:
         assert len(z.namelist()) == len(set(z.namelist()))
         z.extractall(base / ODD)
     return next((base / ODD).iterdir())
+
+
+def test_a_release_holds_no_private_key_and_trusts_none(release):
+    assert not (release / "keys").exists() and not list(release.rglob("*.key"))
+    tree = release.parents[1] / "tree"
+
+    def refused():
+        result = subprocess.run([sys.executable, str(tree / "release-build.py")], capture_output=True, text=True, timeout=120)
+        return result.returncode and result.stdout + result.stderr
+    (tree / "notes.txt").write_text(PRIVATE)
+    assert "notes.txt holds a private key" in refused()
+    (tree / "notes.txt").unlink()
+    kernel = tree / manifest.KERNEL
+    kernel.write_bytes(kernel.read_bytes().replace(b"trusted key: []", b"trusted key: [" + b"ab" * 32 + b"]"))
+    assert "trusts a signing key" in refused()
 
 
 def test_release_zip_holds_a_correct_checksum_list(release):
@@ -141,6 +163,25 @@ def test_missing_qemu_is_explained_with_the_official_link(monkeypatch, tmp_path)
     exe = tmp_path / "qemu" / "qemu-system-aarch64.exe"
     exe.write_bytes(b"MZ")
     assert checks.find_qemu() == str(exe)
+
+
+def test_a_qemu_in_the_current_folder_is_never_started(monkeypatch, tmp_path):
+    """It could have come with a download. Windows itself, and Python's shutil.which, look there first."""
+    import run_kernel_qemu
+    here, there = tmp_path / "here", tmp_path / "there"
+    for folder in (here, there):
+        folder.mkdir()
+        for name in ("qemu-system-aarch64", "qemu-system-aarch64.exe"):
+            (folder / name).write_bytes(b"MZ")
+            (folder / name).chmod(0o755)
+    monkeypatch.chdir(here)
+    monkeypatch.setenv("PATH", os.pathsep.join([".", "", str(there)]))
+    right = str(there / ("qemu-system-aarch64.exe" if host.WINDOWS else "qemu-system-aarch64"))
+    assert checks.find_qemu() == run_kernel_qemu.find_qemu() == right
+    monkeypatch.setenv("PATH", ".")
+    for name in ("ProgramFiles", "ProgramW6432"):
+        monkeypatch.delenv(name, raising=False)
+    assert run_kernel_qemu.find_qemu() is None and str(here) not in str(checks.find_qemu()) and not str(checks.find_qemu()).startswith(".")
 
 
 @linux
@@ -267,6 +308,102 @@ def test_any_bytes_as_a_disk_give_a_plain_message(store):
                 use()
             except disks.DiskError as error:
                 assert str(error).endswith(".")
+
+
+# ---- a disk from an older version ----
+def older(path, full=False):
+    """A disk as another version left it: one other program, no /apps, and files of the user. Returns its bytes."""
+    image = disks.sefs.Image.create(16 << 20)
+    for name, content in (("/bin", None), ("/bin/ls", b"from another version"), ("/bin/mine", b"my own program"), ("/home", None),
+                          ("/home/letter", b"Dear reader\n" * 5000)):
+        image.mkdir(name) if content is None else image.write(name, content)
+    while full and (free := sum(not image.used(block) for block in range(image.blocks))) > 40:
+        image.write(f"/home/big{free}", bytes(min(disks.sefs.MAX_SIZE, (free - 30) * disks.sefs.BLOCK)))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    image.save(path)
+    return path.read_bytes()
+
+
+def current(path):
+    """It has every program of this version, and the user's files are as they were."""
+    image = disks.sefs.Image.load(path)
+    return image.check() == ([], []) and all(image.read(name) == content for name, content in disks.new_disk.programs().items()) \
+        and image.read("/bin/mine") == b"my own program" and image.read("/home/letter") == b"Dear reader\n" * 5000
+
+
+def test_an_older_disk_gets_the_programs_of_this_version(store):
+    older(store.path("Old"))
+    assert sorted(store.refresh("Old")) == sorted(disks.new_disk.programs()) and current(store.path("Old"))
+    was = store.path("Old").stat()
+    assert store.refresh("Old") == []                       # nothing to do: nothing is written
+    now = store.path("Old").stat()
+    assert (now.st_ino, now.st_mtime_ns) == (was.st_ino, was.st_mtime_ns)
+    store.create("New", 16)
+    assert store.refresh("New") == [] and not list(store.home.rglob("*.partial"))
+
+
+@pytest.mark.parametrize("moment, done", [
+    ("disks.os.fsync = lambda file: os._exit(9)", False),
+    ("disks.os.replace = lambda a, b: os._exit(9)", False),
+    ("real = disks.os.replace; disks.os.replace = lambda a, b: (real(a, b), os._exit(9))", True)])
+def test_a_crash_while_programs_are_replaced_leaves_a_whole_disk(store, home, moment, done):
+    before = older(store.path("Old"))
+    result = python(f"""
+        import os
+        from pathlib import Path
+        from app import disks
+        {moment}
+        disks.Disks(Path(sys.argv[1])).refresh("Old")
+        """, home)
+    assert result.returncode == 9, result.stderr[-300:]
+    assert current(store.path("Old")) if done else store.path("Old").read_bytes() == before
+    store.clean_up()
+    store.refresh("Old")
+    assert current(store.path("Old"))
+
+
+def test_a_disk_that_cannot_get_the_programs_is_left_as_it_is(store, monkeypatch):
+    path = store.path("Old")
+    # Damaged, or not a disk at all: refused, and the app does not start it.
+    image = disks.sefs.Image(bytearray(older(path)))
+    image.add_entry(disks.sefs.ROOT, "home", image.new_inode(disks.sefs.FILE, b""))
+    image.save(path)
+    before = path.read_bytes()
+    with pytest.raises(disks.DiskDamaged, match="is damaged"):
+        store.refresh("Old")
+    assert path.read_bytes() == before
+    path.write_bytes(b"x" * 70000)
+    with pytest.raises(disks.DiskError, match="cannot be used"):
+        store.refresh("Old")
+    assert path.read_bytes() == b"x" * 70000
+    # Whole, but there is no room: on the disk itself, then on this computer. It can still be used.
+    before = older(path, full=True)
+    with pytest.raises(disks.NotRefreshed, match="could not be replaced"):
+        store.refresh("Old")
+    assert path.read_bytes() == before and store.check("Old").problems == []
+    before = older(path)
+    monkeypatch.setattr(disks.shutil, "disk_usage", lambda p: shutil._ntuple_diskusage(1 << 40, 0, 5 << 20))
+    with pytest.raises(disks.NotRefreshed, match="only 5 MB is free"):
+        store.refresh("Old")
+    assert path.read_bytes() == before
+
+
+@needs_qemu
+@linux
+def test_the_runner_brings_an_older_disk_up_to_date(tmp_path):
+    def run(disk):                                  # the first characters are lost while the serial port is switched on
+        return subprocess.run([sys.executable, str(ROOT / "tests" / "run_kernel_qemu.py"), "--interactive", "--no-net", "--disk", str(disk)],
+                              input="\n\nrun /bin/ls /home\noff\n", capture_output=True, text=True, timeout=120).stdout
+    path = tmp_path / "old disk.img"
+    older(path)
+    said = run(path)
+    assert "Replaced" in said and "letter" in said and "Shutting down" in said and current(path), said[-800:]
+    assert "Replaced" not in run(path)
+    image = disks.sefs.Image(bytearray(older(path)))
+    image.add_entry(disks.sefs.ROOT, "home", image.new_inode(disks.sefs.FILE, b""))
+    image.save(path)
+    said = run(path)
+    assert "is damaged" in said and "Shutting down" in said and disks.sefs.Image.load(path).read("/bin/ls") == b"from another version", said[-800:]
 
 
 def test_damaged_backup_is_not_restored(store):
@@ -437,7 +574,7 @@ def test_disk_held_by_another_program_is_left_alone(store, home, tmp_path):
         assert holder.stdout.readline().strip() == "held"
         assert store.busy("d")
         for job in (lambda: store.check("d"), lambda: store.backup("d"), lambda: store.files("d"), lambda: store.copy_in("d", tmp_path / "n", "/n"),
-                    lambda: store.restore(saved, "d", overwrite=True)):
+                    lambda: store.restore(saved, "d", overwrite=True), lambda: store.refresh("d")):
             with pytest.raises(disks.DiskBusy):
                 job()
         assert "In use" in checks.check_disks(store)[0].detail and len(store.backups()) == 1
@@ -457,7 +594,7 @@ def test_disk_opened_the_way_qemu_opens_it_on_windows(store, tmp_path):
     handle = kernel.CreateFileW(str(store.path("d")), 0xC0000000, 1, None, 3, 0, None)      # read and write; others may only read
     try:
         assert handle not in (None, ctypes.c_void_p(-1).value)
-        for job in (lambda: store.check("d"), lambda: store.backup("d"), lambda: store.copy_in("d", tmp_path / "n", "/n")):
+        for job in (lambda: store.check("d"), lambda: store.backup("d"), lambda: store.copy_in("d", tmp_path / "n", "/n"), lambda: store.refresh("d")):
             with pytest.raises(disks.DiskBusy):
                 job()
     finally:
@@ -503,18 +640,47 @@ def test_start_use_and_shut_down(pc, store, home):
     pc._type(b"rm /hello")                          # half a line; shutting down must not run it
     assert pc.stop(30) and not pc.running
     assert pc.ending() == ("SE OpenOS shut down.", False)
-    assert store.files("My disk") == [*NEW, ("hello", False, 13)] and store.check("My disk").problems == []
+    assert store.files("My disk") == [*USED, ("hello", False, 13)] and store.check("My disk").problems == []
     assert "Shutting down" in (home / "logs" / "last-run.log").read_text()
     pc.start(QEMU, KERNEL, machine.TEXT, 128, disk)
     wait(lambda: pc.ready)
     assert "Shutting down" not in pc.text
     pc._type(b"write /half x")                      # the same at the first prompt
     assert pc.stop(30)
-    assert store.files("My disk") == [*NEW, ("hello", False, 13)]
+    assert store.files("My disk") == [*USED, ("hello", False, 13)]
     pc.start(QEMU, KERNEL, machine.TEXT, 128, None)
     wait(lambda: pc.ready)
     assert "[ok] disk" not in pc.text
     assert "Shutting down" in (home / "logs" / "previous-run.log").read_text()
+
+
+@needs_qemu
+def test_the_app_locks_the_disk_where_qemu_does_not(pc, store, monkeypatch):
+    held, start = [], host.spawn
+
+    def spawn(command, folder):
+        with monkeypatch.context() as here:
+            here.setattr(host, "WINDOWS", sys.platform == "win32")
+            return start(command, folder)
+    disk = store.create("d", 16)
+    monkeypatch.setattr(host, "WINDOWS", True)
+    monkeypatch.setattr(host, "lock", held.append)
+    monkeypatch.setattr(host, "spawn", spawn)
+    pc.start(QEMU, KERNEL, machine.TEXT, 128, disk)
+    assert len(held) == 1 and Path(held[0].name) == disk and not held[0].closed
+    wait(lambda: pc.ready)
+    assert pc.stop(30) and held[0].closed
+    monkeypatch.setattr(host, "spawn", lambda cmd, folder: (_ for _ in ()).throw(FileNotFoundError(2, "gone")))
+    with pytest.raises(machine.MachineError, match="could not be started"):
+        pc.start(QEMU, KERNEL, machine.TEXT, 128, disk)
+    assert len(held) == 2 and held[1].closed
+
+    def refuse(file):
+        raise OSError(33, "locked")
+    monkeypatch.setattr(host, "lock", refuse)
+    with pytest.raises(machine.MachineError, match="d is in use"):
+        pc.start(QEMU, KERNEL, machine.TEXT, 128, disk)
+    assert not pc.running and pc.held is None
 
 
 @needs_qemu
@@ -620,6 +786,23 @@ def test_qemu_gets_only_short_plain_paths(store, home):
         line = machine.command("qemu", mode, 512, disk)
         assert all(part.isascii() for part in line) and "file=disks/My disk.img" in " ".join(line)
         assert "none" == line[line.index("-nic") + 1] and ("-display" in line) == (mode == machine.TEXT)
+
+
+def test_the_network_can_be_switched_off(pc):
+    """On, programs reach out and nothing reaches in. Off, there is no network device at all."""
+    for mode in (machine.WINDOW, machine.TEXT):
+        on, off = (machine.command("qemu", mode, 512, None, network=n) for n in (True, False))
+        assert machine.command("qemu", mode, 512, None) == on and sorted(on) == sorted(off + machine.NETWORK)
+        assert "virtio-rng-device" in off and "fwd" not in " ".join(on) and not any("net" in part for part in off)
+
+
+@linux
+def test_a_qemu_without_a_network_says_what_to_do(pc, tmp_path):
+    said = "qemu: -netdev user,id=net0: network backend 'user' is not compiled into this binary"
+    pc.start(fake_qemu(tmp_path, f'echo "{said}"; exit 1'), KERNEL)
+    wait(lambda: not pc.running)
+    pc.kill()
+    assert pc.ending() == ("This QEMU cannot give SE OpenOS a network. Switch Network off and start again.", True)
 
 
 def test_typing_that_the_kernel_cannot_read_is_refused(pc):

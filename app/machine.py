@@ -20,11 +20,19 @@ class MachineError(Exception):
     """The message is a full sentence for the user."""
 
 
-def command(qemu: str, mode: str, memory_mb: int, disk: str | None, kernel: str = "run/kernel.elf") -> list:
+# Nothing can reach SE OpenOS from outside, because no port is forwarded. Its programs can reach what this
+# computer can reach, which includes the computer itself.
+NETWORK = ["-netdev", "user,id=net0", "-device", "virtio-net-device,netdev=net0"]
+
+
+def command(qemu: str, mode: str, memory_mb: int, disk: str | None, kernel: str = "run/kernel.elf", network: bool = True) -> list:
     if mode not in (WINDOW, TEXT) or memory_mb not in MEMORY_MB:
         raise MachineError("That setting does not exist.")
     cmd = [qemu, "-M", "virt", "-cpu", "cortex-a76", "-smp", "4", "-m", f"{memory_mb}M", "-monitor", "none", "-serial", "stdio",
-           "-nic", "none", "-no-reboot", "-name", "SE OpenOS", "-kernel", kernel, "-global", "virtio-mmio.force-legacy=false"]
+           "-nic", "none", "-no-reboot", "-name", "SE OpenOS", "-kernel", kernel, "-global", "virtio-mmio.force-legacy=false",
+           "-device", "virtio-rng-device"]          # good random numbers
+    if network:
+        cmd += NETWORK
     if mode == WINDOW:
         cmd += ["-device", "ramfb", "-device", "virtio-keyboard-device", "-device", "virtio-tablet-device"]     # no -display: QEMU opens its usual window
     else:
@@ -61,16 +69,37 @@ class Machine:
     def __init__(self, home: Path):
         self.home, self.logs = home, home / "logs"
         self.process = None
+        self.held = None                    # the disk, while QEMU has it
         self.stopping = False
         self.output = Output()
         self.guard = threading.Lock()       # for output
         self.typing = threading.Lock()
         self.started = 0.0
-        self.mode, self.memory_mb, self.disk = TEXT, 0, None
+        self.mode, self.memory_mb, self.disk, self.network = TEXT, 0, None, True
 
     @property
     def running(self) -> bool:
-        return self.process is not None and self.process.poll() is None
+        if self.process is not None and self.process.poll() is None:
+            return True
+        self._release()                     # so the disk is free for anyone who has seen that it stopped
+        return False
+
+    def _hold(self, disk: Path | None):
+        """QEMU locks its disk itself, but not on Windows. There this app keeps the lock for as long as QEMU runs."""
+        if not disk or not host.WINDOWS:
+            return None
+        file = open(disk, "rb")
+        try:
+            host.lock(file)
+        except OSError:
+            file.close()
+            raise MachineError(f"{disk.stem} is in use by another program.") from None
+        return file
+
+    def _release(self) -> None:
+        held, self.held = self.held, None
+        if held:
+            held.close()
 
     @property
     def text(self) -> str:
@@ -83,7 +112,8 @@ class Machine:
         with self.guard:
             return self.output.prompted
 
-    def start(self, qemu: str, kernel: bytes, mode: str = WINDOW, memory_mb: int = 512, disk: Path | None = None) -> None:
+    def start(self, qemu: str, kernel: bytes, mode: str = WINDOW, memory_mb: int = 512, disk: Path | None = None,
+              network: bool = True) -> None:
         """`kernel` must have passed checks.read_kernel. `disk` must be in the disks folder of this home."""
         if self.running:
             raise MachineError("SE OpenOS is already running.")
@@ -92,16 +122,18 @@ class Machine:
             kernel_path = self.home / "run" / "kernel.elf"
             disks.write_file(kernel_path, [kernel], len(kernel), overwrite=True)
             name = disk.relative_to(self.home).as_posix() if disk else None
-            cmd = command(qemu, mode, memory_mb, name)
+            cmd = command(qemu, mode, memory_mb, name, network=network)
             self.output = Output()
             log = self._open_log()
+            self.held = self._hold(disk)
             self.process = host.spawn(cmd, self.home)
         except disks.DiskError as error:
             raise MachineError(str(error)) from error
         except OSError as error:
+            self._release()
             raise MachineError(f"QEMU could not be started: {disks.explain(error)}") from error
         self.stopping, self.started = False, time.monotonic()
-        self.mode, self.memory_mb, self.disk = mode, memory_mb, disk.stem if disk else None
+        self.mode, self.memory_mb, self.disk, self.network = mode, memory_mb, disk.stem if disk else None, network
         self.reader = threading.Thread(target=self._read, args=(self.process, self.output, log), daemon=True)
         self.reader.start()
 
@@ -129,6 +161,7 @@ class Machine:
         if log:
             log.close()
         process.wait()
+        self._release()
 
     # ---- typing ----
     def _type(self, data: bytes) -> None:
@@ -203,6 +236,8 @@ class Machine:
             return "SE OpenOS did not answer, so it was switched off. Your disk is safe.", False
         if code and not self.ready:
             lines = [line for line in text.splitlines() if line.strip()]
+            if self.network and any("network backend" in line or "-netdev" in line for line in lines):
+                return "This QEMU cannot give SE OpenOS a network. Switch Network off and start again.", True
             return "QEMU stopped before SE OpenOS started. " + (f"It said: {lines[-1][-200:]}" if lines else "The log is empty."), True
         if code:
             return f"QEMU stopped by itself (code {code}). Your disk is safe; you can start it again.", True

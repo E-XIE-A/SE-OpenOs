@@ -39,8 +39,9 @@ class Result:
 class Lab:
     """What the cases share: where QEMU and the kernel are, and where logs go."""
 
-    def __init__(self, qemu: str, elf: Path, out: Path):
+    def __init__(self, qemu: str, elf: Path, out: Path, source: Path = content.KERNEL):
         self.qemu, self.elf, self.out = qemu, Path(elf), Path(out)
+        self.source = Path(source)                          # the folder that the kernel was built in, with bin/ and apps/
         self.folder = tempfile.TemporaryDirectory()
         self.scratch = Path(self.folder.name)               # disk images; one case runs at a time
         self.result: Result | None = None
@@ -76,6 +77,13 @@ class Lab:
         self.out.mkdir(parents=True, exist_ok=True)
         (self.out / f"{name.replace(':', '-')}.log").write_text("".join(self.logs), encoding="utf-8")
         return self.result
+
+    def new_disk(self, size_mb: int, seed: int, saves: int, files=()):
+        return content.new_disk(size_mb, seed, saves, files, self.source)
+
+    def examine(self, data, touched: bool = False):
+        self.result.images += 1
+        return content.examine(data, touched, self.source)
 
     def keep(self, data: bytes, what: str) -> None:
         """Keep the disk of a failure next to its log."""
@@ -127,7 +135,7 @@ def shape(lab: Lab, seed: int) -> None:
                          f"{', exact timing' if s['exact'] else ''}: {s['work']}"
     image = lab.scratch / "disk.img" if has_disk else None
     if image:
-        content.new_disk(2, seed, 3)[0].save(image)
+        lab.new_disk(2, seed, 3)[0].save(image)
     options = dict(ram=s["ram"], cpus=s["cpus"], cpu=s["cpu"], devices=s["devices"], disk=image, exact=s["exact"])
     if s["work"] == "selftest":
         text = lab.guest("test=all", 900, **options)
@@ -136,8 +144,7 @@ def shape(lab: Lab, seed: int) -> None:
     else:
         prompt(lab, seed, s, options)
     if image:
-        problems, notes, _ = content.examine(image.read_bytes())
-        lab.result.images += 1
+        problems, notes, _ = lab.examine(image.read_bytes())
         lab.result.problems += problems + notes
 
 
@@ -201,7 +208,7 @@ def measure(lab: Lab, _seed: int = 0) -> None:
     metrics["size: kernel.elf bytes"] = lab.elf.stat().st_size
     metrics["count: self-tests"] = int(re.search(r"SELFTEST: (\d+) passed", text)[1])
     image = lab.scratch / "disk.img"
-    content.new_disk(2, 0, 0)[0].save(image)
+    lab.new_disk(2, 0, 0)[0].save(image)
     text = lab.guest("test=lab-measure", 900, ram=128, cpus=1, exact=True, devices=DESKTOP, disk=image)
     need(text, "LAB-RESULT: PASS", "LAB-TIME: 5 windows")
     metrics |= {f"desktop: {name}": int(value) for name, value in re.findall(r"LAB-TIME: (.+) (\d+)\n", text)}
@@ -251,7 +258,7 @@ def stress(lab: Lab, seed: int, steps: int = 200, mode: str = "stress", during=N
     devices = DESKTOP if windows else ("screen",) if rng.random() < 0.3 else ()
     options = dict(ram=rng.choice((64, 96, 128, 256) if windows else (64, 64, 96, 128, 256)), cpus=rng.choice((1, 2, 4)), devices=devices,
                    exact=during is None and rng.random() < 0.15)
-    base = content.new_disk(rng.choice((1, 2, 4)), seed, 4)
+    base = lab.new_disk(rng.choice((1, 2, 4)), seed, 4)
     path = lab.scratch / "disk.img"
     if has_disk:
         base[0].save(path)
@@ -269,8 +276,7 @@ def stress(lab: Lab, seed: int, steps: int = 200, mode: str = "stress", during=N
 
 def after_load(lab: Lab, data: bytes, held: dict, touched: bool) -> None:
     """The disk after a run that has ended normally: whole, and what nobody was meant to change is unchanged."""
-    problems, notes, now = content.examine(data, touched)
-    lab.result.images += 1
+    problems, notes, now = lab.examine(data, touched)
     lab.result.problems += problems + notes + ([] if touched or now == held else ["files saved before the run changed"])
     if lab.result.problems:
         lab.keep(data, "disk")
@@ -295,7 +301,7 @@ def desktop(lab: Lab, seed: int, seconds: int = 15) -> None:
     rng = random.Random(f"desktop {seed}")
     # Sometimes there are more programs than the launcher can list, some with names that need care.
     more = [(f"/apps/{rng.choice(('x', 'a b', ';c', 'z-'))}{i}", b"not a program\n") for i in range(rng.choice((0, 0, 5, 90)))]
-    image, _ = content.new_disk(4, seed, 3, more)
+    image, _ = lab.new_disk(4, seed, 3, more)
     path = lab.scratch / "disk.img"
     image.save(path)
     options = dict(ram=rng.choice((64, 96, 256)), cpus=rng.choice((1, 2)), devices=DESKTOP, disk=path)
@@ -329,7 +335,7 @@ def program(lab: Lab, seed: int, count: int = 24) -> None:
     """Damaged, cut short and forged program files are refused, or stopped, or do no harm to the system."""
     rng = random.Random(f"program {seed}")
     bad = [content.damaged_program(rng) for _ in range(count)]
-    image, _ = content.new_disk(4, seed, 1, [("/bad", None), *((f"/bad/{i:03d}-{kind}", data) for i, (kind, data) in enumerate(bad))])
+    image, _ = lab.new_disk(4, seed, 1, [("/bad", None), *((f"/bad/{i:03d}-{kind}", data) for i, (kind, data) in enumerate(bad))])
     path = lab.scratch / "disk.img"
     image.save(path)
     text = lab.guest(f"test=lab-programs-{seed}-60", 120 + count * 5, disk=path, ram=rng.choice((64, 128)), devices=DESKTOP if rng.random() < 0.5 else ())
@@ -345,7 +351,7 @@ def settings(lab: Lab, seed: int) -> None:
     """/etc/settings holds noise. The desktop must come up all the same, and the settings program must be able to
     replace the file, or say that it cannot."""
     kind, noise = content.noisy_settings(random.Random(f"settings {seed}"))
-    image, _ = content.new_disk(4, seed, 1, [("/etc", None), ("/etc/settings", noise)])
+    image, _ = lab.new_disk(4, seed, 1, [("/etc", None), ("/etc/settings", noise)])
     path = lab.scratch / "disk.img"
     image.save(path)
     any_accent = ("see", lambda p, _v: None if p.at(24, 13) in ACCENTS.values() else f"the mark has the colour {p.at(24, 13):06x}")
@@ -409,8 +415,7 @@ class Saves:
 
 def recover(lab: Lab, data: bytes, saves: Saves | None, seed: int, keep: str = "after-fault") -> None:
     """The next start: it must work, find every promised file, save more, and leave a clean disk."""
-    problems, _, found = content.examine(data)
-    lab.result.images += 1
+    problems, _, found = lab.examine(data)
     if not problems and saves:
         problems = saves.problems(found)
     path = lab.scratch / "disk.img"
@@ -422,8 +427,7 @@ def recover(lab: Lab, data: bytes, saves: Saves | None, seed: int, keep: str = "
             seen = {int(s): (int(v), int(n)) for s, v, n in re.findall(r"LAB-FOUND: (\d+) (\d+) (\d+)\n", text)}
             if seen != found:
                 problems.append(f"the guest found {seen}, the host {found}")
-            again, notes, now = content.examine(path.read_bytes())
-            lab.result.images += 1
+            again, notes, now = lab.examine(path.read_bytes())
             problems += again + notes + Saves(seed + 1, found).hear(text).problems(now)
     except Trouble as trouble:
         problems.append(str(trouble))
@@ -432,9 +436,9 @@ def recover(lab: Lab, data: bytes, saves: Saves | None, seed: int, keep: str = "
         lab.result.problems += [f"next start: {p}" for p in problems]
 
 
-def start_disk(rng: random.Random, seed: int) -> tuple[bytes, dict]:
+def start_disk(lab: Lab, rng: random.Random, seed: int) -> tuple[bytes, dict]:
     """A disk with files. One in three was left by an earlier power cut, with a finished change still in its journal."""
-    image, held = content.new_disk(rng.choice((2, 2, 4)), seed, rng.randrange(1, 9))
+    image, held = lab.new_disk(rng.choice((2, 2, 4)), seed, rng.randrange(1, 9))
     if rng.random() < 0.67:
         return bytes(image.data), held
     before = content.sefs.Image(bytearray(image.data))
@@ -447,7 +451,7 @@ def with_faulty_disk(lab: Lab, seed: int, plan, count: int = 14, expect_all: boo
     """Work on a disk that misbehaves, then the next start. Most of the time the work is saving files, sometimes
     there is somebody at the screen. Returns what the guest printed and the faults that really happened."""
     rng = random.Random(f"disk {seed}")
-    data, held = start_disk(rng, seed)
+    data, held = start_disk(lab, rng, seed)
     windows = not expect_all and rng.random() < 0.3
     with faulty.FaultDisk(data, plan) as disk:
         text = lab.guest(f"test=lab-windows-{seed}-80" if windows else f"test=lab-save-{seed}-{count}", 400,
@@ -509,7 +513,7 @@ def vanish(lab: Lab, seed: int) -> None:
 def shrink(lab: Lab, seed: int) -> None:
     """The image is cut short. At the start: refused and not changed. Later: errors past the new end."""
     rng = random.Random(f"shrink {seed}")
-    data, held = start_disk(rng, seed)
+    data, held = start_disk(lab, rng, seed)
     length = rng.randrange(len(data) // 512) * 512
     if rng.random() < 0.5:
         at, writes = rng.randrange(200), []
@@ -532,7 +536,7 @@ def shrink(lab: Lab, seed: int) -> None:
 
 def missing(lab: Lab, seed: int) -> None:
     """One start without the disk, then it is back."""
-    data, held = start_disk(random.Random(f"missing {seed}"), seed)
+    data, held = start_disk(lab, random.Random(f"missing {seed}"), seed)
     need(lab.guest(f"test=lab-save-{seed}-3"), "no disk; files are off", "LAB-SAVE: status 100", "LAB-RESULT: PASS")
     lab.result.details = "one start without the disk, one with it again"
     recover(lab, data, Saves(seed, held), seed)
@@ -542,7 +546,7 @@ def damage(lab: Lab, seed: int) -> None:
     """Noise in the metadata. Files may be lost, and new damage may follow from it, but the kernel must not crash
     or hang."""
     rng = random.Random(f"damage {seed}")
-    image, held = content.new_disk(1, seed, 6)
+    image, held = lab.new_disk(1, seed, 6)
     good, bad = bytes(image.data), bytearray(image.data)
     end = image.first * content.sefs.BLOCK
     for _ in range(rng.choice((1, 3, 30))):
@@ -563,7 +567,7 @@ def damage(lab: Lab, seed: int) -> None:
 def cut_kill(lab: Lab, seed: int) -> None:
     """The machine is killed at a random moment. Everything it had written is on the disk."""
     rng = random.Random(f"cut-kill {seed}")
-    data, held = start_disk(rng, seed)
+    data, held = start_disk(lab, rng, seed)
     path, after, moment = lab.scratch / "disk.img", rng.randrange(20), rng.random() * 0.15
     path.write_bytes(data)
     with lab.machine(f"test=lab-save-{seed}-1000", disk=path) as m:
@@ -583,7 +587,7 @@ def cut_log(lab: Lab, seed: int, images: int = 60) -> None:
     """One run, then many power cuts at random points of its write log, losing any of the sectors that were
     not flushed yet. Every image is examined on the host; two are started."""
     rng = random.Random(f"cut-log {seed}")
-    data, held = start_disk(rng, seed)
+    data, held = start_disk(lab, rng, seed)
     load = rng.choice(("save", "save", "stress", "windows"))
     busy = load != "save"
     with faulty.FaultDisk(data) as disk:
@@ -595,10 +599,9 @@ def cut_log(lab: Lab, seed: int, images: int = 60) -> None:
     started = set(rng.sample(range(images), min(2, images)))
     for i in range(images):
         torn, safe, full, at = content.lost_power(log, data, rng)
-        problems, _, found = content.examine(torn)
-        problems_safe, _, least = content.examine(safe)
-        _, _, most = content.examine(full)
-        lab.result.images += 3
+        problems, _, found = lab.examine(torn)
+        problems_safe, _, least = lab.examine(safe)
+        _, _, most = lab.examine(full)
         problems += [f"what was flushed is not consistent: {p}" for p in problems_safe]
         for slot in {*least, *most, *found}:
             if found.get(slot) not in (least.get(slot), most.get(slot)):
@@ -615,7 +618,7 @@ def cut_log(lab: Lab, seed: int, images: int = 60) -> None:
     for entry in log[:flushed]:
         if entry[0] == "write":
             final[entry[1]:entry[1] + len(entry[2])] = entry[2]
-    _, _, found = content.examine(final)
+    _, _, found = lab.examine(final)
     lab.result.problems += [] if busy else saves.problems(found)
 
 

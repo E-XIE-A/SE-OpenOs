@@ -41,6 +41,14 @@ class DiskExists(DiskError):
     """Ask the user, then call again with overwrite=True."""
 
 
+class DiskDamaged(DiskError):
+    pass
+
+
+class NotRefreshed(DiskError):
+    """The disk is whole and can be used, but it keeps the programs it had."""
+
+
 @dataclass
 class Disk:
     name: str
@@ -310,6 +318,9 @@ class Disks:
         with self._open(name) as (_, image):
             return self._health(image)
 
+    def refresh(self, name: str) -> list[str]:
+        return refresh(self.path(name))
+
     def busy(self, name: str) -> bool:
         try:
             with hold(self.path(name)):
@@ -339,13 +350,14 @@ class Disks:
             self._replace(name, _read(file, size), size, overwrite)
         return target
 
-    def _must_be_healthy(self, image: sefs.Image, name: str) -> None:
+    @staticmethod
+    def _must_be_healthy(image: sefs.Image, name: str) -> None:
         try:
             problems = image.check()[0]
         except Exception:
             problems = ["it cannot be read"]
         if problems:
-            raise DiskError(f"{name} is damaged ({problems[0]}). Nothing was changed.")
+            raise DiskDamaged(f"{name} is damaged ({problems[0]}). Nothing was changed.")
 
     def _replace(self, name: str, chunks, size: int, overwrite: bool) -> str:
         target = self.path(name)
@@ -424,6 +436,30 @@ class Disks:
         with self._open(name) as (_, image):
             content = image.read(source)
         write_file(target, [content], len(content), overwrite=overwrite)
+
+
+def refresh(path: Path) -> list[str]:
+    """Give a disk the programs of this version. Returns the paths that were replaced.
+
+    SE OpenOS runs the programs in /bin and /apps only if they come from the same build as its kernel, so
+    call this before every start. Every other file on the disk stays as it is. A whole new image is written,
+    and only if something is different, so an interruption at any moment leaves the old one or the new one.
+    A damaged disk, or one that is in use, is not touched."""
+    name = path.stem
+    with hold(path) as file:
+        image = Disks._parse(_load(file, name), name)
+        Disks._must_be_healthy(image, name)
+        try:
+            changed = new_disk.refresh(image)
+            if changed:
+                Disks._must_be_healthy(image, name)
+                write_file(path, [image.data], len(image.data), overwrite=True, held=file)
+        except DiskBusy:
+            raise
+        except (new_disk.NotBuilt, sefs.SefsError, DiskError) as error:
+            raise NotRefreshed(f"The programs on {name} are from another version of SE OpenOS and could not be replaced, "
+                               f"so they will not start. The reason: {error}") from error
+    return changed
 
 
 def _inode(image: sefs.Image, number: int):

@@ -9,7 +9,6 @@ import argparse
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,6 +24,8 @@ import new_disk  # noqa: E402
 import app_scenarios  # noqa: E402
 import storage_scenarios  # noqa: E402
 import tool_scenarios  # noqa: E402
+import perm_scenarios  # noqa: E402
+import net_scenarios  # noqa: E402
 ELF = ROOT / "kernel" / "kernel.elf"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 PROMPT = b"openos> "
@@ -37,22 +38,27 @@ ATTACKS = [rf"\[probe, pid {i}\] stopped: {why}" for i, why in enumerate([
     f"memory access fault, read at {K}200000: {D}", f"memory access fault, write at {K}240000: {D}",
     f"instruction fetch fault, execute at {K}200000: {D}", f"memory access fault, read at 0x0000000009000000: {N}",
     f"memory access fault, write at 0x0000000000400000: {D}", rf"memory access fault, write at 0x0000000000\w+: {D}",
-    rf"instruction fetch fault, execute at 0x0000000000\w+: {D}", rf"instruction fetch fault, execute at 0x0000000fef\w+: {D}",
-    f"memory access fault, write at 0x0000000000000008: {N}", rf"memory access fault, write at 0x0000000fefe\w+: {N}|memory access fault, write at 0x0000000feffe\w+: {N}",
+    rf"instruction fetch fault, execute at 0x0000000000\w+: {D}", rf"instruction fetch fault, execute at 0x0000000[ef]\w{{8}}: {D}",
+    f"memory access fault, write at 0x0000000000000008: {N}", rf"memory access fault, write at 0x0000000[ef]\w{{8}}: {N}",
     "(undefined|privileged) instruction", "privileged instruction", "(undefined|privileged) instruction", "undefined instruction",
     "undefined instruction", "breakpoint", "floating point use", "privileged instruction", "privileged instruction",
     "privileged instruction", f"memory access fault, write at {K}240000: {D}", "misaligned program counter",
-    f"memory access fault, read at 0x0000000400000000: {N}", "privileged instruction"], 1)]
+    rf"memory access fault, read at 0x0000000[45]\w{{8}}: {N}", "privileged instruction"], 1)]
+# The stack is at a random place: the overflow must hit the guard page that the program announced.
+ATTACKS.append(rf"guard page at 0x(\w{{7}})0000\n\[probe, pid 10\] stopped: memory access fault, write at 0x00000\1\w{{4}}: {N}")
 CLEAN = ["KERNEL PANIC", "KERNEL FAULT", "FAIL", "Unknown probe"]
 SUITE = [f"Build: alpha-{VERSION}", "not iPhone firmware", r"SELFTEST: (\d{2,}) passed, 0 failed", "RESULT: PASS"] + ATTACKS
 
 
 def scenario(name, args="", ram="512M", cpus=4, cpu="cortex-a76", machine="virt", extra=(), send=(), want=(), forbid=(),
-             disk=None, read_only=False, legacy=False, errors=None, after=None, then=None):
+             disk=None, read_only=False, legacy=False, errors=None, after=None, then=None, net=None, patience=20, limit=0):
     """disk(path) makes an image; after(path) returns problems found on it; then is a second start with the same disk;
-    errors is a QEMU blkdebug configuration that makes chosen requests fail."""
+    errors is a QEMU blkdebug configuration that makes chosen requests fail; net(qemu) makes a network from
+    net_scenarios.py. A function in send runs on this computer, gets that network and returns problems.
+    patience: seconds to wait for a prompt; limit: seconds for everything, if the usual limit is too short."""
     return dict(name=name, args=args, ram=ram, cpus=cpus, cpu=cpu, machine=machine, extra=extra, send=send, want=want, forbid=forbid,
-                disk=disk, read_only=read_only, legacy=legacy, errors=errors, after=after, then=then)
+                disk=disk, read_only=read_only, legacy=legacy, errors=errors, after=after, then=then,
+                net=net, patience=patience, limit=limit)
 
 
 SCENARIOS = [
@@ -92,12 +98,16 @@ SCENARIOS = [
              want=[r"cat\n\^\\\nKilled", r"openos> ps\nPID.*\nopenos> ", r"\[init\] steady: running", r"\[init\] crash-test: will restart, starts 1", r"\^C\nKilled",
                    r"hello\nhello\nFinished with status 0", r"cat +alive", r"\[pid 6\] Killed", r"openos> ps\nPID.*\nopenos> off", "Shutting down"], forbid=CLEAN),
     # A program's line holds 255 characters. The rest is dropped and never written past the end of the buffer.
-    scenario("long-line", send=["run cat", b"y" * 300 + b"\r", b"\x04", "run cat", b"after\r", b"\x04", "off"],
-             want=[r"[^y]y{255}\ny{255}\n(?!y)", r"\nafter\nafter\nFinished with status 0", "Shutting down"], forbid=CLEAN + ["y{256}"]),
+    # Text that nobody reads must not keep Ctrl+C away.
+    scenario("long-line", send=["run cat", b"ready\r", ("wait", b"ready\nready\n"), b"y" * 300 + b"\r", b"\x04", "run cat", b"after\r", b"\x04",
+                                "run spin", b"z" * 1500, CTRL_C, "off"],
+             want=[r"[^y]y{255}\ny{255}\n(?!y)", r"\nafter\nafter\nFinished with status 0", r"run spin\n\^C\nKilled", "Shutting down"], forbid=CLEAN + ["y{256}"]),
     scenario("console-crash", send=["crash"], want=FAULT + ["write at 0x0000000000000008"]),
 ] + screen_qemu.scenarios(SUITE, CLEAN, FAULT)
 SCENARIOS += storage_scenarios.scenarios(scenario, SUITE, CLEAN)
 SCENARIOS += tool_scenarios.scenarios(scenario, CLEAN)
+SCENARIOS += perm_scenarios.scenarios(scenario, SUITE, CLEAN)
+SCENARIOS += net_scenarios.scenarios(scenario, SUITE, CLEAN, storage_scenarios.formatted)
 # Everything at once: typed on the virtual keyboard, shown on the screen, kept on the disk.
 WHOLE = screen_qemu.screen("whole-system", steps=[
     ("wait", "openos> "), ("keys", "mkdir /home\n"), ("wait", "openos> "), ("keys", "write /home/note it works\n"), ("wait", "openos> "),
@@ -123,9 +133,10 @@ SCENARIOS += app_scenarios.scenarios(CLEAN, FAULT)
 
 
 def find_qemu() -> str | None:
-    found = shutil.which("qemu-system-aarch64")
-    if found:
-        return found
+    for folder in os.get_exec_path():               # shutil.which would also take one from the current folder
+        path = os.path.join(folder, "qemu-system-aarch64" + (".exe" if sys.platform == "win32" else ""))
+        if os.path.isabs(path) and os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
     for base in filter(None, (os.environ.get("ProgramFiles"), os.environ.get("ProgramW6432"))):
         path = Path(base) / "qemu" / "qemu-system-aarch64.exe"
         if path.is_file():
@@ -133,17 +144,19 @@ def find_qemu() -> str | None:
     return None
 
 
-def command(qemu, cpu="cortex-a76", ram="512M", cpus=4, args="", elf=ELF, machine="virt", extra=(), disk=None, read_only=False, legacy=False):
+def command(qemu, cpu="cortex-a76", ram="512M", cpus=4, args="", elf=ELF, machine="virt", extra=(), disk=None, read_only=False, legacy=False, net=()):
     cmd = [qemu, "-M", machine, "-cpu", cpu, "-smp", str(cpus), "-m", ram, "-display", "none",
            "-monitor", "none", "-serial", "stdio", "-nic", "none", "-no-reboot", "-kernel", str(elf), *extra]
     if disk:
         cmd += ["-global", f"virtio-mmio.force-legacy={'true' if legacy else 'false'}", "-drive",
                 f"if=none,id=disk,format=raw,file={str(disk).replace(',', ',,')}" + (",readonly=on" if read_only else ""),
                 "-device", "virtio-blk-device,drive=disk"]
-    return cmd + (["-append", args] if args else [])
+    return cmd + list(net) + (["-append", args] if args else [])
 
 
 def run(qemu, s, elf=ELF, timeout=90):
+    if s.get("kernel"):                             # a kernel built for this scenario, with a throwaway key
+        elf = s["kernel"]()
     if "steps" in s:
         with tempfile.TemporaryDirectory() as folder:
             disk = Path(folder) / "test.img" if s.get("disk") else None
@@ -173,10 +186,24 @@ def run(qemu, s, elf=ELF, timeout=90):
 
 
 def boot(qemu, s, elf, timeout, disk=None):
+    if not s.get("net"):
+        return boot_with(qemu, s, elf, timeout, disk, None)
+    net = s["net"](qemu)
+    try:
+        result, text = boot_with(qemu, s, elf, timeout, disk, net)
+    finally:
+        more = net.close()
+    result["problems"] += [f"network: {p}" for p in more]
+    result["passed"] = not result["problems"]
+    return result, text
+
+
+def boot_with(qemu, s, elf, timeout, disk, net):
     start = time.monotonic()
+    timeout = s.get("limit") or timeout
     drive = f"blkdebug:{disk.parent / 'errors'}:{disk}" if s["errors"] else disk
     proc = subprocess.Popen(command(qemu, s["cpu"], s["ram"], s["cpus"], s["args"], elf, s["machine"], s["extra"],
-                                    drive, s["read_only"], s["legacy"]),
+                                    drive, s["read_only"], s["legacy"], net.args if net else ()),
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     out = bytearray()
     ready = threading.Condition()
@@ -200,14 +227,28 @@ def boot(qemu, s, elf, timeout, disk=None):
     problems = []
     index = 0
     for line in s["send"]:                          # type only when a prompt is waiting
+        if isinstance(line, tuple):                 # ("wait", words): the program has printed them, so it is reading
+            with ready:
+                if not ready.wait_for(lambda: line[1] in out.replace(b"\r", b"") or proc.poll() is not None, timeout=20):
+                    problems.append(f"never printed {line[1]!r}")
+                    break
+            continue
         if line == CTRL_C or isinstance(line, bytes):   # except Ctrl+C and bytes, which go to a running program
             time.sleep(0.5)
             screen_qemu.type_into(proc.stdin, b"\x03" if line == CTRL_C else line)
             proc.stdin.flush()
             continue
+        if callable(line):                          # once the last command has finished
+            with ready:
+                ready.wait_for(lambda: prompts() > index or proc.poll() is not None, timeout=s["patience"])
+            problems += line(net)
+            continue
+        if net:
+            for name, value in net.values.items():
+                line = line.replace("{" + name + "}", str(value))
         index += 1
         with ready:
-            if not ready.wait_for(lambda: prompts() >= index or proc.poll() is not None, timeout=20) \
+            if not ready.wait_for(lambda: prompts() >= index or proc.poll() is not None, timeout=s["patience"]) \
                     or prompts() < index:
                 problems.append(f"no prompt before sending {line[:20]!r}")
                 break
@@ -248,6 +289,33 @@ def every_cut(qemu, elf, step) -> int:
     return 1 if bad else 0
 
 
+def prepare(disk: Path) -> None:
+    """Make the disk, or give an older one the programs of this version: the kernel starts no others."""
+    if not disk.exists():
+        new_disk.image(16).save(disk)
+        print(f"Made a new 16 MB disk: {disk}")
+        return
+    from app import disks
+    try:
+        if changed := disks.refresh(disk):
+            print(f"Replaced {len(changed)} programs on {disk.name}: they came from another version. Nothing else on it was changed.")
+    except disks.DiskError as error:
+        print(error)                                # start anyway: the kernel knows what to do with a damaged disk
+
+
+def keep(disk: Path):
+    """QEMU locks its disk itself, but not on Windows. There this program keeps the lock until it ends."""
+    from app import host
+    if not host.WINDOWS:
+        return None
+    file = open(disk, "rb")
+    try:
+        host.lock(file)
+    except OSError:
+        raise SystemExit(f"{disk.name} is in use. Shut down the other SE OpenOS first.") from None
+    return file
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--interactive", action="store_true", help="open the kernel console")
@@ -255,6 +323,7 @@ def main() -> int:
     parser.add_argument("--elf", type=Path, default=ELF)
     parser.add_argument("--disk", type=Path, help="disk image for --interactive and --screen (default: disk.img, made if missing)")
     parser.add_argument("--no-disk", action="store_true", help="start without a disk")
+    parser.add_argument("--no-net", action="store_true", help="start without a network device")
     parser.add_argument("--cuts", type=int, metavar="STEP", help="only cut the power after every STEP-th sector of the workload")
     parser.add_argument("--only", help="run scenarios whose name contains this")
     parser.add_argument("--output", type=Path, default=ROOT / "TEST-RESULTS" / f"ALPHA-{VERSION}" / "kernel")
@@ -265,15 +334,22 @@ def main() -> int:
         return 2
     if opts.screen or opts.interactive:
         disk = None if opts.no_disk else (opts.disk or ROOT / "disk.img").resolve()
-        if disk and not disk.exists():
-            new_disk.image(16).save(disk)
-            print(f"Made a new 16 MB disk: {disk}")
+        sys.path.insert(0, str(ROOT))               # for app/
+        if disk:
+            prepare(disk)
+            held = keep(disk)                       # noqa: F841  closing it would give up the lock
+        print("The network is off." if opts.no_net else
+              "The network is on: programs in SE OpenOS can reach the internet, this computer and your home network. --no-net leaves it out.")
+        sys.stdout.flush()                          # before QEMU writes to the same place
+    # Programs in the guest can reach what this computer can reach, its own services (as 10.0.2.2)
+    # included. Nothing can reach the guest: no port is forwarded.
+    net = () if opts.no_net else net_scenarios.USER_NETWORK
     if opts.screen:
-        cmd = command(qemu, elf=opts.elf, disk=disk) + app_scenarios.DEVICES + ["-name", "SE OpenOS"]
+        cmd = command(qemu, elf=opts.elf, disk=disk, extra=perm_scenarios.RNG, net=net) + app_scenarios.DEVICES + ["-name", "SE OpenOS"]
         at = cmd.index("-display")                  # leave it out: QEMU then opens its usual window
         return subprocess.call(cmd[:at] + cmd[at + 2:])
     if opts.interactive:
-        return subprocess.call(command(qemu, elf=opts.elf, disk=disk))
+        return subprocess.call(command(qemu, elf=opts.elf, disk=disk, extra=perm_scenarios.RNG, net=net))
     if opts.cuts:
         return every_cut(qemu, opts.elf, opts.cuts)
     chosen = [s for s in SCENARIOS if not opts.only or opts.only in s["name"]]
@@ -289,6 +365,8 @@ def main() -> int:
         print(f"{'PASS' if result['passed'] else 'FAIL'}: {s['name']} ({result['seconds']}s)", flush=True)
         for problem in result["problems"]:
             print(f"      {problem}")
+        if not result["passed"]:                    # GitHub shows only this output
+            print("      the last lines of its console:", *(line[:140] for line in text.splitlines()[-12:]), sep="\n      | ")
     good = sum(r["passed"] for r in results)
     qemu_version = subprocess.run([qemu, "--version"], capture_output=True, text=True).stdout.splitlines()[0]
     (opts.output / "summary.json").write_text(json.dumps(
