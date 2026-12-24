@@ -61,7 +61,15 @@ All patterns in the lists of planted bugs still match. Six match more than once,
 
 ## What was run at the end
 
-@@FINAL@@
+On commit `dff582b`, which contains `alpha-3.5` up to `e844e9e`:
+
+| Test | Result |
+| --- | --- |
+| All scenarios: `python3 tests/run_kernel_qemu.py` | 155 of 155 passed |
+| The 16 planted bugs of this review | 16 of 16 caught |
+| `python3 -m pytest -q` | 422 passed, 3 skipped, and 69 subtests |
+
+After merging the last small test change (`204c71b`), the self-tests with and without a disk and the permission scenarios were run once more: all passed. The other planted bugs, more than 450, were not run here. They were only checked for whether the code they change still exists.
 
 The cryptography was also compared with OpenSSL and with Python's own integers, twice with different random numbers. There was no unexpected difference:
 
