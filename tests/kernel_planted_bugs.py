@@ -376,6 +376,7 @@ M+=[("review35: send queue used with interrupts on","net_dev.c","    bool good =
 ("review35: a ping of an unknown kind is answered",'net_ip.c','if (broadcast || p[1]) return;','if (broadcast) return;',NET),
 ("review35: frames for other machines are taken",'net_eth.c','if (!broadcast && !mac_equal(f, net_if.mac)) return;','',NET),
 ("review35: the console is lent to a program that does not exist",'proc.c','if (!child || child->parent != self->pid) return E_CHILD;\n    if (!alive(child) || child->job','if (!alive(child) || child->job','selftest-512M'),
+("review35: strong random numbers are promised without a device",'perm.c','if ((flags & PERM_RANDOM_STRONG) && !perm_random_strong()) return E_AGAIN;','','selftest-512M'),
 ]
 if len(sys.argv)>1: M=[m for m in M if any(w in m[0]+' '+m[1] for w in sys.argv[1:])]     # optional: only names or files containing these
 if not M: raise SystemExit('no planted bug has a name or file like that')

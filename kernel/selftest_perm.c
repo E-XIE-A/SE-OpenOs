@@ -226,6 +226,7 @@ static void test_programs(void) {
     }
     check(places[0] >= 6 && places[1] >= 6, "random: every start has another place for the stack and the heap");
     expect("random", &none, "random: programs get random numbers, and bad requests are refused");
+    expect(perm_random_strong() ? "random-strong" : "random-weak", &none, "random: strong numbers are promised only with an entropy device");
     check(run("smash", NULL) == STATUS_FAULT, "random: a program that overruns a stack buffer is stopped");
     check(pmm_free_count() == before, "permissions: nothing is left behind");
 }
