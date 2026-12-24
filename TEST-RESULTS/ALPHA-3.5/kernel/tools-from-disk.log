@@ -1,0 +1,30 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32485 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 1024 KiB, 552 KiB free
+[ok] audit log: will be kept on the disk
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> run sh
+SE OpenOS shell. Type 'help'.
+sh> /bin/calc 6*7
+42
+sh> calc 6*7
+42
+sh> /bin/none
+sh: /bin/none: no such program
+sh> /bin
+sh: /bin: no such program
+sh> off
+sh: off: no such program
+sh> exit 0
+Finished with status 0.
+openos> off
+Shutting down.

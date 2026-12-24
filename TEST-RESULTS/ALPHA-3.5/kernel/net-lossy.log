@@ -1,0 +1,59 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32485 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+[ok] audit log: in memory only
+[ok] network: 52:54:00:12:34:56, asking for an address
+
+Type 'help' for commands.
+openos> run nettest put 10.0.2.2 39707 200000
+partner says: OK 200000 bytes
+ticks 330
+Finished with status 0.
+openos> run fetch http://10.0.2.2:40491/hello
+hello from the host
+Finished with status 0.
+openos> run sh
+SE OpenOS shell. Type 'help'.
+sh> fetch http://10.0.2.2:40491/page | wc
+399 1106 100000
+sh> nettest many 10.0.2.2 46333 20
+many: all answers right
+sh> exit
+Finished with status 0.
+openos> net
+address  10.0.2.15
+mask     255.255.255.0
+gateway  10.0.2.2
+names    10.0.2.3
+lease    86361 seconds left
+received 340 packets, 129938 bytes; sent 355 packets, 252321 bytes
+refused as bad 3, dropped 0, sent again 30, resets sent 0
+pid 6  10.0.2.15:60310  10.0.2.2:46333  waiting
+pid 6  10.0.2.15:51989  10.0.2.2:46333  waiting
+pid 6  10.0.2.15:51333  10.0.2.2:46333  waiting
+pid 6  10.0.2.15:62001  10.0.2.2:46333  waiting
+pid 6  10.0.2.15:61900  10.0.2.2:46333  waiting
+pid 6  10.0.2.15:61055  10.0.2.2:46333  waiting
+pid 6  10.0.2.15:52313  10.0.2.2:46333  waiting
+pid 6  10.0.2.15:61985  10.0.2.2:46333  waiting
+pid 6  10.0.2.15:53987  10.0.2.2:46333  waiting
+pid 6  10.0.2.15:55017  10.0.2.2:46333  waiting
+pid 6  10.0.2.15:58780  10.0.2.2:46333  waiting
+pid 6  10.0.2.15:51585  10.0.2.2:46333  waiting
+pid 6  10.0.2.15:60041  10.0.2.2:46333  waiting
+pid 6  10.0.2.15:64514  10.0.2.2:46333  waiting
+pid 6  10.0.2.15:63960  10.0.2.2:46333  waiting
+pid 6  10.0.2.15:50722  10.0.2.2:46333  waiting
+pid 6  10.0.2.15:58875  10.0.2.2:46333  waiting
+pid 6  10.0.2.15:63796  10.0.2.2:46333  waiting
+pid 6  10.0.2.15:60747  10.0.2.2:46333  waiting
+pid 6  10.0.2.15:52379  10.0.2.2:46333  waiting
+openos> off
+Shutting down.

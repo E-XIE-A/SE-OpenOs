@@ -1,0 +1,22 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32485 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 4096 KiB, 3288 KiB free
+[ok] audit log: will be kept on the disk
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> run /bin/good signed
+/bin/good: REFUSED. Its signature is wrong, or its key is not trusted. 'perms /bin/good' says more.
+openos> run-unsigned /bin/good signed
+/bin/good: REFUSED. Its signature is wrong, or its key is not trusted. 'perms /bin/good' says more.
+openos> perms /bin/good
+/bin/good: signed with a key that this kernel does not trust
+openos> off
+Shutting down.

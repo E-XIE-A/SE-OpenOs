@@ -1,0 +1,91 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32485 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 4096 KiB, 3492 KiB free
+[ok] audit log: will be kept on the disk
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> perms /bin/ls
+/bin/ls: part of this build
+  permissions: files-read console r:/
+  open files: 24, disk space: 0 KiB
+openos> perms /home/dir
+/home/dir: not from this build, and not signed
+  permissions: console
+  open files: 0, disk space: 0 KiB
+openos> run /bin/ls /home
+a/
+b/
+c/
+d/
+dir
+keep
+ls
+Finished with status 0.
+openos> run /home/ls /home/a
+ls
+Finished with status 0.
+openos> run /home/dir /home
+/home/dir: not from this build, and not signed. 'run-unsigned' starts it with the console and nothing else.
+openos> run-unsigned /home/dir /home
+ls: /home: not allowed
+Finished with status 1.
+openos> run sh
+SE OpenOS shell. Type 'help'.
+sh> /home/a/ls /home/keep
+sh: /home/a/ls: not from this build, and not signed
+sh> /home/b/ls /home/keep
+sh: /home/b/ls: not from this build, and not signed
+sh> /home/c/ls /home/keep
+sh: /home/c/ls: not from this build, and not signed
+sh> /home/d/ls /home/keep
+sh: /home/d/ls: not from this build, and not signed
+sh> /home/dir
+sh: /home/dir: not from this build, and not signed
+sh> cp /bin/rm /bin/ls
+cp: /bin/ls: not allowed
+sh: cp: status 1
+sh> mv /bin/rm /bin/ls
+mv: /bin/rm: not allowed
+sh: mv: status 1
+sh> rm /bin/ls
+rm: /bin/ls: not allowed
+sh: rm: status 1
+sh> echo x > /bin/ls
+sh: /bin/ls: not allowed
+sh> mkdir /apps/x
+mkdir: /apps/x: not allowed
+sh: mkdir: status 1
+sh> cp /home/keep /bin/new
+cp: /bin/new: not allowed
+sh: cp: status 1
+sh> ls /bin | grep -c .
+19
+sh> exit 0
+Finished with status 0.
+openos> audit
+    1 [   0.00] pid   0  start      Alpha 3.5, random numbers WEAK
+    2 [   0.11] pid   0  SIGNATURE  refused: dir: not from this build
+    3 [   0.13] pid   0  program    from disk: dir, pid 3, permissions 0x8
+    4 [   0.13] pid   3  DENIED     dir: no permission: files-read
+    5 [   0.18] pid   4  SIGNATURE  refused: ls: not from this build
+    6 [   0.21] pid   4  SIGNATURE  refused: ls: not from this build
+    7 [   0.23] pid   4  SIGNATURE  refused: ls: not from this build
+    8 [   0.25] pid   4  SIGNATURE  refused: ls: not from this build
+    9 [   0.26] pid   4  SIGNATURE  refused: dir: not from this build
+   10 [   0.28] pid   5  DENIED     cp: change /bin/.new-500
+   11 [   0.30] pid   6  DENIED     mv: change /bin/rm
+   12 [   0.31] pid   7  DENIED     rm: change /bin/ls
+   13 [   0.32] pid   4  DENIED     sh: change /bin/ls
+   14 [   0.33] pid   8  DENIED     mkdir: change /apps/x
+   15 [   0.40] pid   4  left out   1 more events of this program family
+Last record 15, hash b9ca9210b0ca4114
+openos> off
+Shutting down.

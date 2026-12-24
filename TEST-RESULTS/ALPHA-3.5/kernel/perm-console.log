@@ -1,0 +1,53 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32485 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+[ok] audit log: in memory only
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> perms
+No trusted key was built in: no signed program can run.
+Random numbers: WEAK, do not make keys with them
+run-unsigned FILE [ARGUMENT]  run a program that is not from this build, console only
+perms PROGRAM or perms /FILE  what a program may do
+audit [verify | find HASH]    security events
+openos> perms ps
+ps:
+  permissions: console inspect
+  open files: 0, disk space: 0 KiB
+openos> perms something
+something: not a program of this system
+openos> run /x
+Could not start it (error -12).
+openos> run-unsigned
+run-unsigned: command not found
+openos> run probe null
+[probe, pid 1] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400630)
+Stopped by a fault. The kernel is still running.
+openos> run spin &
+Started as pid 2.
+openos> kill 2
+[pid 2] Killed.
+openos> audit
+    1 [   0.00] pid   0  start      Alpha 3.5, random numbers WEAK
+    2 [   0.06] pid   1  FAULT      probe: ESR 0x92000047, address 0x8
+    3 [   0.11] pid   0  kill       stops pid 2, spin
+Last record 3, hash 9b4c42432b2c10b6
+openos> audit verify
+Memory: complete and unchanged
+Disk:   no usable disk
+openos> audit find 12
+Give at least the first 8 digits of the hash you wrote down.
+openos> audit find 0123456789ab
+NOT FOUND: the log was replaced, or that record is too old.
+openos> auditx
+auditx: command not found
+openos> off
+Shutting down.

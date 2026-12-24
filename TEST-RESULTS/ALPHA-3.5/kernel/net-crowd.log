@@ -1,0 +1,159 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32485 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+[ok] audit log: in memory only
+[ok] network: 52:54:00:12:34:56, asking for an address
+
+Type 'help' for commands.
+openos> mem
+total 524288 KiB, free 518944 KiB, page size 16 KiB
+openos> run serve 8080 &
+Started as pid 1.
+openos> serve: port 8080, plain HTTP
+serve: visitor 1 from 10.0.2.2
+serve: visitor 2 from 10.0.2.2
+serve: visitor 3 from 10.0.2.2
+serve: visitor 4 from 10.0.2.2
+serve: visitor 5 from 10.0.2.2
+serve: visitor 6 from 10.0.2.2
+serve: visitor 7 from 10.0.2.2
+serve: visitor 8 from 10.0.2.2
+serve: visitor 9 from 10.0.2.2
+serve: visitor 10 from 10.0.2.2
+serve: visitor 11 from 10.0.2.2
+serve: visitor 12 from 10.0.2.2
+serve: visitor 13 from 10.0.2.2
+serve: visitor 14 from 10.0.2.2
+serve: visitor 15 from 10.0.2.2
+serve: visitor 16 from 10.0.2.2
+serve: visitor 17 from 10.0.2.2
+serve: visitor 18 from 10.0.2.2
+serve: visitor 19 from 10.0.2.2
+serve: visitor 20 from 10.0.2.2
+serve: visitor 21 from 10.0.2.2
+serve: visitor 22 from 10.0.2.2
+serve: visitor 23 from 10.0.2.2
+serve: visitor 24 from 10.0.2.2
+serve: visitor 25 from 10.0.2.2
+serve: visitor 26 from 10.0.2.2
+serve: visitor 27 from 10.0.2.2
+serve: visitor 28 from 10.0.2.2
+serve: visitor 29 from 10.0.2.2
+serve: visitor 30 from 10.0.2.2
+serve: visitor 31 from 10.0.2.2
+serve: visitor 32 from 10.0.2.2
+serve: visitor 33 from 10.0.2.2
+serve: visitor 34 from 10.0.2.2
+serve: visitor 35 from 10.0.2.2
+serve: visitor 36 from 10.0.2.2
+serve: visitor 37 from 10.0.2.2
+serve: visitor 38 from 10.0.2.2
+serve: visitor 39 from 10.0.2.2
+serve: visitor 40 from 10.0.2.2
+serve: visitor 41 from 10.0.2.2
+serve: visitor 42 from 10.0.2.2
+serve: visitor 43 from 10.0.2.2
+serve: visitor 44 from 10.0.2.2
+serve: visitor 45 from 10.0.2.2
+serve: visitor 46 from 10.0.2.2
+serve: visitor 47 from 10.0.2.2
+serve: visitor 48 from 10.0.2.2
+serve: visitor 49 from 10.0.2.2
+serve: visitor 50 from 10.0.2.2
+serve: visitor 51 from 10.0.2.2
+serve: visitor 52 from 10.0.2.2
+serve: visitor 53 from 10.0.2.2
+serve: visitor 54 from 10.0.2.2
+serve: visitor 55 from 10.0.2.2
+serve: visitor 56 from 10.0.2.2
+serve: visitor 57 from 10.0.2.2
+serve: visitor 58 from 10.0.2.2
+serve: visitor 59 from 10.0.2.2
+serve: visitor 60 from 10.0.2.2
+serve: visitor 61 from 10.0.2.2
+serve: visitor 62 from 10.0.2.2
+serve: visitor 63 from 10.0.2.2
+serve: visitor 64 from 10.0.2.2
+serve: visitor 65 from 10.0.2.2
+kill 1
+[pid 1] Killed.
+openos> net
+address  10.0.2.15
+mask     255.255.255.0
+gateway  10.0.2.2
+names    10.0.2.3
+lease    86387 seconds left
+received 350 packets, 24410 bytes; sent 275 packets, 33270 bytes
+refused as bad 0, dropped 0, sent again 1, resets sent 0
+pid 1  10.0.2.15:8080  10.0.2.2:58382  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55680  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55684  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55698  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55710  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55716  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55718  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55724  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55736  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55752  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55758  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55770  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55780  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55790  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55792  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55796  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55798  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55800  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55808  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55830  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55838  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55850  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55854  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55868  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55876  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55888  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55894  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55902  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55926  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55934  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55950  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55962  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55974  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55984  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55992  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55998  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56014  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56030  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56034  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56042  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56058  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56070  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56084  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56088  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56094  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56104  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56118  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56128  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56132  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56138  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56140  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56148  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56152  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56154  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56162  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56164  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55828  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55812  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55920  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:55904  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:56178  waiting
+openos> mem
+total 524288 KiB, free 518944 KiB, page size 16 KiB
+openos> off
+Shutting down.
