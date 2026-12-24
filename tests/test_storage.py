@@ -2,9 +2,11 @@
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 import threading
+import zlib
 
 import pytest
 
@@ -94,6 +96,35 @@ def test_check_finds_damage(tmp_path):
     assert "past the end" in broken(lambda c: c.set_inode(file, 1, 1, 10, *node[3:]))
     assert "bad block" in broken(lambda c: c.set_inode(other, 1, 1, 1, [2] + [0] * 25, 0))
     assert "marked as deleted" in broken(lambda c: c.set_inode(file, 1, 0, *node[2:]))
+
+
+def test_a_journal_is_used_only_if_it_is_whole():
+    """The app writes a user's disk after reading it. Half a journal, from a power cut, must change nothing."""
+    before = sefs.Image.create(1 << 20)
+    before.write("/note", b"old")
+    after = sefs.Image(bytearray(before.data))
+    after.write("/note", b"new")
+    block = sefs.BLOCK
+    blocks = [n for n in range(before.bitmap, before.blocks) if before.data[n * block:n * block + block] != after.data[n * block:n * block + block]]
+    copies = b"".join(bytes(after.data[n * block:n * block + block]) for n in blocks)
+
+    def disk(magic=sefs.JOURNAL_MAGIC, count=len(blocks), targets=blocks, damage=None):
+        head = bytearray(512)
+        struct.pack_into("<III", head, 0, magic, count, 0)
+        struct.pack_into(f"<{len(targets)}I", head, 12, *targets)
+        struct.pack_into("<I", head, 8, zlib.crc32(copies, zlib.crc32(head)))
+        data = bytearray(before.data)
+        data[before.journal * block:before.journal * block + 512] = head
+        data[(before.journal + 1) * block:(before.journal + 1) * block + len(copies)] = copies
+        if damage is not None:
+            data[damage] ^= 1
+        return sefs.Image(data)
+    whole = disk()
+    assert whole.replayed and whole.read("/note") == b"new" and whole.check()[0] == []
+    at = before.journal * block
+    for bad in (disk(damage=at + block + 100), disk(damage=at + 12), disk(magic=1), disk(count=0), disk(count=sefs.JOURNAL_MAX + 1),
+                disk(targets=[0, *blocks[1:]]), disk(targets=[before.blocks, *blocks[1:]])):
+        assert not bad.replayed and bad.read("/note") == b"old" and bad.check()[0] == []
 
 
 @pytest.fixture(scope="module")
