@@ -436,6 +436,7 @@ def in_town(lab: Lab, seed: int, seconds: int, visit, lease: int = 3600) -> town
             crowd = town.Crowd(place, net.ANSWERS, 5)
             visit(place, rng)
             crowd.stop()
+            place.strict = False
             m.interrupt()
             m.wait("LAB-USER: stop", 60)
             m.send("\rdone")
@@ -461,6 +462,7 @@ def wait_until(condition, seconds: float) -> bool:
 def hostile(lab: Lab, seed: int, seconds: int = 12) -> None:
     """Strict neighbours with awkward but correct manners, and strangers who send noise and false calls."""
     def visit(place: town.Town, rng: random.Random) -> None:
+        place.strict = True
         if noise := rng.choice((0, 50, 500, 3000)):
             threading.Thread(target=place.noise, args=(seconds, noise), daemon=True).start()
         wait_until(lambda: place.wrong, seconds)

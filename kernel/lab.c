@@ -483,7 +483,7 @@ static void close_books(void) {
     if (screen_active() && somebody_there()) lab_user_close_all();
     for (int i = 0; i < MAX_PROCS; i++) {
         if (!jobs[i].pid) continue;
-        if ((jobs[i].kind & ENDLESS) || !below(5)) kill(&jobs[i]);
+        if ((jobs[i].kind & ENDLESS) || (mode != SERVE && !below(5))) kill(&jobs[i]);
         finish(&jobs[i], "a program never ended");
     }
     if (somebody_there()) stop_what_is_left();

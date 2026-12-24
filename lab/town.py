@@ -69,7 +69,7 @@ class Town(threading.Thread):
         self.count: Counter = Counter()
         self.wrong: list[str] = []
         self.people: dict[tuple, "Neighbour"] = {}
-        self.running = True
+        self.running, self.strict = True, False         # strict: nothing happens to the guest that could end a conversation
         self.start()
 
     def dice(self) -> random.Random:
@@ -291,7 +291,7 @@ class Neighbour(threading.Thread):
         self.got, self.fin_at, self.their_end, self.pieces = 0, None, None, {}      # their FIN: where it stands, and the same once all before it is here
         self.buffer = rng.choice((600, 3000, 16000, 65000))
         self.edge = self.buffer                         # furthest that we allow the guest to send
-        self.loss = self.line = rng.choice((0, 0, 0.03, 0.15))
+        self.loss = rng.choice((0, 0, 0.03, 0.15))
         self.rude = rng.random() < 0.5                  # strangers interfere with this connection
         self.generous = rng.random() < 0.5
         self.closed_until = 0.0
@@ -308,7 +308,7 @@ class Neighbour(threading.Thread):
         town.people[(addr, port, guest_port)] = self
 
     def __str__(self) -> str:
-        return f"what to do {self.op}, {len(self.out)} bytes out (end {self.end}, sent {self.said}, confirmed {self.acked}, allowed {self.limit}), " \
+        return f"what to do {self.op}, loss {self.loss}, {len(self.out)} bytes out (end {self.end}, sent {self.said}, confirmed {self.acked}, allowed {self.limit}), " \
                f"{len(self.want)} bytes in (got {self.got}, end {self.their_end}, allowed {self.edge})"
 
     # ---- segments ----
@@ -324,7 +324,7 @@ class Neighbour(threading.Thread):
 
     def acknowledge(self) -> None:
         self.owe_ack = False
-        self.send(self.said if self.random.random() < 0.8 else self.acked, ACK)
+        self.send(self.said if self.last_ack >= 0 and self.random.random() < 0.8 else self.acked, ACK)
 
     def take(self, d: bytes) -> None:
         _, _, seq, ack, offset, flags, window = struct.unpack(">HHIIBBH", d[:16])
@@ -465,7 +465,9 @@ class Neighbour(threading.Thread):
         for _ in range(rng.choice((1, 1, 2, 5))):
             if self.acked >= last:
                 break
-            a = self.acked if rng.random() < 0.5 else rng.randrange(self.acked, last)
+            # The first bytes go first until the guest has confirmed something. While it answers calls with cookies
+            # (net_tcp.c) it keeps nothing, and refuses whatever does not start where the call started.
+            a = self.acked if self.last_ack < 0 or rng.random() < 0.5 else rng.randrange(self.acked, last)
             b = min(last, a + rng.choice((1, 7, 100, self.their_mss, self.their_mss, self.their_mss)))
             fin = self.end is not None and b == self.end and rng.random() < 0.7
             self.said = max(self.said, b + fin)
@@ -537,9 +539,8 @@ class Neighbour(threading.Thread):
                     self.outcome = "stuck"
                 else:
                     self.act()
-            quiet = time.monotonic() - self.last_news
-            if (self.outcome or "stuck") == "stuck" and quiet > 15 and not self.line:
-                raise Wrong(f"nothing moved for {quiet:.0f} seconds on a line without losses: {self}")
+            if self.town.strict and self.outcome in ("broken", "stuck"):
+                raise Wrong(f"a conversation was {self.outcome} for no reason: {self}")
             if self.outcome == "broken as asked" or self.outcome == "stuck":
                 self.loss = 0
                 self.send(self.said, RST | ACK)
