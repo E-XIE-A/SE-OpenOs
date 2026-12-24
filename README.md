@@ -1,4 +1,4 @@
-# SE OpenOS Engineering Lab 3.5
+# SE OpenOS Engineering Lab 4.0
 
 A small operating system, written from scratch. It runs in an emulator (QEMU) on your PC and has windows, files, a command shell, programs with permissions, and an internet connection. The long-term goal is an open system for the iPhone SE (2nd generation, `iPhone12,8`, A13).
 
