@@ -1,8 +1,8 @@
 # Security review: Alpha 3.5
 
-This is a self-review by Claude, who also wrote the code. The independent review in `documentation/INDEPENDENT-REVIEW-2.5.md` covered 2.5. **Nobody else has reviewed the permissions, the cryptography, the network, the windows or the way they were joined.** The network and the permissions were written apart from each other. The join was checked by whoever made it.
+This is a self-review by Claude, who also wrote the code. The independent review in `documentation/INDEPENDENT-REVIEW-2.5.md` covered 2.5. Another AI agent that wrote none of the code then reviewed 3.5: `documentation/INDEPENDENT-REVIEW-3.5.md`. **No human has reviewed the permissions, the cryptography, the network, the windows or the way they were joined.** The network and the permissions were written apart from each other. The join was checked by whoever made it.
 
-## New protections, each tested
+## New protections and their tests
 
 | Protection | Test |
 | --- | --- |
@@ -10,7 +10,7 @@ This is a self-review by Claude, who also wrote the code. The independent review
 | A child never gets more than its parent holds, and what is given up never comes back | Tried over three generations |
 | File rights end at the borders of their folders | `..`, similar names, renaming in and out, moving the folder itself |
 | Only programs of this build start from the disk | One changed byte, one byte more or less, another program under the same name |
-| The bytes that are checked are the bytes that run | The file is copied once; the check and the start use that copy |
+| The bytes that are checked are the bytes that run | By design, without a test: the file is copied once; the check and the start use that copy |
 | No program can change `/bin` and `/apps` without the permission `system` | Tried from the shell with `cp`, `mv`, `rm`, `mkdir` and `>` |
 | A signature covers the program and its permissions | Nine kinds of forged file, published test vectors, and OpenSSL as a second opinion |
 | Whoever may not read a file cannot start it, and cannot find out whether it exists | Tried |
