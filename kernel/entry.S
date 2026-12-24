@@ -100,7 +100,7 @@ _start:
     mov  x30, xzr
     bl   kernel_main
 .Lpark:
-    wfe
+    wfi                             /* wfe is a busy loop in QEMU: a parked core used a whole host core */
     b    .Lpark
 .size _start, . - _start
 

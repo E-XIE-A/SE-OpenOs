@@ -15,3 +15,4 @@ kernel/perm_key.stamp
 kernel/perm_known.h
 keys/
 *.key
+lab-results/

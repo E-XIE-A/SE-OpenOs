@@ -60,7 +60,7 @@ __attribute__((no_stack_protector)) void kernel_main(void) {
         kprintf("Removing the serial port, then stopping.\n");
         vmm_unmap(UART_BASE);               /* every attempt to report anything now faults again */
         panic("nobody can read this");
-    } else if (storage_boot_test(mode) || perm_boot_test(mode)) {
+    } else if (storage_boot_test(mode) || perm_boot_test(mode) || lab_boot_test(mode)) {
         power_off();
     } else if (mode[0]) {
         panic("unknown boot argument '%s'", mode);

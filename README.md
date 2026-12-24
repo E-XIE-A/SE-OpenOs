@@ -41,6 +41,7 @@ In the desktop, `Alt+Space` or `F1` opens the launcher. In the console, type `he
 | Windows app and launchers | `app/`, `windows/` | Above |
 | Demo of a phone interface as a web app | `install-site/`, source in `ui-pwa/` | [Put it on your Home Screen](install-site/INSTALL-ON-IPHONE.md) |
 | The same demo as a SwiftUI app | `native-ios/` | Below |
+| Virtual laboratory: tests the system on many virtual machines and breaks them on purpose | `lab/`, `windows/Run-Lab.bat` | [The laboratory](documentation/VIRTUAL-LAB.md) |
 | Models of a phone installation, and a browser lab | `simulator.py`, `orchard_simulator.py`, `virtual-device-lab/` | [Virtual device lab](virtual-device-lab/README.md) |
 
 The two phone demos are ordinary apps inside iOS. They do not replace iOS, the lock screen, Control Center or the boot chain. Calls, messages, camera and photos in them are pretend. The operating system in `kernel/` is separate from them.

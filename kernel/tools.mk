@@ -24,7 +24,7 @@ endef
 $(foreach a,$(ADDONS),$(eval $(call ADDON,$(a))))
 
 # These are built into the kernel, but use the same library.
-TOOL_USERS = cat wc echo sh
+TOOL_USERS = cat wc echo sh lab_work lab_net lab_rights
 $(TOOL_USERS:%=user/%.o): $(TOOL_LIB)
 $(TOOL_USERS:%=user/%.elf): user/%.elf: user/%.o $(START) user/lib/mem.o user/lib/tool.ld
 	$(TOOL_LINK) $(START) $< --start-lib user/lib/mem.o --end-lib -o $@
