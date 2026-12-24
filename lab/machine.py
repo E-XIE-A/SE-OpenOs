@@ -167,7 +167,7 @@ class Machine:
             if hit := expression.search(text, self.seen):
                 self.seen = hit.end()
                 return hit
-            self._check_crash(text)
+            self._check_crash(text, ended)
             if ended:
                 raise Trouble(f"the machine ended before it showed {pattern!r}")
             self.check_alive(limit, f"never showed {pattern!r}")
@@ -175,9 +175,10 @@ class Machine:
                 self.changed.wait(0.1)
 
     @staticmethod
-    def _check_crash(text: str) -> None:
-        if crash := re.search(rf".*(?:{CRASH}).*", text):
-            raise Trouble("crash: " + crash[0])
+    def _check_crash(text: str, ended: bool = False) -> None:
+        """While the machine runs, only a complete line counts: the rest of it may still be on its way."""
+        if crash := re.search(rf".*(?:{CRASH}).*" + ("" if ended else "\n"), text):
+            raise Trouble("crash: " + crash[0].strip())
 
     def check_alive(self, limit: float = float("inf"), otherwise: str = "") -> None:
         now = time.monotonic()
@@ -256,7 +257,7 @@ class Machine:
             time.sleep(0.05)
         self.reader.join(5)
         text = self.text()
-        self._check_crash(text)
+        self._check_crash(text, True)
         if self.process.returncode:
             raise Trouble(f"QEMU ended with status {self.process.returncode}: {text[-300:].strip()}")
         return text
