@@ -5,6 +5,7 @@ The guest checks its own files, but a broken guest could agree with itself. This
 from __future__ import annotations
 import hashlib
 import random
+import re
 import struct
 import sys
 import zlib
@@ -15,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import new_disk as disks  # noqa: E402
 import sefs  # noqa: E402
+import sign  # noqa: E402
 
 KERNEL = ROOT / "kernel"                            # the build whose programs go on the disk
 MASK = (1 << 64) - 1
@@ -136,6 +138,104 @@ def damaged_program(rng: random.Random, good: dict[str, bytes] | None = None) ->
     return kind, bytes(data)
 
 
+def remove(image: sefs.Image, path: str) -> None:
+    _, _, at, ino = image.lookup(path)
+    image.free(ino)
+    image.data[at:at + sefs.ENTRY.size] = bytes(sefs.ENTRY.size)
+
+
+def audit_files(image: sefs.Image) -> dict[str, bytes]:
+    return {name: image.read(f"/audit/{name}") for name, kind, _ in image.listing("/audit") if kind == sefs.FILE and name in ("head", "log", "old")}
+
+
+def tamper(image: sefs.Image, older: dict[str, bytes], rng: random.Random) -> str:
+    """Somebody has the disk while the machine is off and changes the audit log. Returns what was done."""
+    there = [name for name, kind, _ in image.listing("/audit") if kind == sefs.FILE and name in ("log", "old", "head")]
+    name = rng.choice(there)
+    data = bytearray(image.read(f"/audit/{name}"))
+    log = image.read("/audit/log")
+    kind = rng.choice(("nothing", "one bit", "one bit", "one bit", "cut", "cut at a record", "removed", "noise", "head", "longer", "forged", "copied", "older"))
+    if kind == "one bit":
+        data[rng.randrange(len(data))] ^= 1 << rng.randrange(8)
+    elif kind == "cut":
+        del data[rng.randrange(len(data)):]
+    elif kind == "cut at a record":
+        name, data = "log", bytearray(log[:128 * rng.randrange(1, len(log) // 128 + 1)])
+    elif kind == "noise":
+        data[:] = rng.randbytes(rng.choice((0, 5, 128, 128 * 300)))
+    elif kind == "head":                            # another promise about where the log begins and ends
+        name, data = "head", bytearray(image.read("/audit/head"))
+        at = rng.choice((8, 16))
+        struct.pack_into("<Q", data, at, max(0, struct.unpack_from("<Q", data, at)[0] + rng.choice((-1, 1, -200, 1 << 40))))
+    elif kind == "longer":
+        name, data = "log", bytearray(log + rng.randbytes(128 * rng.randrange(1, 3)))
+    elif kind == "forged":                          # a record that nobody made, with the right hash: cannot be noticed (perm_audit.c says so)
+        number, = struct.unpack_from("<Q", log, len(log) - 128) if len(log) > 128 else (struct.unpack_from("<Q", log, 8)[0] - 1,)
+        record = struct.pack("<QQIIQ64s", number + 1, 5, 6, 0, 0, b"nobody was here")
+        name, data = "log", bytearray(log + record + hashlib.sha256(b"SEOS audit v1" + (log[-32:] if len(log) > 128 else log[16:48]) + record).digest())
+    elif kind == "copied":
+        data[:] = image.read(f"/audit/{rng.choice(there)}")
+    if kind == "older":                             # all files as they were before
+        for old in there:
+            remove(image, f"/audit/{old}")
+        for old, was in older.items():
+            image.write(f"/audit/{old}", was)
+    elif kind == "removed":
+        remove(image, f"/audit/{name}")
+    elif kind != "nothing":
+        image.write(f"/audit/{name}", bytes(data))
+    return f"{kind}: {name}" if kind not in ("nothing", "older") else kind
+
+
+# ---- signed programs ----
+MAGIC = b"SEOSIGN1"                                 # where the footer begins (kernel/perm_sign.c)
+PATHS = re.findall(r'"([^"]+)"', next(line for line in (ROOT / "kernel/user/lab_paths.h").read_text(encoding="ascii").splitlines() if line.startswith("#define LAB_PATHS")))
+
+
+def signed_program(rng: random.Random, seed: bytes, good: bytes) -> tuple[str, bytes, str]:
+    """(file name, a program with a right signature, its name in the audit log). The file name tells lab.c what the
+    signature allows, and lab_rights.c then checks that the kernel gives it exactly that."""
+    bits = rng.choice((255, 255 & ~(1 << rng.randrange(8)), rng.getrandbits(8)))
+    paths = {}
+    for _ in range(rng.randrange(4)):
+        if right := rng.randrange(1, 4) & bits:
+            paths[rng.randrange(len(PATHS))] = right
+    files, kib = rng.randrange(25), rng.choice((0, 4, 16, 64, 9999))
+    name = "ok-" + "-".join(map(str, [files, kib, 1, bits, len(paths), *(n for pair in paths.items() for n in pair)]))
+    shown = f"lab-{rng.getrandbits(32):08x}"
+    return name, sign.sign(good, seed, shown, bits, paths=[(PATHS[p], r) for p, r in paths.items()], open_files=files, disk_kib=kib, version=rng.getrandbits(40)), shown
+
+
+def forged_program(rng: random.Random, one: bytes, two: bytes, stranger: bytes) -> tuple[str, bytes]:
+    """(what must happen, the file), made from two files with right signatures. "no": it has a footer, but a wrong one;
+    "un": it no longer has one, so it is like any program from outside."""
+    size, data = sign.SIZE, bytearray(one)
+    kind = rng.randrange(9)
+    if kind == 0:                                   # one bit anywhere
+        data[rng.randrange(len(data))] ^= 1 << rng.randrange(8)
+    elif kind == 1:                                 # one bit in what the signature promises
+        data[rng.randrange(len(data) - size + 8, len(data))] ^= 1 << rng.randrange(8)
+    elif kind == 2:                                 # everything is allowed, says the footer
+        struct.pack_into("<I", data, len(data) - size + 24, 255)
+        struct.pack_into("<II", data, len(data) - size + 32, 24, 0xFFFFFFFF)
+    elif kind == 3:                                 # the promise of another program
+        data[-size:] = two[-size:]
+    elif kind == 4:                                 # only its signature
+        data[-64:] = two[-64:]
+    elif kind == 5:                                 # signed by somebody else
+        data = bytearray(sign.sign(one[:-size], stranger, "lab-stranger", 255, paths=[("/", 3)], open_files=24))
+    elif kind == 6:                                 # some bytes less or more in the program
+        at = rng.randrange(100, len(data) - size)
+        data[at:at + rng.choice((0, 1, 8, 4096))] = rng.randbytes(rng.choice((1, 8, 16)))
+    elif kind == 7:                                 # cut
+        del data[-rng.randrange(1, size * 2):]
+    else:                                           # something after the end
+        data += rng.randbytes(rng.choice((1, 8, 512)))
+    if bytes(data) == one:
+        data[200] ^= 1
+    return "no" if len(data) >= size and data[-size:][:8] == MAGIC else "un", bytes(data)
+
+
 def noisy_settings(rng: random.Random) -> tuple[str, bytes | None]:
     """(what it is, contents of /etc/settings; None: a folder has that name)."""
     good = b"accent=steel\nclock=24\npointer=5\n"
@@ -179,7 +279,7 @@ def interrupted(before: sefs.Image, after: sefs.Image) -> bytearray:
 
 
 RECORD = struct.Struct("<QQIIQ64s32s")                # kernel/perm.h: number, ticks, event, 0, pid, text, hash
-DENIED, SIGNATURE, STARTED, LIMIT, LEFT_OUT = 2, 3, 4, 8, 9     # some of the events
+BOOT, DENIED, SIGNATURE, STARTED, LIMIT, LEFT_OUT = 1, 2, 3, 4, 8, 9        # some of the events
 
 
 def audit(image: sefs.Image) -> tuple[list[str], list[tuple]]:
@@ -191,13 +291,14 @@ def audit(image: sefs.Image) -> tuple[list[str], list[tuple]]:
     files = [image.read(f"/audit/{name}") for name in ("old", "log") if name in there]
     if head is None:
         return problems + ["the audit log has no head"] * bool(files), []
-    magic, promised, oldest, promised_hash = struct.unpack_from("<8sQQ32s", head)
+    magic, promised, oldest, promised_hash = struct.unpack_from("<8sQQ32s", head.ljust(56, b"\0"))
     if magic != b"SEAUDITH" or len(head) != 128:
         return [*problems, "the head of the audit log is damaged"], []
     records, number, last, start, passed = [], None, bytes(32), None, not files and not promised
     for data in files:
-        magic, first, before = struct.unpack_from("<8sQ32s", data)
-        if magic != b"SEAUDIT1" or len(data) % 128 or (number is not None and (first != number + 1 or before != last)):
+        magic, first, before = struct.unpack_from("<8sQ32s", data.ljust(48, b"\0"))
+        if magic != b"SEAUDIT1" or not data or len(data) % 128 or not 0 < first <= 1 << 48 or (first == 1 and before != bytes(32)) \
+                or (number is not None and (first != number + 1 or before != last)):
             return [*problems, "a file of the audit log is damaged"], records
         start, number, last = start or first, first - 1, before
         passed = passed or (number, last) == (promised, promised_hash)
@@ -209,7 +310,7 @@ def audit(image: sefs.Image) -> tuple[list[str], list[tuple]]:
                 return [*problems, f"the audit log is damaged at record {number}"], records
             records.append((number, record[2], record[4], record[5].rstrip(b"\0").decode("ascii", "replace")))
             passed = passed or (number, last) == (promised, promised_hash)
-    if not passed or (start or 0) > max(oldest, 1):
+    if not passed or (start or 0) > oldest:
         problems.append(f"the audit log ends at record {number} and begins at {start}, but {oldest} to {promised} were promised")
     return problems, records
 

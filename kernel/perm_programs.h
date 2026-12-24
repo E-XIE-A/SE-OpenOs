@@ -75,6 +75,7 @@ P(apptest,  HAND_ON,                           "/", R | W)     /* it checks that
 P(nettest,  CONSOLE | NETWORK | SPAWN | INSPECT, "", 0)
 P(lab_work, CONSOLE | SPAWN | R | W,           "/", R | W)     /* the virtual laboratory */
 P(lab_net,  CONSOLE | NETWORK | SPAWN,         "",  0)
+P(lab_rights, PERM_ALL,                        "/", R | W)     /* it is always started with less */
 P(probe,    PERM_ALL,                          "/", R | W)
 P(permtest, PERM_ALL,                          "/", R | W)
 

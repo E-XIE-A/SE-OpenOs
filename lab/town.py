@@ -64,8 +64,8 @@ class Town(threading.Thread):
         self.options = ["-netdev", f"socket,id=net0,udp=127.0.0.1:{ours},localaddr=127.0.0.1:{guest}", *CARD]
         self.random, self.lock = random.Random(f"town {seed}"), threading.Lock()
         self.port = port                                # where our own people answer calls
-        self.offer, self.lease, self.manner = FIRST, lease, "good"      # what the router says about addresses: good, silent, no
-        self.guest, self.guest_mac, self.left_at, self.old = None, b"", 0.0, set()
+        self.offer, self.lease, self.manner = FIRST, lease, "good"      # what the router says about addresses: good, silent, no, other
+        self.guest, self.guest_mac, self.given_at, self.left_at, self.old = None, b"", 0.0, 0.0, set()
         self.count: Counter = Counter()
         self.wrong: list[str] = []
         self.people: dict[tuple, "Neighbour"] = {}
@@ -184,7 +184,8 @@ class Town(threading.Thread):
             raise Wrong(f"the guest sent a wrong DHCP message of kind {kind}")
         if self.manner == "silent":
             return
-        refuse = kind == 3 and (self.manner == "no" or (not renewing and options[50] != self.offer) or (renewing and m[12:16] != self.offer))
+        asked_for = m[12:16] if renewing else options.get(50)
+        refuse = kind == 3 and (self.manner == "no" or (asked_for != self.offer and not (renewing and self.manner == "other")))
         said = bytes([53, 1, 6 if refuse else 2 if kind == 1 else 5, 54, 4]) + ROUTER
         if not refuse:
             said += b"\x01\x04\xff\xff\xff\0\x03\x04" + ROUTER + b"\x06\x04" + ROUTER + b"\x33\x04" + struct.pack(">I", self.lease)
@@ -195,7 +196,7 @@ class Town(threading.Thread):
         if refuse or (kind == 3 and self.offer != self.guest):
             self.leave()
         if kind == 3 and not refuse:
-            self.guest = self.offer
+            self.guest, self.given_at = self.offer, time.monotonic()
         self.frame(packet(ROUTER, EVERYBODY, 17, udp(67, 68, body)), dst=b"\xff" * 6)
 
     # ---- strangers ----
@@ -245,6 +246,31 @@ class Town(threading.Thread):
         return n
 
 
+class Crowd:
+    """Neighbours who keep calling: how_many at a time."""
+
+    def __init__(self, town: Town, ports, how_many: int):
+        self.town, self.ports, self.how_many, self.running = town, ports, how_many, True
+        self.people: list[Neighbour] = []
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+
+    def _run(self) -> None:
+        rng = self.town.dice()
+        while self.running and self.town.running:
+            self.people = [n for n in self.people if n.is_alive()]
+            if len(self.people) < self.how_many and self.town.guest:
+                self.people.append(self.town.call(rng.choice(self.ports)))
+            time.sleep(0.05)
+
+    def stop(self, patience: float = 20) -> None:
+        self.running = False
+        self.thread.join(2)
+        end = time.monotonic() + patience
+        for n in self.people:
+            n.join(max(0.0, end - time.monotonic()))
+
+
 # ---- one conversation ----
 class Neighbour(threading.Thread):
     """One TCP connection, as client or as server, speaking the language of lab_net.c.
@@ -265,8 +291,9 @@ class Neighbour(threading.Thread):
         self.got, self.fin_at, self.their_end, self.pieces = 0, None, None, {}      # their FIN: where it stands, and the same once all before it is here
         self.buffer = rng.choice((600, 3000, 16000, 65000))
         self.edge = self.buffer                         # furthest that we allow the guest to send
-        self.loss = rng.choice((0, 0, 0.03, 0.15))
+        self.loss = self.line = rng.choice((0, 0, 0.03, 0.15))
         self.rude = rng.random() < 0.5                  # strangers interfere with this connection
+        self.generous = rng.random() < 0.5
         self.closed_until = 0.0
         self.owe_ack, self.last_ack, self.last_edge, self.last_news = False, -1, 0, time.monotonic()
         self.head, self.want, self.op, self.next_call = b"", b"", 0, 0.0
@@ -279,6 +306,10 @@ class Neighbour(threading.Thread):
         else:
             self.inbox.put(syn)
         town.people[(addr, port, guest_port)] = self
+
+    def __str__(self) -> str:
+        return f"what to do {self.op}, {len(self.out)} bytes out (end {self.end}, sent {self.said}, confirmed {self.acked}, allowed {self.limit}), " \
+               f"{len(self.want)} bytes in (got {self.got}, end {self.their_end}, allowed {self.edge})"
 
     # ---- segments ----
     def send(self, seq: int, flags: int, data: bytes = b"", ack: int | None = None, window: int | None = None) -> None:
@@ -299,10 +330,13 @@ class Neighbour(threading.Thread):
         _, _, seq, ack, offset, flags, window = struct.unpack(">HHIIBBH", d[:16])
         options, data = d[20:(offset >> 4) * 4], d[(offset >> 4) * 4:]
         if flags & SYN:
-            if self.irs is not None and seq != self.irs:
-                raise Wrong("the guest began the same connection twice")
             if self.caller and (not flags & ACK or ack != (self.iss + 1) % WORD):
                 raise Wrong("the guest answered a call with a wrong number")
+            if self.irs is not None and seq != self.irs:
+                if not self.caller:
+                    raise Wrong("the guest began the same connection twice")
+                self.acknowledge()                      # two calls, one answered from memory and one with a cookie: the first counts
+                return
             self.their_mss = struct.unpack(">H", options[2:4])[0] if options[:2] == b"\x02\x04" else 536
             self.irs, self.limit = seq, max(self.limit, window)
             if self.caller:
@@ -341,6 +375,11 @@ class Neighbour(threading.Thread):
             raise Wrong(f"the guest sent up to {at + len(data)}, but only {self.edge} was allowed")
         if data and self.want and at >= len(self.head) and data != self.want[at:at + len(data)]:
             raise Wrong(f"the guest sent wrong data at byte {at} of {len(self.want)}")
+        if at + len(data) > self.edge:                  # the byte that asks: some take it, some do not
+            if self.generous:
+                self.edge = at + len(data)
+            else:
+                data, flags, self.owe_ack = data[:max(0, self.edge - at)], flags & ~FIN, True
         if data and at + len(data) > self.got:
             self.pieces[at] = max(data, self.pieces.get(at, b""), key=len)
         if data or flags & FIN:
@@ -435,7 +474,7 @@ class Neighbour(threading.Thread):
         if self.end is not None and self.acked == self.end and (self.said == self.end or rng.random() < 0.2):      # only the FIN is missing
             self.said = self.end + 1
             self.send(self.end, ACK | FIN)
-        if self.rude and rng.random() < 0.1:
+        if self.rude and self.last_ack >= 0 and rng.random() < 0.1:         # before that, the guest has nothing to compare them with
             self.interfere(rng)
         if self.owe_ack and rng.random() < 0.7:
             self.acknowledge()
@@ -467,7 +506,8 @@ class Neighbour(threading.Thread):
             seq = rng.randrange(self.acked + 1)
             data = bytes(self.out[seq:min(self.acked, seq + self.their_mss)])
         else:                                           # an old confirmation, with a window that is long out of date
-            ack, window = self.got - rng.randrange(70, 30000), rng.randrange(3000)
+            ack = self.got - rng.randrange(70, 30000)
+            window = rng.randrange(min(3000, self.edge - ack))
         raw = tcp(self.port, self.guest_port, self.iss + 1 + seq, self.irs + 1 + ack, flags, data, window)
         self.town.ip(self.addr, 6, raw, self.guest)
         self.town.count["interference"] += 1
@@ -497,6 +537,9 @@ class Neighbour(threading.Thread):
                     self.outcome = "stuck"
                 else:
                     self.act()
+            quiet = time.monotonic() - self.last_news
+            if (self.outcome or "stuck") == "stuck" and quiet > 15 and not self.line:
+                raise Wrong(f"nothing moved for {quiet:.0f} seconds on a line without losses: {self}")
             if self.outcome == "broken as asked" or self.outcome == "stuck":
                 self.loss = 0
                 self.send(self.said, RST | ACK)

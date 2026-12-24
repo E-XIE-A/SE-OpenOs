@@ -134,6 +134,33 @@ static int file(void) {
     }
     return at < size || status == SHORT ? SHORT : 0;
 }
+/* Fills the disk up to the last block that a program can get, waits, and makes room again. */
+static int fill(void) {
+    char path[2][32];
+    uint64_t key[2], size;
+    int files = 0, status = 0;
+    int64_t rc = 0;
+    for (; files < 2 && rc >= 0; files++) {
+        key[files] = next() >> 32;
+        add_text(add_hex(add_text(path[files], "/lab/"), key[files]), ".a");
+        int64_t h = sys_open(path[files], OPEN_WRITE | OPEN_CREATE | OPEN_TRUNCATE);
+        if (h < 0) { rc = h; break; }
+        for (uint64_t at = 0; rc >= 0 && at < 4u << 20; at += (uint64_t)rc) {
+            for (uint64_t i = 0; i < sizeof buf; i++) buf[i] = pattern(key[files], at + i);
+            rc = sys_hwrite(h, buf, sizeof buf);
+            if (!rc) rc = E_NOSPC;
+        }
+        int64_t closed = sys_close(h);
+        if (closed) return failed(closed, 36);
+    }
+    if (rc < 0 && !scarce(rc)) return failed(rc, 35);
+    sys_sleep(20 + below(80));
+    for (int i = 0; i < files && !status; i++) {
+        status = check_file(path[i], key[i], &size);
+        if (!status && (rc = sys_remove(path[i]))) status = failed(rc, 41);
+    }
+    return status;
+}
 static int mix(uint64_t steps) {
     struct file_stat s;
     bool disk = sys_stat("/lab", &s) == 0, lacked = false;
@@ -258,6 +285,7 @@ int main(const char *arg, uint64_t leftovers) {
     if (command(&arg, "source")) { uint64_t key = number(&arg); rng = key; return source(key, number(&arg)); }
     if (command(&arg, "mix")) { rng = number(&arg); return mix(number(&arg)); }
     if (command(&arg, "stream")) { rng = number(&arg); return stream(); }
+    if (command(&arg, "fill")) { rng = number(&arg); return fill(); }
     if (command(&arg, "save")) { save_seed = number(&arg); return save(number(&arg)); }
     return 2;
 }

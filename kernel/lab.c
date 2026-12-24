@@ -7,8 +7,9 @@
  *   test=lab-desk-SEED-N      N seconds of load while the host is the user, with a real keyboard and pointer
  *   test=lab-net-SEED-N-PORT  the network works too, with a partner on that port of the host (lab/net.py)
  *   test=lab-badnet-SEED-N-PORT  the same, but the network loses and damages packets, so connections may break
- *   test=lab-serve-SEED-N     N seconds of load while the host calls our programs
- *   test=lab-programs-SEED-N  every program file in /bad, which may be damaged, N ticks each at most
+ *   test=lab-serve-SEED-N-PORT  N seconds of load while others call our programs; only connections to the outside may break
+ *   test=lab-rights-SEED-N    N random actions, most of them programs that try what they may and what they may not
+ *   test=lab-programs-SEED-N  every program file in /bad, N ticks each at most. Names say what must happen: see programs()
  *   test=lab-save-SEED-N      checks the files saved before, then saves N more
  * The runner looks for "LAB-" lines. Nothing here runs in a normal start.
  *
@@ -17,6 +18,7 @@
 #include "lab.h"
 #include "net.h"
 #include "perm.h"
+#include "user/lab_paths.h"
 
 #define EPOCH 40
 static int failures;
@@ -111,12 +113,12 @@ static void measure(void) {
 }
 
 /* ---- programs that we have started ---- */
-enum mode { STRESS, SHORTAGE, WINDOWS, WILD, DESK, NET, BADNET, SERVE, MODES };
+enum mode { STRESS, SHORTAGE, WINDOWS, WILD, DESK, NET, BADNET, SERVE, RIGHTS, MODES };
 static enum mode mode;
 static bool lossy;                          /* 127.0.0.1 loses packets in this epoch */
 static uint64_t partner;                    /* port of lab/net.py on the host, 0 = there is none */
 static bool disk;                           /* there is one that can be written; it may still fail later */
-enum { WORK = 1, ANY = 2, FAULTS = 4, ENDLESS = 8, BROKEN = 16 };
+enum { WORK = 1, ANY = 2, FAULTS = 4, ENDLESS = 8, BROKEN = 16, OUTSIDE = 32, UNSIGNED = 64 };
 static struct job { int pid; unsigned kind; bool killed, rough; } jobs[MAX_PROCS];
 static struct { unsigned long started, clean, lacked, killed, refused, short_starts, from_disk, epochs; } count;
 static bool scarce_now;                     /* memory is short on purpose */
@@ -128,14 +130,14 @@ static struct job *free_job(void) {
 static bool somebody_there(void) { return mode == WINDOWS || mode == WILD || mode == DESK; }
 static bool anything_goes(void) { return mode == WILD || mode == DESK; }    /* the user may have deleted or stopped it */
 /* What a program may end with. lab_work.c: 100 = no room, 102 = the disk went off, 103 = a file of ours has gone, 30 to 49 = it is not
- * what it was. lab_net.c: 104 = a connection broke. On a good network, with everybody alive, that never happens by itself. */
+ * what it was. lab_rights.c: 200 to 243 = the kernel allowed too much or too little. lab_net.c: 104 = a connection broke. On a good network, and inside this machine, that never happens by itself. */
 static bool fine(const struct job *j, int status) {
     if (status == 0) { count.clean++; return true; }
     if (status == STATUS_KILLED) { count.killed++; return j->killed || anything_goes(); }
     if (status == STATUS_FAULT) return j->kind & (FAULTS | BROKEN);
     count.lacked++;
     if ((j->kind & (ANY | BROKEN)) || (status == 100 && j->kind & WORK)) return true;
-    if (status == 104 && j->kind & WORK) return j->rough || anything_goes() || mode == BADNET || lossy;
+    if (status == 104 && j->kind & WORK) return j->rough || anything_goes() || (j->kind & OUTSIDE ? mode != NET : lossy);
     if (disk && !storage_ready()) return true;      /* the disk stopped working while it ran */
     if (j->kind & WORK) return anything_goes() && (status == 103 || (status >= 30 && status < 50));
     return j->rough || anything_goes();
@@ -156,13 +158,13 @@ static bool ends(struct job *j, int limit) {
     return proc_finished((uint64_t)j->pid);
 }
 static void finish(struct job *j, const char *what) {
-    if (ends(j, mode == BADNET ? 40000 : 6000)) { collect(j); return; }        /* on a dead network every call takes 20 seconds */
+    if (ends(j, mode == BADNET || mode == SERVE ? 40000 : 6000)) { collect(j); return; }        /* on a dead network every call takes 20 seconds */
     expect(false, what, j->pid);
     j->pid = 0;
 }
-static struct job *start(const char *name, const char *arg, unsigned kind) {
+static struct job *start_limited(const char *name, const char *arg, unsigned kind, const struct perm_set *limit) {
     struct job *j = free_job();
-    int pid = j ? proc_spawn(name, arg, 0) : E_AGAIN;
+    int pid = !j ? E_AGAIN : limit ? proc_spawn_limited(name, arg, limit) : kind & UNSIGNED ? proc_spawn_unsigned(name, arg) : proc_spawn(name, arg, 0);
     if (pid > 0) {
         *j = (struct job){ pid, kind, false, scarce_now };
         count.started++;
@@ -176,6 +178,7 @@ static struct job *start(const char *name, const char *arg, unsigned kind) {
     expect(ok, "a program could not be started: error", pid);
     return NULL;
 }
+static struct job *start(const char *name, const char *arg, unsigned kind) { return start_limited(name, arg, kind, NULL); }
 static void scarce(bool on) {               /* whoever runs now may fail for want of memory */
     scarce_now = on;
     for (int i = 0; i < MAX_PROCS; i++) if (on && jobs[i].pid) jobs[i].rough = true;
@@ -196,7 +199,7 @@ static void start_talk(void) {              /* with the host, which QEMU shows u
     char arg[ARG_MAX];
     if (!partner) { start_pair(); return; }
     add(add(build(arg, "talk", next() >> 32, 1 + below(5)), 0x0a000202), partner);
-    start("lab_net", arg, WORK);
+    start("lab_net", arg, WORK | OUTSIDE);
 }
 static void start_answer(void) {            /* somebody outside calls ports 7777 to 7779 */
     char arg[ARG_MAX];
@@ -204,7 +207,34 @@ static void start_answer(void) {            /* somebody outside calls ports 7777
     for (int i = 0; i < MAX_PROCS; i++) answering += jobs[i].pid && jobs[i].kind & ENDLESS;
     if (answering >= 3) return;
     build(arg, "answer", next() >> 32, 7777 + below(3));
-    start("lab_net", arg, WORK | ENDLESS);
+    start("lab_net", arg, WORK | ENDLESS | OUTSIDE);
+}
+/* A program with random permissions tries hundreds of things and compares the answers with its own idea of the rules. */
+static void start_rights(void) {
+    static const char *const paths[LAB_PATH_COUNT] = { LAB_PATHS };
+    static const uint32_t room[] = { 0, 4, 16, 64, 10000, PERM_UNLIMITED };
+    struct perm_set set;
+    char arg[ARG_MAX];
+    memset(&set, 0, sizeof set);
+    set.bits = (uint32_t)(below(3) ? PERM_ALL & ~(1u << below(8)) : next() & PERM_ALL);
+    set.open_files = (uint32_t)below(below(2) ? 5 : 25);
+    set.disk_kib = room[below(sizeof room / sizeof *room)];
+    set.path_count = (uint32_t)below(3);
+    char *end = add(add(build(arg, "run", next() >> 32, below(3) ? 2 : 0), set.open_files), set.disk_kib);
+    end = add(add(add(end, 1), set.bits), set.path_count);
+    for (uint32_t i = 0; i < set.path_count; i++) {
+        uint64_t at = below(LAB_PATH_COUNT), n = 0;
+        for (; paths[at][n]; n++) set.path[i].path[n] = paths[at][n];
+        set.path[i].rights = (uint32_t)(1 + below(3));
+        end = add(add(end, at), set.path[i].rights);
+    }
+    start_limited("lab_rights", arg, WORK, &set);
+}
+static void fill_disk(void) {
+    char arg[ARG_MAX];
+    if (!disk) return;
+    build(arg, "fill", next() >> 32, 0);
+    start("lab_work", arg, WORK);
 }
 static void kill_one(void) { struct job *j = &jobs[below(MAX_PROCS)]; if (j->pid) kill(j); }
 static void collect_one(void) { struct job *j = &jobs[below(MAX_PROCS)]; if (j->pid && proc_finished((uint64_t)j->pid)) collect(j); }
@@ -268,53 +298,65 @@ static void disk_program(void) {
     unsigned i = (unsigned)below(sizeof list / sizeof *list);
     start(list[i].name, list[i].arg, list[i].kind);
 }
-/* A copy of a good program with something wrong in it. It is refused, or stopped, or does no harm. */
-static void damaged_program(void) {
+/* A copy of a good program, most of the time with something wrong in it or under another name. Then it must not
+ * start; if somebody insists (run-unsigned), it gets the console and nothing else. */
+static long disk_blocks(void);
+static void changed_program(void) {
     static uint8_t copy[65536];
     static const char *const from[] = { "hello", "probe", "wc", "/bin/calc", "/bin/uptime", "/bin/date" };
-    char path[] = "/work/p0";
+    char path[NAME_MAX + 8] = "/work/p0";
     struct app_image good = {0};
     const char *name = from[below(sizeof from / sizeof *from)];
-    if (!disk) return;
-    bool built_in = name[0] != '/';
+    if (!disk || disk_blocks() < 80) return;                                /* the last blocks belong to the audit log */
+    bool built_in = name[0] != '/', own_name = below(2);
     if (built_in ? !app_builtin(name, &good) : app_image_read(name, &good) != 0) return;
-    size_t size = good.size < sizeof copy ? good.size : sizeof copy;
+    size_t size = good.size < sizeof copy ? good.size : sizeof copy, at = 0;
     memcpy(copy, good.data, size);
-    if (!built_in) app_image_free(&good);
     for (uint64_t n = below(3) ? 1 + below(4) : 0; n; n--) copy[below(2) ? below(232) : below(size)] ^= (uint8_t)(1u << below(8));
     if (!below(3)) size = below(size);
+    bool same = size == good.size;
+    for (size_t i = 0; i < size && same; i++) same = copy[i] == good.data[i];
+    if (!built_in) app_image_free(&good);
     path[7] = (char)('0' + below(4));
+    const char *base = built_in ? name : name + 5;
+    for (size_t i = 0; own_name && (path[6 + i] = base[i]); i++) { }
     void *f;
     if (file_open(path, OPEN_WRITE | OPEN_CREATE | OPEN_TRUNCATE, &f)) return;
-    for (size_t at = 0; at < size;) {
+    while (at < size) {
         int64_t n = file_ops.write(f, (const char *)copy + at, size - at < HANDLE_IO_MAX ? size - at : HANDLE_IO_MAX);
         if (n <= 0) break;
         at += (size_t)n;
     }
     file_ops.release(f);
-    struct job *j = start(path, "exit-7", BROKEN);
+    if (same && at == size && own_name && !built_in) { start(path, "exit-7", ANY); return; }     /* that is the program of this build */
+    int pid = proc_spawn(path, "exit-7", 0);
+    if (pid > 0) proc_wait((uint64_t)pid, 0);
+    expect(pid < 0, "a changed program was started", pid);
+    struct job *j = below(2) ? start(path, "exit-7", BROKEN | UNSIGNED) : NULL;
     if (j && !ends(j, 20)) kill(j);
 }
 static void user(void) { for (uint64_t i = 1 + below(8); i; i--) { lab_user_act(mode == WILD); if (!below(3)) thread_sleep(below(4)); } }
 
 static const struct { uint8_t weight[MODES]; void (*run)(void); } actions[] = {
-    /* stress, shortage, windows, wild, desk, net, badnet, serve */
-    {{ 30, 14, 12,  8, 34, 12, 12, 10 }, start_mix },
-    {{  6,  4,  1,  1,  2, 12, 12, 16 }, start_pair },
-    {{  0,  0,  0,  0,  0, 26, 26,  0 }, start_talk },
-    {{  0,  0,  0,  0,  0,  8,  8, 30 }, start_answer },
-    {{  8,  3,  2,  2,  4,  4,  4,  3 }, kill_one },
-    {{ 15,  6,  8,  8, 16, 12, 12, 16 }, collect_one },
-    {{ 10,  4,  8,  6, 26, 20, 20, 60 }, rest },
-    {{  7, 40,  1,  1,  0,  3,  3,  1 }, fail_memory },
-    {{  6, 20,  1,  1,  0,  3,  3,  1 }, fill_memory },
-    {{  3,  1,  0,  0,  0,  1,  1,  0 }, fill_table },
-    {{  4,  2,  1,  0,  0,  0,  0,  0 }, ctrl_keys },
-    {{  3,  1,  1,  1,  3,  0,  0,  0 }, pipeline },
-    {{  2,  1,  1,  1,  1,  0,  0,  0 }, endless },
-    {{  8,  6,  8,  6, 14,  3,  3,  3 }, disk_program },
-    {{  4,  2,  3,  2,  2,  0,  0,  0 }, damaged_program },
-    {{  0,  0, 54, 64,  0,  0,  0,  0 }, user },
+    /* stress, shortage, windows, wild, desk, net, badnet, serve, rights */
+    {{ 30, 14, 12,  8, 34, 12, 12, 10,  8 }, start_mix },
+    {{  4,  2,  1,  1,  2,  2,  2,  2, 40 }, start_rights },
+    {{  6,  4,  1,  1,  2, 12, 12, 16,  2 }, start_pair },
+    {{  0,  0,  0,  0,  0, 26, 26, 14,  0 }, start_talk },
+    {{  0,  0,  0,  0,  0,  8,  8, 30,  0 }, start_answer },
+    {{  8,  3,  2,  2,  4,  4,  4,  0,  4 }, kill_one },      /* serve: whoever calls must not be cut off */
+    {{ 15,  6,  8,  8, 16, 12, 12, 16, 20 }, collect_one },
+    {{ 10,  4,  8,  6, 26, 20, 20, 60, 14 }, rest },
+    {{  7, 40,  1,  1,  0,  3,  3,  1,  1 }, fail_memory },
+    {{  6, 20,  1,  1,  0,  3,  3,  1,  1 }, fill_memory },
+    {{  2,  1,  1,  1,  1,  1,  1,  0,  4 }, fill_disk },
+    {{  3,  1,  0,  0,  0,  1,  1,  0,  0 }, fill_table },
+    {{  4,  2,  1,  0,  0,  0,  0,  0,  0 }, ctrl_keys },
+    {{  3,  1,  1,  1,  3,  0,  0,  0,  0 }, pipeline },
+    {{  2,  1,  1,  1,  1,  0,  0,  0,  0 }, endless },
+    {{  8,  6,  8,  6, 14,  3,  3,  3,  4 }, disk_program },
+    {{  4,  2,  3,  2,  2,  1,  1,  0, 14 }, changed_program },
+    {{  0,  0, 54, 64,  0,  0,  0,  0,  0 }, user },
 };
 static void act(void) {
     uint64_t total = 0, pick;
@@ -392,10 +434,13 @@ static bool empty(const char *path) {
     return !rc && !fs_remove(path);
 }
 static void folders(bool make) {
-    static const char *const list[] = { "/lab", "/work", "/etc" };          /* /etc: the settings program writes there */
+    static const char *const list[] = { "/lab", "/work", "/r", "/r/a", "/r/a/b", "/r/ab", "/r/b" };
+    static const char *const strays[] = { LAB_STRAYS, "/etc" };             /* /etc: the settings program writes there */
     storage_lock(true);
     bool ok = true;
-    for (unsigned i = 0; i < 3 && ok; i++) ok = make ? i == 2 || fs_mkdir(list[i]) == 0 : empty(list[i]);
+    for (unsigned i = 0; i < sizeof strays / sizeof *strays && !make && ok; i++) ok = empty(strays[i]);
+    for (unsigned i = 0; i < sizeof list / sizeof *list && ok; i++) ok = make ? fs_mkdir(list[i]) == 0 : empty(list[i]);
+    if (make) fs_mkdir("/etc");
     bool alive = storage_ready();
     storage_unlock();
     expect(ok || !alive, make ? "the folders for the test files could not be made" : "the folders of the test files could not be removed", 0);
@@ -483,7 +528,8 @@ static void stress(uint64_t seed, uint64_t steps) {
     open_books();
     if (mode == DESK || mode == SERVE) {    /* here steps are seconds */
         kprintf("LAB-USER: go\n");
-        for (uint64_t end = ticks() + steps * TICK_HZ; ticks() < end && !failures;) act();
+        input_stop = false;                 /* whoever calls us may be done earlier: Ctrl+C at the console */
+        for (uint64_t end = ticks() + steps * TICK_HZ; ticks() < end && !failures && !(mode == SERVE && input_stop);) act();
         kprintf("LAB-USER: stop\n");
         char line[64];
         do input_line(line, sizeof line); while (!streq(line, "done"));     /* whatever was typed at the console comes first */
@@ -503,13 +549,17 @@ static void stress(uint64_t seed, uint64_t steps) {
             count.started, count.clean, count.lacked, count.killed, count.refused, count.short_starts, count.from_disk, count.epochs, lab_user_acts, lab_user_opened);
 }
 
-/* ---- program files that may be damaged ---- */
+/* ---- program files from outside ----
+ * The host has put them in /bad. The first letters of a name say what must happen:
+ *   ok-FILES-KIB-1-BITS-...  signed: starts, and has the rights that the rest of the name says (lab_rights.c)
+ *   no-                      a wrong signature: never starts, whoever asks
+ *   anything else            neither signed nor of this build: starts only for somebody who insists, with the console only */
 static void programs(uint64_t seed, uint64_t limit) {
     static const char *const words[] = { "", "x", "exit-7", "1+1", "/home/welcome", "-r" };
     struct dirent d;
-    unsigned long refused = 0, stopped = 0, ended = 0, killed = 0;
+    unsigned long refused = 0, stopped = 0, ended = 0, killed = 0, welcome = 0;
     rng = seed;
-    mode = WILD;                            /* one of them could touch any file, so only the disk itself has to stay whole */
+    mode = RIGHTS;
     disk = storage_ready() && !blk_read_only();
     open_books();
     for (uint64_t i = 0; !failures; i++) {
@@ -517,21 +567,37 @@ static void programs(uint64_t seed, uint64_t limit) {
         int rc = fs_list("/bad", i, &d);
         storage_unlock();
         if (rc != 1) { expect(rc == 0, "the list of programs", rc); break; }
-        char path[PATH_MAX] = "/bad/";
+        char path[PATH_MAX] = "/bad/", arg[ARG_MAX] = "";
         for (size_t k = 0; d.name[k]; k++) path[5 + k] = d.name[k];
-        int pid = proc_spawn(path, words[below(sizeof words / sizeof *words)], 0);
-        if (pid < 0) { refused++; continue; }
+        bool good = d.name[0] == 'o' && d.name[1] == 'k', never = d.name[0] == 'n' && d.name[1] == 'o';
+        if (good) {
+            char *to = build(arg, "run", next() >> 32, 1);
+            for (size_t k = 2; d.name[k]; k++) *to++ = d.name[k] == '-' ? ' ' : d.name[k];
+            *to = '\0';
+        } else {
+            const char *w = words[below(sizeof words / sizeof *words)];
+            for (size_t k = 0; w[k]; k++) { arg[k] = w[k]; arg[k + 1] = '\0'; }
+        }
+        int pid = proc_spawn(path, arg, 0);
+        if (good != (pid > 0)) { kprintf("      %s: %d\n", d.name, pid); expect(false, good ? "a signed program does not start" : "a program was started that must not", pid); break; }
+        if (!good) {
+            refused++;
+            pid = proc_spawn_unsigned(path, arg);
+            if (pid > 0 && never) { kprintf("      %s\n", d.name); expect(false, "a program with a wrong signature was started", pid); break; }
+            if (pid < 0) continue;
+        }
         struct job j = { .pid = pid };
-        bool in_time = ends(&j, (int)limit);
+        bool in_time = ends(&j, good ? 6000 : (int)limit);
         if (!in_time) proc_kill((uint64_t)pid, 0);
         if (!ends(&j, 6000)) { expect(false, "a damaged program cannot be stopped", pid); break; }
         int status = proc_wait((uint64_t)pid, 0);
+        if (good) { welcome++; if (status && status != 100) kprintf("      %s\n", d.name); expect(!status || status == 100, "a signed program did not get what it was signed for: status", status); continue; }
         if (status == STATUS_FAULT) stopped++; else if (in_time) ended++; else killed++;
         if (i % 16 == 15) close_books();
     }
     close_books();
     expect(!storage_ready() || run("/bin/tooltest", "") == 0, "a good program after all the bad ones", 0);
-    kprintf("LAB-PROGRAMS: refused %lu, stopped by a fault %lu, ended %lu, killed %lu\n", refused, stopped, ended, killed);
+    kprintf("LAB-PROGRAMS: signed %lu, refused %lu, stopped by a fault %lu, ended %lu, killed %lu\n", welcome, refused, stopped, ended, killed);
 }
 
 /* ---- boot arguments ---- */
@@ -555,7 +621,7 @@ static bool numbers(const char *s, uint64_t *a, uint64_t *b) {      /* "A-B", or
     return true;
 }
 bool lab_boot_test(const char *arg) {
-    static const char *const modes[MODES] = { "stress-", "shortage-", "windows-", "wild-", "desk-", "net-", "badnet-", "serve-" };
+    static const char *const modes[MODES] = { "stress-", "shortage-", "windows-", "wild-", "desk-", "net-", "badnet-", "serve-", "rights-" };
     uint64_t a = 0, b = 0;
     const char *s = arg;
     bool known = false;
@@ -574,6 +640,7 @@ bool lab_boot_test(const char *arg) {
     }
     for (int i = 0; i < MODES && !known; i++)
         if (word(&s, modes[i]) && numbers(s, &a, &b)) { mode = (enum mode)i; stress(a, b); known = true; }
+    if (known) perm_audit_flush();
     if (known) kprintf("LAB-RESULT: %s\n", failures ? "FAIL" : "PASS");
     return known;
 }

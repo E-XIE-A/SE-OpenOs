@@ -199,6 +199,10 @@ class Machine:
     def send(self, line: str) -> None:
         screen_qemu.type_into(self.process.stdin, line.encode() + b"\r")
 
+    def interrupt(self) -> None:                # Ctrl+C at the console
+        self.process.stdin.write(b"\x03")
+        self.process.stdin.flush()
+
     def press(self, text: str) -> None:
         for char in text:
             self.qmp.run("send-key", **{"keys": [{"type": "qcode", "data": k} for k in screen_qemu.key_names(char)], "hold-time": 15})

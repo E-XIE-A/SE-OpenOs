@@ -4,7 +4,10 @@ else, so that name is all it takes to run it again. Some kinds take one more num
 from __future__ import annotations
 import random
 import re
+import secrets
+import shutil
 import signal
+import subprocess
 import tempfile
 import threading
 import time
@@ -13,7 +16,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import content, disk as faulty, machine, net
+from . import content, disk as faulty, machine, net, town
 from .machine import DESKTOP, Machine, Trouble, app_scenarios as look, screen_qemu
 from .user import User
 
@@ -46,6 +49,7 @@ class Lab:
         self.scratch = Path(self.folder.name)               # disk images; one case runs at a time
         self.result: Result | None = None
         self.logs: list[str] = []
+        self.keyed: tuple[Path, bytes] | None = None        # a kernel that trusts a key of our own, and that key
 
     @contextmanager
     def machine(self, args="", **options):
@@ -77,6 +81,20 @@ class Lab:
         self.out.mkdir(parents=True, exist_ok=True)
         (self.out / f"{name.replace(':', '-')}.log").write_text("".join(self.logs), encoding="utf-8")
         return self.result
+
+    def with_key(self) -> tuple[Path, bytes] | None:
+        """(folder of a kernel that trusts a key made for this run, the key). None: there is no compiler here."""
+        if not self.keyed and shutil.which("clang") and shutil.which("make"):
+            place, key = self.scratch / "keyed", secrets.token_bytes(32)
+            shutil.copytree(self.source, place / "kernel", ignore=shutil.ignore_patterns("*.o", "*.elf", "*.map", "*.stamp"))
+            shutil.copytree(self.source.parent / "tools", place / "tools", ignore=shutil.ignore_patterns("__pycache__"))
+            shutil.copy(self.source.parent / "VERSION", place)
+            built = subprocess.run(["make", "-s", "-C", str(place / "kernel"), "all", f"PERM_TRUSTED_KEY={content.sign.public_key(key).hex()}"],
+                                   capture_output=True, text=True)
+            if built.returncode:
+                raise Trouble(f"the kernel with a key does not build: {built.stderr[-300:]}")
+            self.keyed = place / "kernel", key
+        return self.keyed
 
     def new_disk(self, size_mb: int, seed: int, saves: int, files=()):
         return content.new_disk(size_mb, seed, saves, files, self.source)
@@ -254,7 +272,7 @@ def idle(lab: Lab, _seed: int = 0) -> None:
 USER_MODES = ("windows", "wild")                        # somebody is at the screen (kernel/lab_user.c)
 
 
-def stress(lab: Lab, seed: int, steps: int = 200, mode: str = "stress", during=None, with_disk: bool | None = None) -> None:
+def stress(lab: Lab, seed: int, steps: int = 200, mode: str = "stress", during=None, with_disk: bool | None = None) -> str:
     rng = random.Random(f"{mode} {seed}")
     windows = mode in USER_MODES
     has_disk = rng.random() < (0.9 if windows else 0.75) if with_disk is None else with_disk
@@ -275,6 +293,7 @@ def stress(lab: Lab, seed: int, steps: int = 200, mode: str = "stress", during=N
         lab.result.problems.append("no program finished its work, so this proves nothing")
     if has_disk:
         after_load(lab, path.read_bytes(), base[1], mode == "wild")
+    return text
 
 
 def after_load(lab: Lab, data: bytes, held: dict, touched: bool) -> None:
@@ -287,6 +306,26 @@ def after_load(lab: Lab, data: bytes, held: dict, touched: bool) -> None:
 
 def shortage(lab: Lab, seed: int, steps: int = 100) -> None:
     stress(lab, seed, steps, "shortage")
+
+
+def rights(lab: Lab, seed: int, steps: int = 120) -> None:
+    """Programs with random permissions try everything and compare the answers with their own idea of the rules.
+    Afterwards the audit log must hold every refusal, or say how many it has left out."""
+    text = stress(lab, seed, steps, "rights", with_disk=True)
+    problems, records = content.audit(content.sefs.Image.load(lab.scratch / "disk.img"))
+    lab.result.problems += problems
+    here = records[max(i for i, r in enumerate(records) if r[1] == content.BOOT):] if any(r[1] == content.BOOT for r in records) else []
+    if not here:                                        # so many events that the beginning of this start is gone
+        lab.result.details += f"; {len(records)} audit records"
+        return
+    compared = 0
+    for pid, denied in ((int(p), int(n)) for p, n in re.findall(r"LAB-DENIED: (\d+) (\d+) 0\n", text)):
+        written = sum(1 for r in here if r[1] == content.DENIED and r[2] == pid)
+        left_out = sum(int(r[3].split()[0]) for r in here if r[1] == content.LEFT_OUT and r[2] == pid)
+        compared += denied > 0
+        if not written <= denied <= written + left_out:
+            lab.result.problems.append(f"program {pid} was refused {denied} times, but the audit log shows {written} and has left out {left_out}")
+    lab.result.details += f"; {len(records)} audit records, {compared} programs compared with them"
 
 
 def windows(lab: Lab, seed: int, steps: int = 200) -> None:
@@ -383,6 +422,87 @@ def bad_link(lab: Lab, seed: int, steps: int = 120) -> None:
     lab.result.details = f"{', '.join(f'{n} {what}' for what, n in sorted(cable.count.items()))} packets, dark {len(dark)} times; {lab.result.details}"
 
 
+def in_town(lab: Lab, seed: int, seconds: int, visit, lease: int = 3600) -> town.Town:
+    """The guest lives in a network of our own (town.py) and works while visit(town, rng) happens to it."""
+    rng = random.Random(f"town {seed}")
+    path = lab.scratch / "disk.img"
+    image, held = lab.new_disk(2, seed, 2)
+    image.save(path)
+    place = town.Town(seed, lease)
+    options = dict(disk=path, ram=rng.choice((64, 128, 256)), cpus=rng.choice((1, 2)), net=place.options)
+    try:
+        with lab.machine(f"test=lab-serve-{seed}-{seconds}-{place.port}", **options) as m:
+            m.wait("LAB-USER: go")
+            crowd = town.Crowd(place, net.ANSWERS, 5)
+            visit(place, rng)
+            crowd.stop()
+            m.interrupt()
+            m.wait("LAB-USER: stop", 60)
+            m.send("\rdone")
+            text = m.finish(500)
+    finally:
+        lab.result.problems += place.close()
+    need(text, "LAB-RESULT: PASS", r"\[ok\] network", "LAB-COUNT: started [1-9]")
+    counts = re.search(r"LAB-COUNT: (.*)", text)
+    lab.result.details = ", ".join(f"{n} {what}" for what, n in sorted(place.count.items())) + "; " + re.sub(r", (from disk|user|windows) 0\b", "", counts[1])
+    after_load(lab, path.read_bytes(), held, False)
+    return place
+
+
+def wait_until(condition, seconds: float) -> bool:
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if condition():
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def hostile(lab: Lab, seed: int, seconds: int = 12) -> None:
+    """Strict neighbours with awkward but correct manners, and strangers who send noise and false calls."""
+    def visit(place: town.Town, rng: random.Random) -> None:
+        if noise := rng.choice((0, 50, 500, 3000)):
+            threading.Thread(target=place.noise, args=(seconds, noise), daemon=True).start()
+        wait_until(lambda: place.wrong, seconds)
+    place = in_town(lab, seed, seconds + 60, visit)
+    if place.count["whole"] < 5:
+        lab.result.problems.append(f"only {place.count['whole']} conversations came to their end")
+
+
+LEASES = ("refused", "ended", "other", "kept")
+
+
+def lease(lab: Lab, seed: int) -> None:
+    """The guest's address is taken away and given back, or another one: refused when it is renewed, or the router
+    is silent until the time is over, or it answers with another one. In between nobody may use the old one."""
+    what = LEASES[seed % len(LEASES)]
+    problems = []
+
+    def visit(place: town.Town, rng: random.Random) -> None:
+        old, other = place.guest, town.NET + bytes([rng.randrange(20, 90)])
+        time.sleep(rng.uniform(1, 6))
+        if what == "refused":
+            place.offer, place.manner = other, "no"
+        elif what == "other":
+            place.offer, place.manner = other, "other"
+        elif what == "ended":
+            place.manner = "silent"
+            wait_until(lambda: place.wrong, place.given_at + place.lease + 1 - time.monotonic())        # one second for a timer that is late
+            place.leave()
+            time.sleep(rng.uniform(0, 6))
+            place.offer, place.manner = rng.choice((old, other)), "good"
+        found = (lambda: place.count["renew"]) if what == "kept" else (lambda: place.guest and place.given_at > place.left_at > 0)
+        if not wait_until(lambda: found() or place.wrong, 45):
+            problems.append(f"the guest never came back with an address ({what})")
+            return
+        before = place.count["whole"]
+        if not wait_until(lambda: place.count["whole"] >= before + 5 or place.wrong, 25):
+            problems.append(f"nobody can talk to the guest at its new address ({what})")
+    in_town(lab, seed, 150, visit, 60)
+    lab.result.problems += problems
+    lab.result.details = f"address {what}; {lab.result.details}"
+
+
 # ---- things on the disk that are not what they should be ----
 def program(lab: Lab, seed: int, count: int = 24) -> None:
     """Damaged, cut short and forged program files are refused, or stopped, or do no harm to the system."""
@@ -392,9 +512,87 @@ def program(lab: Lab, seed: int, count: int = 24) -> None:
     path = lab.scratch / "disk.img"
     image.save(path)
     text = lab.guest(f"test=lab-programs-{seed}-60", 120 + count * 5, disk=path, ram=rng.choice((64, 128)), devices=DESKTOP if rng.random() < 0.5 else ())
-    need(text, "LAB-RESULT: PASS", "LAB-PROGRAMS: refused [1-9]")
+    need(text, "LAB-RESULT: PASS", r"LAB-PROGRAMS: signed \d+, refused [1-9]")
     lab.result.details = f"{count} files; " + re.search(r"LAB-PROGRAMS: (.*)", text)[1]
     after_load(lab, path.read_bytes(), {}, True)
+
+
+def signed(lab: Lab, seed: int, count: int = 16) -> None:
+    """Programs from outside with right and with wrong signatures. The right ones get exactly the permissions they were
+    signed for; the others never start, except those without any signature, for somebody who insists."""
+    keyed = lab.with_key()
+    if not keyed:
+        lab.result.details = "skipped: needs clang and make"
+        return
+    folder, key = keyed
+    rng, stranger = random.Random(f"signed {seed}"), secrets.token_bytes(32)
+    names, files, good = [], [], (folder / "user/lab_rights.elf").read_bytes()
+    for i in range(count):
+        a, b = (content.signed_program(rng, key, good) for _ in range(2))
+        if rng.random() < 0.5:
+            files.append((f"/bad/{a[0]}", a[1]))
+            names.append(a[2])
+        else:
+            must, data = content.forged_program(rng, a[1], b[1], stranger)
+            files.append((f"/bad/{must}-{i}", data))
+    files = list(dict(files).items())
+    image, held = content.new_disk(4, seed, 2, [("/bad", None), *files], folder)
+    path = lab.scratch / "disk.img"
+    image.save(path)
+    elf, lab.elf, was, lab.source = lab.elf, folder / "kernel.elf", lab.source, folder
+    try:
+        text = lab.guest(f"test=lab-programs-{seed}-60", 120 + count * 10, disk=path, ram=rng.choice((64, 128)), cpus=rng.choice((1, 2)))
+        need(text, "LAB-RESULT: PASS", "LAB-PROGRAMS: signed [1-9]")
+        lab.result.details = f"{len(files)} files; " + re.search(r"LAB-PROGRAMS: (.*)", text)[1]
+        after_load(lab, path.read_bytes(), held, False)
+    finally:
+        lab.elf, lab.source = elf, was
+    records = content.audit(content.sefs.Image.load(path))[1]
+    shown = " ".join(r[3] for r in records if r[1] == content.STARTED)
+    if not any(r[1] == content.LEFT_OUT for r in records):
+        lab.result.problems += [f"the audit log does not show the start of {name}" for name in set(names) if name not in shown]
+    if left := [n for n, d in files if content.sefs.Image.load(path).read(n) != d]:
+        lab.result.problems.append(f"{left[0]} has changed")
+
+
+def audit(lab: Lab, seed: int, rounds: int = 4) -> None:
+    """While the machine is off, somebody changes the files of the audit log. The next start must notice that whenever
+    the host notices it, keep the evidence, and begin a new log that is whole again."""
+    rng = random.Random(f"audit {seed}")
+    image, held = lab.new_disk(2, seed, 2)
+    path = lab.scratch / "disk.img"
+    image.save(path)
+    need(lab.guest(f"test=lab-rights-{seed}-{rng.choice((10, 40, 80))}", 400, disk=path, ram=128), "LAB-RESULT: PASS")
+    done, older = [], {}
+    for i in range(rounds):
+        image = content.sefs.Image.load(path)
+        for name in [name for name, _, _ in image.listing("/audit") if name.startswith("bad.")]:
+            content.remove(image, f"/audit/{name}")
+        before = content.audit(image)
+        lab.result.problems += [f"before change {i + 1}: {p}" for p in before[0]]
+        now = content.audit_files(image)
+        done.append(content.tamper(image, older or now, rng))
+        older = older or now
+        left, expected, shown = content.audit_files(image), content.audit(image)[0], content.audit(image)[1]
+        image.save(path)
+        text = lab.guest(f"test=lab-save-{seed + i}-3", disk=path)
+        need(text, "LAB-RESULT: PASS", audit=False)
+        noticed = "[!!] audit log" in text
+        if noticed != bool(expected):
+            lab.result.problems.append(f"{done[-1]}: the kernel {'complains' if noticed else 'has noticed nothing'}, the host says: {'; '.join(expected) or 'nothing is wrong'}")
+        image = content.sefs.Image.load(path)
+        after = [p for p in content.audit(image)[0] if "found its own log damaged" not in p]
+        lab.result.problems += [f"after {done[-1]}: {p}" for p in [*after, *image.check()[0]]]
+        if noticed:
+            kept = {name[4:]: image.read(f"/audit/{name}") for name, _, _ in image.listing("/audit") if name.startswith("bad.")}
+            if kept != left:
+                lab.result.problems.append(f"after {done[-1]}: the evidence was not kept: {sorted(left)} became {sorted(kept)}")
+        elif not after and content.audit(image)[1][:len(shown)] != shown:
+            lab.result.problems.append(f"after {done[-1]}: the records from before have changed")
+        if lab.result.problems:
+            lab.keep(path.read_bytes(), f"round-{i + 1}")
+            break
+    lab.result.details = f"{len(before[1])} records; " + ", ".join(done)
 
 
 ACCENTS = {"copper": 0xD4925C, "moss": 0x9DB07A, "steel": 0x7FA6C2, "heather": 0xB796B8, "straw": 0xC9B36E}       # app_note.c
@@ -719,7 +917,7 @@ def freeze(lab: Lab, seed: int) -> None:
 
 KINDS = {                                               # Alpha 3.5: a function with (lab, seed) and a line here is all it takes
     "measure": measure, "idle": idle, "shape": shape, "refuse": refuse,
-    "stress": stress, "shortage": shortage, "windows": windows, "wild": wild, "desktop": desktop, "net": network, "bad-link": bad_link, "program": program, "settings": settings,
+    "stress": stress, "shortage": shortage, "rights": rights, "windows": windows, "wild": wild, "desktop": desktop, "net": network, "bad-link": bad_link, "hostile": hostile, "lease": lease, "program": program, "signed": signed, "audit": audit, "settings": settings,
     "io-error": io_error, "short-io": short_io, "slow-io": slow_io, "stall": stall, "vanish": vanish, "shrink": shrink, "missing": missing,
     "damage": damage, "cut-kill": cut_kill, "cut-log": cut_log, "pause": pause, "freeze": freeze,
 }
