@@ -1,0 +1,68 @@
+{
+  "suite": "SE OpenOS deployed-PWA service-worker integration",
+  "url": "localhost only",
+  "checks": [
+    {
+      "name": "site returns HTTP 200",
+      "passed": true,
+      "detail": 200
+    },
+    {
+      "name": "lock screen rendered under production CSP",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "CSP header applied",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "device capabilities blocked by permissions policy",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "service worker registered and controlling page",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "cache contains only fixed static app assets",
+      "passed": true,
+      "detail": [
+        "/",
+        "/app.js",
+        "/assets/icon-180.png",
+        "/assets/icon-192.png",
+        "/assets/icon-512.png",
+        "/assets/icon-maskable-512.png",
+        "/index.html",
+        "/manifest.webmanifest",
+        "/styles.css"
+      ]
+    },
+    {
+      "name": "user-entered note text is absent from cache listing",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "app reloads offline from cached shell",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "no JavaScript or CSP console errors",
+      "passed": true,
+      "detail": {
+        "console": [],
+        "page": []
+      }
+    }
+  ],
+  "passed": 9,
+  "total": 9,
+  "all_passed": true,
+  "scope": "Local Chromium integration only. No external network, USB, iPhone, backup, or personal-data access."
+}
