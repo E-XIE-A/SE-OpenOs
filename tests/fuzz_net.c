@@ -381,6 +381,12 @@ static void rules_order(void) {
     MUST(net_tcp_send(c, "bye", 3) == 3); OUT(o.n == 3);
     net_tcp_release(c); OUT(o.flags & FIN); my_seq = o.seq + 1; MUST(c->state == NET_LAST_ACK);
     IN(ACK, NULL, 0); MUST(!c->used && !pages); SILENT();
+    /* The same while the end is known but data before it is still missing. */
+    c = call_in(1460); base = peer_seq;
+    peer_seq = base + 10; IN(ACK | FIN, bytes + 10, 5); OUT(o.ack == base);
+    peer_seq = base + 15; IN(ACK, "zzzz", 4); OUT(o.ack == base); peer_seq = base + 16; IN(ACK, "zzzz", 4); OUT(o.ack == base);
+    peer_seq = base; IN(ACK, bytes, 10); OUT(o.ack == base + 16); MUST(c->state == NET_CLOSE_WAIT && reads(c, bytes, 15) && net_tcp_receive(c, &b, 1) == 0);
+    net_tcp_release(c); OUT(o.flags & FIN); my_seq = o.seq + 1; peer_seq = base + 16; IN(ACK, NULL, 0); MUST(!c->used && !pages); SILENT();
 }
 static void rules_close(void) {
     struct net_tcp *c;
@@ -504,6 +510,9 @@ static void rules_arp(void) {
     arp_reply(GATE, peer_mac); sent_at = sent_n;
     for (uint32_t i = 10; i < 200; i++) net_udp_send(u, 0x0a000000 | i, 9, "x", 1);         /* many others must not push it out */
     sent_at = sent_n; net_udp_send(u, 0x08080808, 9, "x", 1); MUST(sent_n - sent_at == 1 && get16(sent[sent_at % SENT].f + 12) == 0x0800);
+    now += 30000;                           /* other known neighbours either, although their entries end later */
+    for (uint32_t i = 10; i < 60; i++) { net_udp_send(u, 0x0a000000 | i, 9, "x", 1); arp_reply(0x0a000000 | i, peer_mac); }
+    sent_at = sent_n; net_udp_send(u, 0x08080808, 9, "x", 1); MUST(sent_n - sent_at == 1 && get16(sent[sent_at % SENT].f + 12) == 0x0800);
     MUST(net_udp_send(u, 0xffffffff, 9, "x", 1) == E_INVAL);
     net_udp_release(u); MUST(!pages);
 }
@@ -519,11 +528,12 @@ static bool dhcp_out(int kind) {
     }
     return found;
 }
+static uint32_t dhcp_mask = 0xffffff00;
 static void dhcp_in(int kind, uint32_t addr, uint32_t server, uint32_t lease) {
     uint8_t m[300] = {2, 1, 6};
     memcpy(m + 4, dhcp_sent + 4, 4); put32(m + 16, addr); memcpy(m + 28, my_mac, 6); put32(m + 236, 0x63825363);
     uint8_t o_[] = {53, 1, (uint8_t)kind, 54, 4, 0, 0, 0, 0, 1, 4, 255, 255, 255, 0, 3, 4, 10, 0, 0, 1, 6, 4, 10, 0, 0, 3, 51, 4, 0, 0, 0, 0, 255};
-    put32(o_ + 5, server); put32(o_ + 29, lease);
+    put32(o_ + 5, server); put32(o_ + 11, dhcp_mask); put32(o_ + 29, lease);
     memcpy(m + 240, o_, sizeof o_);
     udp_in(server, 67, 0xffffffff, 68, m, 280);
 }
@@ -533,6 +543,10 @@ static void rules_dhcp(void) {
     net_dhcp_start(); MUST(dhcp_out(1));
     now += 990; work(); MUST(!dhcp_out(1)); now += 10; work(); MUST(dhcp_out(1));
     dhcp_in(5, ME, GATE, 3600); MUST(!net_if.addr);         /* an answer to a question not asked yet */
+    dhcp_sent[4] ^= 1; dhcp_in(2, ME, GATE, 3600); dhcp_sent[4] ^= 1; MUST(!dhcp_out(3));       /* an answer for somebody else */
+    static const uint32_t odd[] = {0xff00ff00, 0xffffff01, 0x7fffff00, 0};      /* ones, then zeros; nothing else is a mask */
+    for (int i = 0; i < 4; i++) { uint64_t bad = net_count.bad; dhcp_mask = odd[i]; dhcp_in(2, ME, GATE, 3600); MUST(!dhcp_out(3) && net_count.bad == bad + 1); }
+    dhcp_mask = 0xffffff00;
     dhcp_in(2, ME, GATE, 3600); MUST(dhcp_out(3) && dhcp_sent[243] == 50 && get32(dhcp_sent + 245) == ME && !net_if.addr);
     dhcp_in(5, ME + 1, GATE, 3600); MUST(!net_if.addr); dhcp_in(5, ME, GATE + 7, 3600); MUST(!net_if.addr);
     dhcp_in(5, ME, GATE, 3600); MUST(net_if.addr == ME && net_if.mask == 0xffffff00 && net_if.gateway == GATE && net_if.dns == GATE + 2 && net_lease_left() == 3600);
@@ -592,6 +606,47 @@ static void rules_dns(void) {
     udp_in(GATE, 53, ME, dns_port, m, whole); MUST(q->done && !q->error && q->addr == 0x09080706); q->used = false;
     MUST(!net_dns_input(GATE, 53, dns_port, m, whole));
 }
+static int icmp_out(int kind, uint8_t *copy) {          /* how many ICMP messages of this kind left, and the last one (64 bytes) */
+    int n = 0;
+    for (work(); sent_at != sent_n; sent_at++) {
+        const uint8_t *f = sent[sent_at % SENT].f;
+        if (get16(f + 12) != 0x0800 || f[23] != ICMP || f[34] != kind) continue;
+        n++;
+        if (copy) memcpy(copy, f + 34, 64);
+    }
+    return n;
+}
+static void icmp_in(uint32_t src, uint8_t *m) { put16(m + 2, 0); put16(m + 2, net_sum_end(net_sum(0, m, 64))); ip_in(src, ME, ICMP, m, 64); }
+static void ip_raw(const uint8_t *p, size_t n) {        /* with whatever header the caller made */
+    uint8_t f[200] = {0};
+    memcpy(f, my_mac, 6); memcpy(f + 6, peer_mac, 6); put16(f + 12, 0x0800); memcpy(f + 14, p, n);
+    feed(f, 14 + n);
+}
+static void rules_ping(void) {
+    reset_all();
+    uint8_t m[64], p[84] = {0x45, 0, 0, 84, 0, 0, 0, 0, 9, ICMP};
+    /* We ask. Only the answer to this very question counts: same partner, same two numbers. */
+    struct net_ping *q = net_ping_start(PEER);
+    MUST(icmp_out(8, m) == 1); m[0] = 0;
+    icmp_in(PEER + 1, m); MUST(!q->answered);
+    m[5] ^= 1; icmp_in(PEER, m); m[5] ^= 1; MUST(!q->answered);
+    m[7] ^= 1; icmp_in(PEER, m); m[7] ^= 1; MUST(!q->answered);
+    icmp_in(PEER, m); MUST(q->answered); q->used = false;
+    /* We are asked. No answer if the header has a wrong checksum or the packet is longer than its frame. */
+    put32(p + 12, PEER); put32(p + 16, ME); put16(p + 10, net_sum_end(net_sum(0, p, 20))); p[20] = 8; put16(p + 22, net_sum_end(net_sum(0, p + 20, 64)));
+    ip_raw(p, 84); MUST(icmp_out(0, m) == 1);
+    uint64_t was = net_count.bad;
+    p[10] ^= 1; ip_raw(p, 84); p[10] ^= 1; MUST(!icmp_out(0, m) && net_count.bad == was + 1);
+    ip_raw(p, 83); MUST(!icmp_out(0, m) && net_count.bad == was + 2);
+    /* Packets to ourselves wait in a queue. A full queue takes no more, and those that wait stay as they were. */
+    was = net_count.dropped;
+    for (int i = 0; i < LOOP_SLOTS; i++) { memset(NET_IP_DATA, i, 4); MUST(net_ip_send(ME, ME, 99, 4)); }
+    memset(NET_IP_DATA, 77, 4); MUST(!net_ip_send(ME, ME, 99, 4) && net_count.dropped == was + 1);
+    for (unsigned i = 0; i < LOOP_SLOTS; i++) MUST(loop[(loop_first + i) % LOOP_SLOTS].data[IP_HEAD] == i);
+    int n = 0;
+    while (net_loop_step()) n++;
+    MUST(n == LOOP_SLOTS && !pages);
+}
 static void rules_ip(void) {
     reset_all();
     struct net_udp *u, *v;
@@ -604,6 +659,13 @@ static void rules_ip(void) {
     udp_in(PEER, 9, ME, 501, (uint8_t *)"yes", 3); MUST(net_udp_receive(v, buf, 2, &from, &port) == 2 && net_udp_receive(v, buf, 9, &from, &port) == NET_WAIT);
     for (int i = 0; i < 50; i++) udp_in(PEER, 9, ME, 500, (uint8_t *)&i, 4);
     MUST(u->count == NET_UDP_QUEUE);
+    while (u->count) net_udp_receive(u, buf, 9, &from, &port);
+    /* A datagram with a wrong checksum is dropped; one without a checksum is allowed. */
+    uint8_t d[12] = {0, 9, 500 >> 8, 500 & 255, 0, 12, 0, 0, 'd', 'a', 't', 'a'};
+    uint16_t sum = net_sum_end(net_sum(net_pseudo_sum(PEER, ME, 17, 12), d, 12));
+    uint64_t bad = net_count.bad;
+    put16(d + 6, sum ^ 1u); ip_in(PEER, ME, 17, d, 12); MUST(!u->count && net_count.bad == bad + 1);
+    put16(d + 6, sum); ip_in(PEER, ME, 17, d, 12); put16(d + 6, 0); ip_in(PEER, ME, 17, d, 12); MUST(u->count == 2);
     net_udp_release(u); net_udp_release(v); MUST(!pages);
     /* A packet to ourselves never touches the cable, and one from the cable may not claim to come from us. */
     sent_at = sent_n; struct net_ping *p = net_ping_start(ME); while (net_loop_step()) { } MUST(p->answered && sent_at == sent_n); p->used = false;
@@ -834,7 +896,7 @@ int main(int argc, char **argv) {
     long n = argc > 2 ? atol(argv[2]) : 1;
     if (argc > 3) for (long i = atol(argv[3]); i >= 0; i--) rng += (uint64_t)i * 0x9e3779b97f4a7c15UL, dice();
     if (argc > 1 && !strcmp(argv[1], "rules")) {
-        rules_ip(); rules_arp(); rules_dhcp(); rules_dns(); rules_open(); rules_mss(); rules_send(); rules_window(); rules_order(); rules_close(); rules_reset(); rules_flood();
+        rules_ping(); rules_ip(); rules_arp(); rules_dhcp(); rules_dns(); rules_open(); rules_mss(); rules_send(); rules_window(); rules_order(); rules_close(); rules_reset(); rules_flood();
         reset_all();
         puts("all rules hold, no memory errors");
     } else if (argc > 1 && !strcmp(argv[1], "link")) links((int)n);

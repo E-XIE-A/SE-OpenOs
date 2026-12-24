@@ -33,7 +33,7 @@ A program and everything started from it form a family. What you open from the l
 
 - **Disk space.** A signed program and its family can make the disk at most a set amount fuller. Deleting files gives that room back. Each file also counts as one 4 KiB block. The programs of the system have no such limit.
 - **Open files.** The number of files open at once is limited for the whole family: 24 for the programs of the system.
-- **Kernel reserve.** 2 open files and 16 disk blocks stay free for the kernel, so the console works whatever programs do.
+- **Kernel reserve.** 2 open files and 40 disk blocks (160 KiB) stay free for the kernel, so the console and the audit log work whatever programs do.
 
 The disk limit is counted while the family runs. It is not stored, so a program that is started again gets a new allowance.
 
@@ -51,7 +51,7 @@ The kernel copies the file into its own memory, checks that copy, and starts tha
 
 **`/bin` and `/apps` belong to the system.** Without the permission `system` no program can change them, not even a shell session. The kernel console can.
 
-**An older disk.** Its programs come from another build, so this kernel refuses them. The Windows app, `run_kernel_qemu.py --screen` and `--interactive` put the current ones on the disk before each start. Your own files are not touched, including programs of your own in `/bin`. A damaged disk, or one in use, is left alone. By hand, `python3 tools/sefs.py putdir disk.img kernel/bin /bin` does the same, and once more for `apps`.
+**An older disk.** Its programs come from another build, so this kernel refuses them. The Windows app, `run_kernel_qemu.py --screen` and `--interactive` put the current ones on the disk before each start. Your own files are not touched, with one exception: a program of your own in `/bin` or `/apps` that has the name of a program of the system is replaced. A damaged disk, or one in use, is left alone. By hand, `python3 tools/sefs.py putdir disk.img kernel/bin /bin` does the same, and once more for `apps`.
 
 | Command | What it does |
 | --- | --- |

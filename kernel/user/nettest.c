@@ -61,7 +61,7 @@ static int stream_client(void) {
     return 0;
 }
 static int refused(void) {
-    CHECK(sys_net_connect(ME, 7999, 0) == E_REFUSED);
+    for (int i = 0; i < 40; i++) CHECK(sys_net_connect(ME, 7999, 0) == E_REFUSED);      /* more than one program may hold: a failed call leaves nothing behind */
     CHECK(sys_net_connect(0, 80, 0) == E_INVAL && sys_net_connect(0xe0000001, 80, 0) == E_INVAL && sys_net_connect(0xffffffff, 80, 0) == E_INVAL);
     CHECK(sys_net_connect(ME, 0, 0) == E_INVAL && sys_net_listen(0) == E_INVAL);
     CHECK(syscall4(SYS_NET_CONNECT, 1UL << 32 | ME, 80, 0, 0) == E_INVAL && syscall4(SYS_NET_CONNECT, ME, 65616, 0, 0) == E_INVAL && syscall(SYS_NET_LISTEN, 65616, 0) == E_INVAL);
@@ -77,7 +77,8 @@ static int limits(void) {
     int64_t a = sys_net_connect(ME, 7100, 0), b = sys_net_connect(ME, 7100, 0);     /* all 8 handles are now in use */
     CHECK(a >= 0 && b >= 0 && sys_net_connect(ME, 7100, 0) == E_LIMIT && sys_net_accept(h[0], NULL) == E_LIMIT);
     CHECK(!sys_close(a) && !sys_close(h[1]));
-    CHECK((a = sys_net_accept(h[0], NULL)) >= 0);
+    CHECK(!sys_net_control(h[0], NET_SET_TIMEOUT, 100));
+    for (int i = 0; i < 3; i++) CHECK((a = sys_net_accept(h[0], NULL)) >= 0 && (i == 2 || !sys_close(a)));  /* all three are still there: the refused accept took nobody */
     int64_t u = sys_net_udp(0, 0, 0);
     CHECK(u >= 0 && sys_net_udp(0, 0, 0) == E_LIMIT);
     return 0;                               /* the kernel closes everything */

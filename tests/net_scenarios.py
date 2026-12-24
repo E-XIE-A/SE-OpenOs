@@ -14,11 +14,15 @@ import select
 import socket
 import struct
 import subprocess
+import sys
 import threading
 import time
 
 LEGACY = ["-global", "virtio-mmio.force-legacy=false"]
 CARD = ["-device", "virtio-net-device,netdev=net0"] + LEGACY
+# QEMU for Windows does not tell the guest that a port of this computer is closed, so the call ends without an answer.
+# That a closed port is reported at once is tested on every system by 'nettest refused', inside the guest.
+CLOSED = "10.0.2.2: (connection refused|no answer)" if sys.platform == "win32" else "10.0.2.2: connection refused"
 USER_NETWORK = ["-netdev", "user,id=net0"] + CARD       # no port of this computer leads to the guest
 
 
@@ -95,7 +99,7 @@ class Servers:
     def odd(conn):
         """Web answers that are wrong in different ways; the path chooses."""
         request = conn.recv(1000)
-        kind = request.split(b" ")[1]
+        kind = request.split(b" ")[1].split(b"?")[0]
         answer = {b"/short": b"HTTP/1.0 200 OK\r\nContent-Length: 100\r\n\r\nonly this", b"/noise": pattern(3, 5000), b"/empty": b"",
                   b"/endless": b"HTTP/1.0 200 OK\r\n" + b"X-A: b\r\n" * 5000, b"/long": b"HTTP/1.0 200 OK\r\nContent-Length: 4\r\n\r\nfourMORE",
                   b"/chunks": b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nabcd\r\n0\r\n\r\n",
@@ -562,11 +566,26 @@ def guest_serves_files(files):
 
 
 def crowd(net) -> list[str]:
-    """Sixty visitors, twelve at a time, while three others connect and say nothing."""
+    """Sixty visitors, twelve at a time, while three others say nothing and one sends a letter now and then for ever."""
     visit_patiently(net.port, "/")
-    silent = [socket.create_connection(("127.0.0.1", net.port), timeout=20) for _ in range(3)]
+    rude = [socket.create_connection(("127.0.0.1", net.port), timeout=20) for _ in range(4)]
+    told = [b""] * 4
     results: list[int | None] = []
     work = list(range(60))
+
+    def waste_time(i):
+        rude[i].settimeout(0.5)
+        end = time.monotonic() + 40
+        try:
+            while time.monotonic() < end and not told[i]:
+                if i == 3:
+                    rude[i].sendall(b"x")
+                try:
+                    told[i] = rude[i].recv(100)
+                except TimeoutError:
+                    pass
+        except OSError:
+            pass
 
     def visitor():
         while work:
@@ -575,15 +594,16 @@ def crowd(net) -> list[str]:
                 results.append(visit(net.port, "/")[0])
             except (OSError, http.client.HTTPException):
                 results.append(None)
-    threads = [threading.Thread(target=visitor) for _ in range(12)]
+    threads = [threading.Thread(target=waste_time, args=(i,)) for i in range(4)] + [threading.Thread(target=visitor) for _ in range(12)]
     for t in threads:
         t.start()
     for t in threads:
-        t.join(40)
-    for s in silent:
+        t.join(50)
+    for s in rude:
         s.close()
+    problems = [f"visitor {i + 1} never finished and was not sent away: {answer!r}" for i, answer in enumerate(told) if b" 408 " not in answer]
     good = results.count(200)
-    return [] if good == 60 else [f"only {good} of 60 visitors were served: {results}"]
+    return problems + ([] if good == 60 else [f"only {good} of 60 visitors were served: {results}"])
 
 
 def noise(net) -> list[str]:
@@ -614,7 +634,13 @@ def noise(net) -> list[str]:
             time.sleep(0.005)
     # Packets that look right but must be ignored.
     time.sleep(1)
+    for _ in range(200):                                    # empties every buffer that the guest gave to its network device
+        net.raw(bytes(1500))
     net.log.clear()
+    # Eight bytes longer than its frame, with a checksum that is right if the missing bytes are zeros.
+    ping_long = b"\x08\0\0\0\0\x07\0\x07" + bytes(range(92))
+    ping_long = ping_long[:2] + struct.pack(">H", checksum(ping_long)) + ping_long[4:]
+    net.frame(packet(me, GUEST, 1, ping_long + bytes(8))[:-8])
     for body in (packet(me, GUEST, 1, ping, fragment=0x2000), packet(me, GUEST, 1, ping, fragment=5), packet(me, ip("192.168.77.21"), 1, ping),
                  packet(me, ip("192.168.77.255"), 1, ping), packet(ip("127.0.0.1"), GUEST, 1, ping), packet(GUEST, GUEST, 1, ping), packet(me, ip("127.0.0.1"), 1, ping),
                  packet(ip("224.0.0.1"), GUEST, 1, ping), packet(me, GUEST, 1, ping[:4] + b"\x09" + ping[5:])):
@@ -737,12 +763,14 @@ def scenarios(scenario, suite, forbid, formatted) -> list[dict]:
                  send=[f"run fetch http://{here}:{{WEB}}/hello", "net", f"run ping {here} 2", f"run fetch http://{here}:{{WEB}}/none", f"run fetch http://{here}:{{CLOSED}}/",
                        f"run fetch https://{here}/", "run fetch ftp://x/", "run fetch", "run ping 10.0.2.99 1", "run sh", f"fetch http://{here}:{{WEB}}/page | wc", "exit", "run netstat", "off"],
                  want=[ready, r"\nhello from the host\nFinished with status 0", r"address  10\.0\.2\.15\nmask     255\.255\.255\.0\ngateway  10\.0\.2\.2\nnames    10\.0\.2\.3\nlease    \d+ seconds left",
-                       r"(10\.0\.2\.2: answer after \d+\.\d ms\n){2}2 of 2 answered", "nothing here\n\nfetch: the server answered 404", "10.0.2.2: connection refused", "https needs encryption, which this system does not have",
+                       r"(10\.0\.2\.2: answer after \d+\.\d ms\n){2}2 of 2 answered", "nothing here\n\nfetch: the server answered 404", CLOSED, "https needs encryption, which this system does not have",
                        r"(usage: fetch http(?s:.*)){2}", r"10\.0\.2\.99: no answer\n0 of 1 answered", r"\| wc\n\d+ \d+ 100000\n", r"address 10\.0\.2\.15", "Shutting down"]),
         scenario("net-odd-answers", net=slirp(), forbid=forbid,
-                 send=[f"run fetch http://{here}:{{ODD}}/{kind}" for kind in ("short", "noise", "empty", "endless", "long", "chunks", "plain", "length")] + ["off"],
+                 send=[f"run fetch http://{here}:{{ODD}}/{kind}" for kind in ("short", "noise", "empty", "endless", "long", "chunks", "plain", "length")]
+                 + ["run sh", f"fetch http://{here}:{{ODD}}/noise?" + "x" * 220, "exit 0", "off"],         # as long as a typed line can be
                  want=["only thisfetch: 10.0.2.2: the file is incomplete", "this is not an HTTP answer|endless header", "ends inside its header", "endless header", r"/long\nfourFinished with status 0",
-                       "encoding we do not know", r"no length, bare line ends\nFinished with status 0", "impossible length"]),
+                       "encoding we do not know", r"no length, bare line ends\nFinished with status 0", "impossible length",
+                       r"x{220}\nfetch: 10\.0\.2\.2: the answer ends inside its header"]),
         scenario("net-large", net=slirp(), forbid=forbid, send=[f"run nettest get {here} {{GET}} {len(BIG)}", f"run nettest put {here} {{PUT}} {len(BIG)}", "off"],
                  want=[f"got {len(BIG)} bytes, all right", f"partner says: OK {len(BIG)} bytes"]),
         scenario("net-many", net=slirp(), forbid=forbid, send=[f"run nettest many {here} {{MANY}} 300", f"run nettest udp-out {here} {{UDP}} 100", "mem", "off"],

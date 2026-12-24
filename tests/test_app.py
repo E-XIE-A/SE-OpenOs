@@ -165,6 +165,25 @@ def test_missing_qemu_is_explained_with_the_official_link(monkeypatch, tmp_path)
     assert checks.find_qemu() == str(exe)
 
 
+def test_a_qemu_in_the_current_folder_is_never_started(monkeypatch, tmp_path):
+    """It could have come with a download. Windows itself, and Python's shutil.which, look there first."""
+    import run_kernel_qemu
+    here, there = tmp_path / "here", tmp_path / "there"
+    for folder in (here, there):
+        folder.mkdir()
+        for name in ("qemu-system-aarch64", "qemu-system-aarch64.exe"):
+            (folder / name).write_bytes(b"MZ")
+            (folder / name).chmod(0o755)
+    monkeypatch.chdir(here)
+    monkeypatch.setenv("PATH", os.pathsep.join([".", "", str(there)]))
+    right = str(there / ("qemu-system-aarch64.exe" if host.WINDOWS else "qemu-system-aarch64"))
+    assert checks.find_qemu() == run_kernel_qemu.find_qemu() == right
+    monkeypatch.setenv("PATH", ".")
+    for name in ("ProgramFiles", "ProgramW6432"):
+        monkeypatch.delenv(name, raising=False)
+    assert run_kernel_qemu.find_qemu() is None and str(here) not in str(checks.find_qemu()) and not str(checks.find_qemu()).startswith(".")
+
+
 @linux
 @pytest.mark.parametrize("script, state, words", [
     ("echo QEMU emulator version 6.2.0", "fix", "6.2.0 is too old"), ("echo QEMU emulator version 7.0.95", "fix", "too old"),

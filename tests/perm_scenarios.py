@@ -168,6 +168,20 @@ def tampered(change):
     return after
 
 
+def changed_behind_head(path):
+    """After the first start: the head is two records behind, as a power cut can leave it. Then somebody changes the newest record."""
+    problems = audit_holds("address 0x8")(path)
+    image = sefs.Image.load(path)
+    records = audit_records(image)[1]
+    if len(records) < 4:
+        return problems + ["audit: too few records for this test"]
+    head, log = image.read("/audit/head"), image.read("/audit/log")
+    image.write("/audit/head", head[:8] + struct.pack("<Q", records[-3][0]) + head[16:24] + records[-3][4] + head[56:])
+    image.write("/audit/log", flip(log, len(log) - 128 + 45))
+    image.save(path)
+    return problems
+
+
 def with_hash(then):
     """The second start looks for the hash that a careful user wrote down, and for one that never existed."""
     def after(path):
@@ -204,6 +218,13 @@ def noise(path):
 def blocked(path):
     image = sefs.Image.create(1 << 20)
     image.write("/audit", b"not a directory\n")
+    image.save(path)
+
+
+def almost_full(path):
+    image = sefs.Image.create(1 << 20)
+    image.write("/big", bytes(600_000))
+    image.write("/flood", b"echo x > /bin/a\n" * 20)
     image.save(path)
 
 
@@ -252,10 +273,17 @@ def scenarios(scenario, suite, forbid):
         scenario("perm-audit-changed", disk=blank, forbid=forbid, send=["run probe null", "off"], after=tampered(lambda d: flip(d, 128 + 45)),
                  then=scenario("reboot", forbid=forbid, send=["audit verify", "off"], after=audit_holds("broken"),
                                want=[r"\[!!\] audit log: BROKEN", "Disk:   complete and unchanged"])),
+        scenario("perm-audit-changed-late", disk=blank, forbid=forbid, send=["run probe null"] * 4 + ["off"], after=changed_behind_head,
+                 then=scenario("reboot", forbid=forbid, send=["audit verify", "off"], after=audit_holds("broken"),
+                               want=[r"\[!!\] audit log: BROKEN", "Disk:   complete and unchanged"])),
         scenario("perm-audit-noise", disk=noise, forbid=forbid, send=["audit verify", "ls /audit", "off"], after=audit_holds("broken"),
                  want=[r"\[!!\] audit log: BROKEN", "Disk:   complete and unchanged", "12345  bad.old"]),
+        # A program fills the disk and then causes more records than one log file holds: the log must still go on.
+        scenario("perm-audit-full-disk", ram="128M", cpus=1, disk=almost_full, forbid=forbid + ["cannot be written", "STOPPED"], after=audit_holds("address 0x8", first=False),
+                 send=["run sh", "cat /big > /fill", "exit 0"] + ["run sh /flood"] * 110 + ["audit verify", "write /note still room", "cat /note", "run probe null", "audit verify", "off"],
+                 want=["sh: cat: status 1", r"\nstill room\n", r"Disk:   complete and unchanged, [3-5]\d\d records"]),
         scenario("perm-audit-blocked", disk=blocked, forbid=forbid, send=["run probe null", "audit verify", "write /x fine", "cat /x", "off"],
-                 want=["audit: the log cannot be written to the disk", "Memory: complete and unchanged", r"\nfine\n"]),
+                 want=["audit: the log cannot be written to the disk", "Memory: complete and unchanged", "has STOPPED at record 0", r"\nfine\n"]),
     ] + [cut(scenario, n, forbid) for n in CUTS] + [cut(scenario, n, forbid, "late") for n in LATE_CUTS]
     persist = next(s for s in out if s["name"] == "perm-audit-persist")
     persist["after"] = with_hash(persist["then"])

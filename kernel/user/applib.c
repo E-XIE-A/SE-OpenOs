@@ -39,10 +39,11 @@ static bool show(struct app *a) {
     struct app_pixels p = { .pixels = (uintptr_t)a->s.px, .stride = a->w, .w = a->w, .h = a->h };
     return sys_app_draw(a->window, &p) == 0;
 }
-static int64_t started[12];
+static int64_t started[16];                /* at least as many as the kernel lets us start */
+#define STARTED ((int)(sizeof started / sizeof *started))
 int64_t app_start(const char *program, const char *arg) {
     int64_t pid = sys_spawn(program, arg);
-    for (int i = 0; pid > 0 && i < 12; i++) if (!started[i]) { started[i] = pid; break; }
+    for (int i = 0; pid > 0 && i < STARTED; i++) if (!started[i]) { started[i] = pid; break; }
     return pid;
 }
 static bool inside(const char *path, const char *folder) {
@@ -73,7 +74,7 @@ int64_t app_start_file(const char *path) {
     }
     return text ? app_start("terminal", path) : app_start(path, "");
 }
-static void collect(void) { for (int i = 0; i < 12; i++) if (started[i] && sys_wait_now(started[i]) != E_AGAIN) started[i] = 0; }
+static void collect(void) { for (int i = 0; i < STARTED; i++) if (started[i] && sys_wait_now(started[i]) != E_AGAIN) started[i] = 0; }
 
 bool app_next(struct app *a, uint64_t limit) {
     collect();
@@ -102,9 +103,12 @@ bool app_next(struct app *a, uint64_t limit) {
     case APP_CLOSE: a->closing = true; break;
     case APP_FOCUS: a->active = a->e.x; break;
     case APP_LOOK: sys_app_look(NULL, &a->look); break;
-    case APP_RESIZE:
-        if (sys_app_size(a->window, a->e.x, a->e.y) == 0 && !new_picture(a, a->e.x, a->e.y)) return false;
+    case APP_RESIZE: {                      /* a picture too large for this program's memory: stay as it was, nothing typed is lost */
+        int w = a->w, h = a->h;
+        if (sys_app_size(a->window, a->e.x, a->e.y) == 0 && !new_picture(a, a->e.x, a->e.y) &&
+            (sys_app_size(a->window, w, h) || !new_picture(a, w, h))) return false;
         break;
+    }
     case APP_KEY:
         if (a->e.key == '\t' && !a->keep_tab && a->parts > 0) {
             a->focus = (a->focus + (a->e.mods & APP_SHIFT ? a->parts - 1 : 1)) % a->parts;
