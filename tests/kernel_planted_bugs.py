@@ -244,7 +244,7 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("app: a tap on the name does nothing","app_window.c","toggle(\"launcher\");\n        else if",";\n        else if","app-pointer"),
 ("add-on: found although switched off","user/sh.c","tool_addon_is_on(name) && ","","tools-addons"),
  ("add-on: a window gets a terminal","user/applib.c","!inside(second + 1, \"window\")","1","app-addons"),
- ("app: a command gets no terminal","user/applib.c","return app_start(\"terminal\", path);","return app_start(path, \"\");","app-commands"),
+ ("app: a command gets no terminal","user/applib.c","return text ? app_start(\"terminal\", path) : app_start(path, \"\");","return app_start(path, \"\");","app-commands"),
 ("app: a file name reaches the shell as it is","user/app_terminal.c","plain(arg) ? arg","plain(arg) || 1 ? arg","app-text-program"),
 # Independent review of 2.5
 ("review: a busy program keeps the disk","file.c","if (waiting) thread_yield();","(void)waiting;","selftest-disk"),
@@ -387,6 +387,9 @@ M+=[
 ("review40: a script from somebody else's /bin runs",'user/sh.c','tool_starts(path, "/bin/") || tool_starts(path, TOOL_ADDONS "/")','tool_starts(path, TOOL_ADDONS "/")','tools-addons-hostile'),
 ("review40: a strange description hides the other add-ons",'user/bin/addons.c','    int length = 0;\n','    if (handle < 0) return 0;\n    int length = 0;\n','tools-addons-hostile'),
 ]
+if sys.argv[1:]==['--check']:               # only whether every line still fits the source, without building anything
+    old=[m[0] for m in M for a in (m[2] if isinstance(m[2],tuple) else (m[2],)) if a not in (SRC/'kernel'/m[1]).read_text()]
+    print('\n'.join('does not fit any more: '+name for name in old) or f'all {len(M)} fit'); shutil.rmtree(W.parent,ignore_errors=True); raise SystemExit(bool(old))
 if len(sys.argv)>1: M=[m for m in M if any(w in m[0]+' '+m[1] for w in sys.argv[1:])]     # optional: only names or files containing these
 if not M: raise SystemExit('no planted bug has a name or file like that')
 part,parts=map(int,os.environ.get('PART','1/1').split('/')); M=M[part-1::parts]     # PART=1/2 runs every second bug
