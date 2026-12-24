@@ -17,7 +17,7 @@ BUGS = [
     ("combined open-file limit grows", "perm.c", "least(old.open_files, limit->open_files)", "old.open_files", RAM),
     ("combined disk limit grows", "perm.c", "least(old.disk_kib, limit->disk_kib)", "limit->disk_kib", RAM),
     ("too many paths overrun the list", "perm.c", "if (to->path_count == PERM_PATHS) return; ", "if (to->path_count == PERM_PATHS + 1) return; ", RAM),
-    ("unlisted programs get everything", "perm.c", "    *out = minimal;\n", "    *out = full;\n", "perm-console"),
+    ("unlisted programs get everything", "perm.c", "    *out = minimal;\n", "    *out = full;\n", RAM),
     # enforcement
     ("missing permissions only recorded", "perm.c", "name_of(missing));\n        return false;", "name_of(missing));\n        return true;", RAM),
     ("system calls not checked", "perm.c", "return perm_check(need & ~LISTED) ? 0 : E_PERM;", "perm_check(need & ~LISTED); return 0;", RAM),
@@ -127,7 +127,7 @@ BUGS = [
     ("kills not recorded", "proc.c", "if (p->state != ZOMBIE && !p->killed) perm_audit(AUDIT_KILL,", "if (0) perm_audit(AUDIT_KILL,", RAM),
     ("faults not in the audit log", "proc.c", "    perm_audit(AUDIT_FAULT,", "    if (0) perm_audit(AUDIT_FAULT,", RAM),
     ("refused paths not recorded", "perm.c", 'process_pid(p), "%s: %s %s", process_name(p),', 'process_pid(p), "%s: %s %.s", process_name(p),', DISK),
-    ("changed records on the disk accepted", "perm_audit.c", "|| !equal(hash, r.hash, 32)) { f->bad", "|| 0) { f->bad", DISK),
+    ("changed records on the disk accepted", "perm_audit.c", "|| !equal(hash, r.hash, 32)) { f->bad", "|| 0) { f->bad", "perm-audit-changed-late"),
     ("missing records at the end accepted", "perm_audit.c", "if (f->last < head.number || f->first > head.oldest) return AUDIT_SHORTENED;", "if (f->first > head.oldest) return AUDIT_SHORTENED;\n    if (f->last < head.number) return AUDIT_OK;", "perm-audit-replay"),
     ("missing older file accepted", "perm_audit.c", " || f->first > head.oldest) return", ") return", DISK),
     ("missing head file accepted", "perm_audit.c", "    if (!have_head) return AUDIT_BROKEN; ", "    if (!have_head) return AUDIT_OK; ", DISK),

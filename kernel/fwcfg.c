@@ -55,7 +55,7 @@ bool ramfb_start(uint64_t fb_pa, unsigned w, unsigned h) {
     static char signature[4];
     static uint32_t id;
     static struct ramfb config;
-    vmm_map(FWCFG, VM_DEVICE);
+    if (!vmm_mapped(FWCFG)) vmm_map(FWCFG, VM_DEVICE);
     if (!transfer(KEY_SIGNATURE, signature, 4, DMA_READ) || signature[0] != 'Q' || signature[1] != 'E' ||
         signature[2] != 'M' || signature[3] != 'U') return false;
     if (!transfer(KEY_ID, &id, 4, DMA_READ) || !(id & 2)) return false;     /* this one is little-endian */
