@@ -271,6 +271,39 @@ def test_names_for_the_other_side():
     assert [disks.windows_name(n) for n in ("a:b", "NUL", "con.txt", "x.", "ok.txt", "...")] == ["a_b", "_NUL", "_con.txt", "x", "ok.txt", "file"]
 
 
+def test_a_disk_is_never_replaced_without_asking(store, tmp_path, monkeypatch):
+    mine = store.create("Mine", 16)
+    disks.sefs.make_folder(image := disks.sefs.Image.load(mine), "/home")
+    image.write("/home/note", b"important")
+    image.save(mine)
+    before, other = mine.read_bytes(), store.create("Other", 16)
+    backup = store.backup("Other")
+    for replace in (lambda: store.add(other, "Mine"), lambda: store.restore(backup, "Mine"), lambda: store.create("Mine", 16),
+                    lambda: disks.write_file(mine, [b"x"], 1)):
+        with pytest.raises(disks.DiskExists):
+            replace()
+        assert mine.read_bytes() == before
+    if not disks.host.WINDOWS:                              # a drive that knows no links, such as many USB sticks
+        def no_links(*names):
+            raise OSError(1, "Operation not permitted")
+        monkeypatch.setattr(disks.os, "link", no_links)
+        with pytest.raises(FileExistsError):
+            disks._publish(other, mine, False, None)
+        assert mine.read_bytes() == before
+        assert disks.write_file(tmp_path / "new", [b"abc"], 3) and (tmp_path / "new").read_bytes() == b"abc"
+
+
+def test_a_copy_that_was_not_stored_whole_is_not_kept(store, tmp_path, monkeypatch):
+    target = tmp_path / "copy"
+    target.write_bytes(b"old")
+    with pytest.raises(disks.DiskError, match="did not store it correctly"):
+        disks.write_file(target, [b"abc"], 5, overwrite=True)           # less arrived than was promised
+    monkeypatch.setattr(disks, "digest_of", lambda path: "something else")
+    with pytest.raises(disks.DiskError, match="did not store it correctly"):
+        disks.write_file(target, [b"abc"], 3, overwrite=True)
+    assert target.read_bytes() == b"old" and [p.name for p in tmp_path.glob("copy*")] == ["copy"]
+
+
 def test_damaged_disk_is_reported_and_never_written(store, tmp_path):
     path = store.create("d", 16)
     image = disks.sefs.Image.load(path)
