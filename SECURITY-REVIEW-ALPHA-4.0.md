@@ -18,7 +18,9 @@ This is a self-review by Claude, who also wrote the code. A separate AI agent, w
 
 - **A script from somebody else's disk could run by its name**, with everything the shell may do, if it lay in `/bin` or `/addons`. Found by the independent review.
 - **TCP could send more than the other side had room for** when packets overtook each other. Found by the laboratory, and already fixed in 3.5.
+- **The release check started a program from the ZIP that it was checking.** Found by the independent review.
 - An odd `/addons` folder could stop the app from listing or renewing a disk. Found by the independent review.
+- On a disk from 3.5 a game could not be switched off, because it was still in `/bin` as well.
 
 ## Known limits
 
