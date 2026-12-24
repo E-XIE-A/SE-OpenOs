@@ -348,7 +348,10 @@ static void test_rare_cases(void) {
     app_key(&k, SHIFT, 0);
     app_unlock();
     for (int i = 0; wb && i < 500 && wb->w != 2 * APP_MIN_W; i++) thread_sleep(1);
-    check(wb && wb->w == 2 * APP_MIN_W && wb->x + APP_FRAME_W(wb) >= 96, "windows: one that is made narrower stays on the screen");
+    app_lock();                             /* its size and its place change together */
+    ok = wb && wb->w == 2 * APP_MIN_W && wb->x + APP_FRAME_W(wb) >= 96;
+    app_unlock();
+    check(ok, "windows: one that is made narrower stays on the screen");
     stop(b);
 
     b = proc_spawn("editor", "", 0);        /* its picture does not fit into its memory at the largest size */
