@@ -168,6 +168,20 @@ def tampered(change):
     return after
 
 
+def changed_behind_head(path):
+    """After the first start: the head is two records behind, as a power cut can leave it. Then somebody changes the newest record."""
+    problems = audit_holds("address 0x8")(path)
+    image = sefs.Image.load(path)
+    records = audit_records(image)[1]
+    if len(records) < 4:
+        return problems + ["audit: too few records for this test"]
+    head, log = image.read("/audit/head"), image.read("/audit/log")
+    image.write("/audit/head", head[:8] + struct.pack("<Q", records[-3][0]) + head[16:24] + records[-3][4] + head[56:])
+    image.write("/audit/log", flip(log, len(log) - 128 + 45))
+    image.save(path)
+    return problems
+
+
 def with_hash(then):
     """The second start looks for the hash that a careful user wrote down, and for one that never existed."""
     def after(path):
@@ -257,6 +271,9 @@ def scenarios(scenario, suite, forbid):
                  then=scenario("reboot", forbid=forbid, send=["audit", "audit verify", "ls /audit", "off"], after=audit_holds("shortened or replaced"),
                                want=[r"\[!!\] audit log: SHORTENED", "DAMAGE +audit files: shortened or replaced", "Disk:   complete and unchanged", "bad.log", "bad.head"])),
         scenario("perm-audit-changed", disk=blank, forbid=forbid, send=["run probe null", "off"], after=tampered(lambda d: flip(d, 128 + 45)),
+                 then=scenario("reboot", forbid=forbid, send=["audit verify", "off"], after=audit_holds("broken"),
+                               want=[r"\[!!\] audit log: BROKEN", "Disk:   complete and unchanged"])),
+        scenario("perm-audit-changed-late", disk=blank, forbid=forbid, send=["run probe null"] * 4 + ["off"], after=changed_behind_head,
                  then=scenario("reboot", forbid=forbid, send=["audit verify", "off"], after=audit_holds("broken"),
                                want=[r"\[!!\] audit log: BROKEN", "Disk:   complete and unchanged"])),
         scenario("perm-audit-noise", disk=noise, forbid=forbid, send=["audit verify", "ls /audit", "off"], after=audit_holds("broken"),
