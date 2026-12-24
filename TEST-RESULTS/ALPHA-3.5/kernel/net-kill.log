@@ -1,0 +1,45 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32485 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+[ok] audit log: in memory only
+[ok] network: 52:54:00:12:34:56, asking for an address
+
+Type 'help' for commands.
+openos> mem
+total 524288 KiB, free 518944 KiB, page size 16 KiB
+openos> run nettest get 10.0.2.2 40229 5
+^C
+Killed.
+openos> run fetch http://10.0.2.2:40229/
+^C
+Killed.
+openos> run ping 10.0.2.99 1000
+^C
+Killed.
+openos> run serve 80
+serve: port 80, plain HTTP
+^C
+Killed.
+openos> mem
+total 524288 KiB, free 518944 KiB, page size 16 KiB
+openos> ps
+PID   PARENT  NAME        STATE     MEM KiB  CPU ms  SYSCALLS
+openos> net
+address  10.0.2.15
+mask     255.255.255.0
+gateway  10.0.2.2
+names    10.0.2.3
+lease    86396 seconds left
+received 10 packets, 1630 bytes; sent 15 packets, 1494 bytes
+refused as bad 0, dropped 0, sent again 0, resets sent 0
+pid 1  10.0.2.15:50471  10.0.2.2:40229  waiting
+pid 2  10.0.2.15:63122  10.0.2.2:40229  waiting
+openos> off
+Shutting down.

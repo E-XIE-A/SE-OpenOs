@@ -324,6 +324,17 @@ static void test_rare_cases(void) {
     stop(b);
     check(ok && screen_is_true(), "windows: the screen shows exactly what drawing everything again gives");
 
+    b = proc_spawn("apptest", "rename", 0);
+    wb = shown(b, 1);
+    for (int i = 0; wb && i < 500 && wb->title[0] != 'a'; i++) thread_sleep(1);
+    app_lock();
+    if (screen_active()) app_present();     /* the long title is on the screen now */
+    if (wb) press(&k, 30);
+    app_unlock();
+    for (int i = 0; wb && i < 500 && wb->title[0] != 'b'; i++) thread_sleep(1);
+    check(wb && wb->title[0] == 'b' && screen_is_true(), "windows: a shorter title leaves nothing of the old one");
+    stop(b);
+
     for (int i = 0; i < 500 && app_tabs_changed && screen_active(); i++) thread_sleep(1);
     app_lock();
     int x = -1;

@@ -1,0 +1,27 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32485 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 1024 KiB, 892 KiB free
+[ok] audit log: will be kept on the disk
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> run probe null
+[probe, pid 1] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400630)
+Stopped by a fault. The kernel is still running.
+openos> audit verify
+audit: the log cannot be written to the disk (error -4); it goes on in memory
+Memory: complete and unchanged
+Disk:   nothing has been written yet
+The log on the disk has STOPPED at record 0; newer ones are only in memory.
+openos> write /x fine
+openos> cat /x
+fine
+openos> off
+Shutting down.

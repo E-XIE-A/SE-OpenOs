@@ -24,14 +24,26 @@ Every program now gets only the rights it needs, the kernel checks where a progr
 
 ## Test results
 
-@@RESULTS@@
+| Check | Result |
+| --- | --- |
+| QEMU scenarios | 155 of 155 passed |
+| Self-tests inside the kernel | 230 of 230 passed, with screen, pointer and disk |
+| Python tests | 422 passed, 3 skipped because they need Windows |
+| Planted bugs, on GitHub | 523 of 524 caught. The missed one is caught since its test was made stronger. 27 more were not tried there, because the failure under "Not tested" stopped their group |
+| Real Windows, on GitHub | The Windows app and the launchers opened, worked and closed cleanly; 148 of 148 scenarios and 214 Python tests passed |
+| Web demo in Chromium | 50 of 50 checks passed, and 9 of 9 offline |
+| Kernel rebuilt from the same source | Byte for byte the same |
+
+The full run was made one step before the last change, which only added one self-test. The self-tests ran again after it, and GitHub repeats everything.
 
 ## Not tested
 
-@@UNTESTED@@
-
 - Real networks and real network cards. QEMU's network and test programs in Python stood in for them.
 - The network switch with a QEMU that was built without network support.
+- The package for iPhone and iPad in the UTM app itself. Only its settings were tested, on a PC.
+- The Windows app on an ordinary PC, with other screen sizes, screen readers or virus scanners.
+- Installing anything on a real iPhone, which this project does not do.
+- One self-test failed once on GitHub, out of hundreds of starts, and never again: it starts a program nine times and expects a new place in memory each time. The reason is not known. The test now prints what it saw.
 
 ## Known limits
 

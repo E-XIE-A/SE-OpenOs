@@ -1,0 +1,545 @@
+CAUGHT double free accepted -> FAIL: selftest-512M (13.4s) | FAIL: pages: double free is rejected
+CAUGHT copy ignores the page end -> FAIL: selftest-512M (0.5s) | KERNEL PANIC: user page freed twice
+CAUGHT floating point left on -> FAIL: selftest-512M (13.4s) | FAIL: attack 'floating-point' ended with status 98
+CAUGHT wait-now waits -> FAIL: selftest-512M (120.0s) | still running after 120s (hang)
+CAUGHT log message overruns -> FAIL: selftest-512M (15.0s) | FAIL: log: old messages make way in order, long ones are cut
+CAUGHT siblings can kill each other -> FAIL: selftest-512M (12.0s) | FAIL: start, wait and kill work on children only
+CAUGHT deleted open files never freed -> host: AssertionError: image 55: mounting left work undone
+CAUGHT disk request too long -> FAIL: selftest-disk (19.0s) | FAIL: disk: requests outside the disk are refused
+CAUGHT screen: history goes back too far -> FAIL: screen-selftest-512M (14.4s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT app: copy does not stop at the window's end -> FAIL: selftest-512M (21.6s) | FAIL: windows: a program cannot draw outside its window or into another
+CAUGHT app: event pointer unchecked -> FAIL: selftest-512M (15.4s) | FAIL: windows: bad pointers are refused and lose no event
+CAUGHT app: cut-off window drawn over the status bar -> FAIL: screen-selftest-512M (13.0s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT app: program runs from a shared buffer -> FAIL: selftest-disk (15.9s) | KERNEL PANIC: program copy freed twice
+CAUGHT net: IP length unchecked -> host: AssertionError: =================================================================
+CAUGHT net: UDP buffer leaked -> host: AssertionError: line 686: !pages
+CAUGHT net: TCP checksum ignored -> host: AssertionError: line 724: wrong byte at 4933
+CAUGHT net: their window ignored -> host: AssertionError: line 330: should be silent; got flags 24 seq 138221564 ack 4294967281 n 1000
+CAUGHT net: buffers kept while waiting -> host: AssertionError: line 403: c->state == NET_TIME_WAIT && !pages
+CAUGHT net: sent buffers not given back -> FAIL: net-large (25.3s) | no prompt before sending 'run nettest put 10.0'
+CAUGHT perm: combined open-file limit grows -> FAIL: perm-quick (2.0s) | missing: PERM-TEST: passed
+CAUGHT perm: unknown permission bits accepted -> FAIL: perm-quick (1.8s) | missing: PERM-TEST: passed
+CAUGHT perm: limits not recorded -> FAIL: perm-quick (1.4s) | missing: PERM-TEST: passed
+CAUGHT perm: unsigned programs start like signed ones -> FAIL: perm-signed (0.8s) | missing: /bin/cut: not from this build, and not signed
+CAUGHT perm: SHA-512 rotation -> FAIL: perm-quick (2.1s) | missing: PERM-TEST: passed
+CAUGHT perm: heap always at one place -> FAIL: perm-quick (1.5s) | missing: PERM-TEST: passed
+CAUGHT perm: older copy accepted while running -> FAIL: perm-quick (1.5s) | missing: PERM-TEST: passed
+CAUGHT review35: a ping for everybody is answered -> host: AssertionError: line 50: p[0] == 0x45 && total == n - 14 && net_sum_end(net_sum(0, p, 20)) == 0 && (src == net_i
+missed 0 of 27
+CAUGHT second CPU not parked -> FAIL: selftest-512M (2.6s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT anyone can wait for anyone -> FAIL: selftest-512M (120.0s) | still running after 120s (hang)
+CAUGHT full pipe overwrites data -> FAIL: selftest-512M (14.1s) | FAIL: 1 MiB arrives complete and in order
+CAUGHT anyone can take the console -> FAIL: selftest-512M (17.3s) | FAIL: jobs: a background program cannot take the console
+CAUGHT finished service restarted -> FAIL: selftest-512M (15.3s) | FAIL: services: a crashing one is restarted, slowed down and given up
+CAUGHT journal never replayed -> host: AssertionError: image 3: mounting left work undone
+CAUGHT directory moved into itself -> FAIL: selftest-disk (17.7s) | FAIL: files: nested directories and renames
+CAUGHT screen: copy reads outside its source -> FAIL: screen-selftest-512M (120.0s) | still running at the end (hang)
+CAUGHT keyboard: event length unchecked -> FAIL: screen-selftest-512M (17.1s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT app: lock is not fair -> FAIL: selftest-512M (14.3s) | FAIL: windows: the lock goes to whoever asked first
+CAUGHT app: tablet value unchecked -> FAIL: selftest-512M (13.5s) | FAIL: pointer: no event can move it off the screen
+CAUGHT app: messages never go away -> FAIL: app-messages (9.6s) | the pixel at 1100,700 is 171b1f, not 101316
+CAUGHT review: close hides a disk error -> FAIL: disk-close-error (0.5s) | missing: Finished with status 0
+CAUGHT net: ARP entries never end -> host: AssertionError: line 508: sent_n - sent_at == 1 && get16(sent[sent_at % SENT].f + 12) == 0x0806
+CAUGHT net: DNS server unchecked -> FAIL: net-wire (12.6s) | missing: (?s)(93\.184\.216\.34: answer after.*){3}
+CAUGHT net: opened window not announced -> host: AssertionError: line 351: seg_out(&o)
+CAUGHT net: calls dropped during a flood -> host: AssertionError: line 464: o.flags == (SYN | ACK) && o.ack == 78 && o.mss == 1460; got flags 18 seq 3231660110 ack 32 n 0 
+CAUGHT net: a failed call keeps its connection -> FAIL: selftest-512M (15.8s) | FAIL: net: closed ports, bad addresses and bad names are reported
+CAUGHT perm: reading allowed means writing allowed -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: a system call without a rule -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: disk limit in the wrong unit -> FAIL: perm-quick (1.6s) | missing: PERM-TEST: passed
+CAUGHT perm: number of paths unchecked -> host: AssertionError:
+CAUGHT perm: any file can be started -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: ChaCha20 rotation -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: left-out events not counted -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT review35: a stopped audit log looks complete -> FAIL: perm-audit-blocked (0.5s) | missing: has STOPPED at record 0
+missed 0 of 26
+CAUGHT allocation too small for the marker -> AssertionError: ('over', 'heap: a block header is damaged; stopping
+CAUGHT write past the end not noticed -> AssertionError: ('over', 'NOT NOTICED
+CAUGHT free areas never returned -> AssertionError: tool_fuzz '1 4000': -6
+CAUGHT resize copies too much -> AssertionError: assert (90, 'heap: f...; stopping\n') == (0, 'fuzz: passed\n')
+CAUGHT formatting writes one too many -> AssertionError: tool_fuzz '1 4000': -6
+CAUGHT overlapping move -> AssertionError: edit '/a': 1
+CAUGHT path one too long -> AssertionError: tool_fuzz '1 4000': 1
+CAUGHT sorting mixes equal items -> AssertionError: tool_fuzz '1 4000': -6
+CAUGHT line longer than the buffer cut -> AssertionError: assert (0, b'9999999...-3\n-3\n-3\n') == (0, b'9999999...-3\n-3\n-3\n')
+CAUGHT cp: temporary file stays -> AssertionError: assert {'/.new-700':...': b'keep me'} == {'/big': b'\x...': b'keep me'}
+CAUGHT cp: directory into itself -> AssertionError: cp: /d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/e/d/
+CAUGHT rm: the whole disk -> AssertionError: assert (1, 'rm: /: b...nd of file\n') == (1, 'rm: the ...be deleted\n')
+CAUGHT tail: last line without an end -> AssertionError: assert (0, b'9999999...999999999999') == (0, b'')
+CAUGHT sort: part of the input is enough -> AssertionError: assert (2, 'sort: in...ugh memory\n') == (2, 'sort: in...ugh memory\n')
+CAUGHT calc: sum too large -> AssertionError: ('-(((0x350| 7)^ 0x7fffffffffffffff+0b111111)+ +~0b111)', 'too large', '9223372036854774943')
+CAUGHT calc: no depth limit -> AssertionError: 1
+CAUGHT edit: saves after a failed write -> AssertionError: call 14 failed with -12 and nobody noticed
+CAUGHT lantern: too little oil -> AssertionError: ou pick up a crystal.
+CAUGHT shell: value of $1 not quoted -> AssertionError: (5, 'sh: echo: name or argument too long
+CAUGHT shell: input file is emptied -> AssertionError:
+CAUGHT shell: cut line is run -> AssertionError: sh: syntax: a program name is too long
+CAUGHT shell: a file that runs itself -> AssertionError: sh '': 1
+CAUGHT shell: pipe end kept with a file -> AssertionError: sh '': 99
+CAUGHT date: the week starts on the wrong day -> AssertionError: 0
+CAUGHT sdk: a new call in syscall.h -> AssertionError: run python3 sdk/make_syscalls.py
+missed 0 of 25
+CAUGHT TLB not flushed on unmap -> FAIL: selftest-512M (11.8s) | FAIL: memory: unmap, remap and permission changes take effect at once
+CAUGHT registers leak into new programs -> FAIL: selftest-512M (14.2s) | FAIL: a new program sees no leftover registers or memory
+CAUGHT pipe page leaked -> FAIL: selftest-512M (16.2s) | FAIL: calls: nothing is left behind, including orphans
+CAUGHT orphans escape the tree limit -> FAIL: selftest-512M (18.0s) | FAIL: one family of programs cannot fill the process table
+CAUGHT faults not logged -> FAIL: selftest-512M (15.4s) | FAIL: log: a program fault is recorded
+CAUGHT selftest runs beside other programs -> FAIL: console-programs (26.0s) | no prompt before sending 'ps'
+CAUGHT directory entries unchecked in lookups -> host: AssertionError: record 6: found
+CAUGHT device request id unchecked -> FAIL: selftest-512M (13.7s) | FAIL: disk queue: false ids, lengths and counts from the device are refused
+CAUGHT screen: console never redrawn -> FAIL: screen-desktop (9.9s) | the terminal does not show '(?m)^openos> help\\nhelp      this list$'. It reads:
+CAUGHT app: picture address unchecked -> FAIL: selftest-512M (6.2s) | Cause:   memory access fault, read at 0xfffffff000000000: address is not mapped (PC 0xfffffff04021dfc
+CAUGHT app: stops programs of strangers -> FAIL: selftest-512M (52.3s) | FAIL: stopping: a program can stop only what its own children started
+CAUGHT app: messages keep the old colour -> FAIL: screen-selftest-512M (15.7s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT app: a command gets no terminal -> FAIL: app-commands (9.0s) | the status bar lists '1 console', not '1 console 2 terminal'
+CAUGHT net: packets for others answered -> FAIL: net-noise (3.1s) | the guest answered a packet it should ignore: [('icmp', b'\x00\x00\xff\xfd\x00\x01\x00\x01\x00\x00\x00\
+CAUGHT net: DHCP answers for others believed -> host: AssertionError: line 548: !dhcp_out(3)
+CAUGHT net: tiny segment size accepted -> host: AssertionError: line 274: o.n == cases[i].used && o.seq == my_seq; got flags 24 seq 163244311 ack 4294967281 n 1 wnd 16384
+CAUGHT net: answer to unsent data believed -> host: AssertionError: line 113: (int32_t)(c->nxt - c->una) >= 0 && (int32_t)(c->max - c->nxt) >= 0
+CAUGHT net: old ports blocked after closing -> FAIL: net-strangers (9.0s) | visit 2 from the same port failed
+CAUGHT net: device interrupt not quieted -> FAIL: net-fetch (25.4s) | no prompt before sending 'net'
+CAUGHT perm: unlisted programs get everything -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: open for writing checked as reading -> FAIL: perm-quick (1.6s) | missing: PERM-TEST: passed
+CAUGHT perm: key number not checked -> host: assert (False)
+CAUGHT perm: manifest ignored -> FAIL: perm-signed (0.8s) | missing: run /bin/good signed\nsigned: exactly what the manifest says\nFinished with status 0
+CAUGHT perm: Ed25519: unreduced keys accepted -> host: AssertionError: assert ['11100011111...001111000000'] == ['11100011111...001111000000']
+CAUGHT perm: program stack guard not checked -> FAIL: perm-quick (1.6s) | missing: PERM-TEST: passed
+CAUGHT perm: power cut leaves an empty log -> FAIL: perm-audit-cut-180 (0.2s) | check: should not appear: \[!!\] audit
+CAUGHT review35: the console is lent to a program that does not exist -> FAIL: selftest-512M (4.8s) | Cause:   memory access fault, read at 0x0000000000000000: address is 
+missed 0 of 27
+CAUGHT user pages not tagged per process -> FAIL: selftest-512M (14.0s) | FAIL: isolation: the kernel itself cannot touch user memory by accident
+CAUGHT killed flag never checked -> FAIL: selftest-512M (120.0s) | still running after 120s (hang)
+CAUGHT no pipe limit -> FAIL: selftest-512M (15.4s) | FAIL: one program can only create so many pipes
+CAUGHT backspace before the start -> FAIL: selftest-512M (120.2s) | FAIL: input: backspace edits the line and stops at its start
+CAUGHT yielding before the tick starves others -> FAIL: selftest-512M (13.2s) | FAIL: threads: yielding just before the tick does not starve others
+CAUGHT changes written without a journal -> host: AssertionError: image 2
+CAUGHT storage lock does not lock -> FAIL: selftest-disk (14.1s) | FAIL: limits: one program family can only make the disk so much fuller
+CAUGHT screen: fill not reported as changed -> FAIL: screen-selftest-512M (13.5s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT keyboard: key code unchecked -> FAIL: screen-selftest-512M (14.0s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT app: close overtakes typing -> FAIL: selftest-512M (17.4s) | FAIL: windows: keys, the pointer and closing arrive in order
+CAUGHT app: slow mouse steps lost -> FAIL: selftest-512M (12.2s) | FAIL: pointer: places, steps and buttons are exact
+CAUGHT app: editor closes without asking -> FAIL: app-editor (9.9s) | 'There are unsaved changes.' is not at (193, 635); there is ''
+CAUGHT review: cat swallows typed characters -> FAIL: whole-cat-keys (120.1s) | serial output never showed 'the end\\n(openos> version\\nSE OpenOS Alpha.*\\n){25}openos> '
+CAUGHT net: the packet waiting for ARP is lost -> host: AssertionError: line 647: icmp_out(8, m) == 1
+CAUGHT net: DNS record for another name believed -> FAIL: net-wire (12.6s) | missing: (?s)(93\.184\.216\.34: answer after.*){3}
+CAUGHT net: data after the end taken -> host: AssertionError: line 390: o.ack == base + 16; got flags 16 seq 946050198 ack 5 n 0 wnd 16364
+CAUGHT net: cookies never expire -> host: AssertionError: line 470: net_tcp_accept(1, listener, &c) == NET_WAIT
+CAUGHT net: connection lost to a bad pointer -> FAIL: selftest-512M (12.6s) | FAIL: net: bad pointers and wrong handles are refused and lose no data
+CAUGHT perm: audit files readable without permission -> FAIL: perm-quick (1.8s) | missing: PERM-TEST: passed
+CAUGHT perm: console input needs no permission -> FAIL: perm-quick (32.5s) | missing: PERM-TEST: passed
+CAUGHT perm: empty files are free -> FAIL: perm-quick (2.5s) | missing: PERM-TEST: passed
+CAUGHT perm: hidden bytes accepted -> host: AssertionError: zeros 2
+CAUGHT perm: other programs' messages need no permission -> FAIL: perm-quick (3.1s) | missing: PERM-TEST: passed
+CAUGHT perm: random blocks repeat -> FAIL: perm-quick (1.6s) | missing: PERM-TEST: passed
+CAUGHT perm: faults not in the audit log -> FAIL: perm-quick (2.9s) | missing: PERM-TEST: passed
+CAUGHT review35: the file manager forgets its 13th program -> FAIL: app-files-many (6.3s) | should not appear: editor +finished
+missed 0 of 26
+CAUGHT clock 10% slow -> FAIL: selftest-512M (16.5s) | FAIL: timer: 100 Hz clock is within 2 percent
+CAUGHT unmap range unchecked -> FAIL: selftest-512M (14.2s) | FAIL: unknown calls and bad arguments are refused
+CAUGHT closing an end wakes nobody -> FAIL: selftest-512M (120.0s) | still running after 120s (hang)
+CAUGHT Ctrl+C stops a shell -> FAIL: selftest-512M (15.0s) | FAIL: jobs: Ctrl+\ stops even a program that ignores Ctrl+C
+CAUGHT service restarts without waiting -> FAIL: selftest-512M (17.1s) | FAIL: services: a crashing one is restarted, slowed down and given up
+CAUGHT journal cleared too early -> host: AssertionError: cut: 7341 sectors, power cut after each one
+CAUGHT open file deleted at once -> FAIL: selftest-disk (19.6s) | FAIL: files: a file deleted while open stays readable, then goes away
+CAUGHT screen: clip area may leave the picture -> FAIL: screen-selftest-512M (120.0s) | still running at the end (hang)
+CAUGHT keyboard: buffer number unchecked -> FAIL: screen-selftest-512M (16.0s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT app: old picture leaked -> FAIL: selftest-512M (17.2s) | FAIL: windows: impossible sizes, flags and titles are refused
+CAUGHT app: timed wait never ends -> FAIL: selftest-512M (27.6s) | FAIL: windows: waiting for events, a pipe or a time works
+CAUGHT app: panic hidden by windows -> FAIL: app-panic (9.8s) | the panic bar is missing
+CAUGHT review: input file of a child not counted -> FAIL: selftest-disk (18.6s) | FAIL: files: random mixtures of files, pipes, children and kills leave nothing behind
+CAUGHT net: packets to ourselves overwrite each other -> host: AssertionError: line 661: !net_ip_send(ME, ME, 99, 4) && net_count.dropped == was + 1
+CAUGHT net: DHCP takes an address it did not ask for -> host: AssertionError: line 560: !net_if.addr
+CAUGHT net: use of unannounced room miscounted -> host: AssertionError: line 121: c->rcv_edge - c->rcv_nxt <= NET_BUFFER - c->rx_len
+CAUGHT net: refused call not noticed -> FAIL: net-fetch (26.1s) | no prompt before sending 'run fetch https://10'
+CAUGHT net: waiting never times out -> FAIL: selftest-512M (120.0s) | still running after 120s (hang)
+CAUGHT net: starting the keyboard disturbs the network -> FAIL: screen-only (120.1s) | serial output never showed 'openos> '
+CAUGHT perm: kernel log needs no permission -> FAIL: perm-quick (1.8s) | missing: PERM-TEST: passed
+CAUGHT perm: rename target unchecked -> FAIL: perm-quick (1.8s) | missing: PERM-TEST: passed
+CAUGHT perm: empty program accepted -> host: AssertionError: assert 'signed name 0 0 0 1' == 'bad-footer - 0 0 0 0'
+CAUGHT perm: programs of the system can be changed -> FAIL: perm-known-programs (0.7s) | missing: cp: /bin/ls: not allowed
+CAUGHT perm: Ed25519: rare carry lost -> host: assert [True, False,...e, False, ...] == [True, False,...e, False, ...]
+CAUGHT perm: old records break the chain -> FAIL: perm-quick (2.4s) | missing: PERM-TEST: passed
+CAUGHT review35: a long web address runs past its buffer -> FAIL: net-odd-answers (0.8s) | missing: x{220}\nfetch: 10\.0\.2\.2: the answer ends inside its header
+missed 0 of 26
+CAUGHT no preemption -> FAIL: selftest-512M (120.0s) | still running after 120s (hang)
+CAUGHT user code writable -> FAIL: selftest-512M (120.0s) | FAIL: a new program sees no leftover registers or memory
+CAUGHT address space leaked on exit -> FAIL: selftest-512M (14.5s) | FAIL: isolation: stopped programs give back all their memory
+CAUGHT child handle not counted -> FAIL: selftest-512M (120.0s) | FAIL: 1 MiB arrives complete and in order
+CAUGHT line longer than its limit -> FAIL: long-line (4.0s) | missing: [^y]y{255}\ny{255}\n(?!y)
+CAUGHT user code can use the debug channel -> FAIL: selftest-512M (16.0s) | FAIL: attack 'debug-channel' ended with status 98
+CAUGHT changed block evicted -> host: AssertionError: image 366
+CAUGHT append ignored -> FAIL: selftest-disk (18.9s) | FAIL: files: append, sharing and gaps
+CAUGHT screen: printing is not mirrored -> FAIL: screen-selftest-512M (15.5s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT keyboard: typing goes nowhere -> FAIL: screen-desktop (120.2s) | serial output never showed 'shut down'
+CAUGHT app: window can be lost above the screen -> FAIL: selftest-512M (17.3s) | FAIL: windows: moved, hidden, chosen and brought back with keys alone, and never lost
+CAUGHT app: moved window leaves its old picture -> FAIL: app-pointer (10.1s) | the terminal does not show '\\ASE OpenOS generic AArch64 kernel\\nBuild: .*\\nThis is a gene
+CAUGHT app: Ctrl+C in the terminal does nothing -> FAIL: app-terminal (11.8s) | 'sh: spin: killed' is not at (155, 229); there is ''
+CAUGHT review: no Ctrl+backslash on the keyboard -> FAIL: selftest-512M (13.4s) | FAIL: keyboard: shift, caps lock, control, enter and backspace
+CAUGHT net: UDP checksum ignored -> host: AssertionError: line 684: !u->count && net_count.bad == bad + 1
+CAUGHT net: DNS record runs past the end -> host: AssertionError: =================================================================
+CAUGHT net: tries for ever -> host: subprocess.TimeoutExpired: Command '['/tmp/pytest-of-runner/pytest-6/net0/fuzz_net', 'rules']' timed out after 300 seconds
+CAUGHT net: no limit on connections left behind -> host: AssertionError: line 124: half <= NET_TCP_HALF_OPEN && pending <= NET_TCP_PENDING && live <= NET_TCP_LIVE && leavi
+CAUGHT net: shared connection not counted -> FAIL: selftest-512M (120.0s) | FAIL: net: closing, timeouts and shared connections work
+CAUGHT perm: combined sets add up -> FAIL: perm-quick (1.6s) | missing: PERM-TEST: passed
+CAUGHT perm: limit of the program ignored -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: limit does not follow a handle -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: bad paths in a manifest -> host: AssertionError:
+CAUGHT perm: SHA-256 padding -> host: AssertionError: =================================================================
+CAUGHT perm: random length unchecked -> FAIL: perm-quick (1.6s) | missing: PERM-TEST: passed
+CAUGHT perm: missing records at the end accepted -> FAIL: perm-audit-replay (1.0s) | reboot: missing: \[!!\] audit log: SHORTENED
+CAUGHT review35: a program next door answers DHCP questions -> host: AssertionError: line 557: !dhcp_out(3)
+missed 0 of 27
+CAUGHT faults not reported -> FAIL: overflow-main (0.5s) | missing: === KERNEL FAULT ===
+CAUGHT kill does not wake a sleeper -> FAIL: selftest-512M (120.0s) | still running after 120s (hang)
+CAUGHT reading wakes no writer -> FAIL: selftest-512M (120.0s) | still running after 120s (hang)
+CAUGHT later pipeline stages in the background -> FAIL: shell (26.5s) | no prompt before sending 'spin'
+CAUGHT kill just before a sleep is lost -> FAIL: selftest-512M (15.6s) | FAIL: threads: a kill just before a sleep is not lost
+CAUGHT journal never replayed (in QEMU) -> FAIL: disk-cut-33 (0.2s) | check: disk: block 31 is marked used but belongs to nothing
+CAUGHT bitmap damage not found by the runner's check -> FAIL: disk-persist (1.1s) | reboot: disk: block 33 is marked used but belongs to nothing
+CAUGHT screen: blend rounds down -> FAIL: screen-selftest-512M (15.3s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT keyboard: event count unchecked -> FAIL: screen-selftest-512M (15.2s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT app: a press is lost among moves -> FAIL: selftest-512M (16.5s) | FAIL: windows: keys, the pointer and closing arrive in order
+CAUGHT app: mouse can leave the screen -> FAIL: selftest-512M (13.6s) | FAIL: pointer: no event can move it off the screen
+CAUGHT app: editor overwrites in place -> FAIL: app-editor (3.6s) | /home/note holds b'one\ntwo\n'
+CAUGHT review: Ctrl+C does not stop cat -> FAIL: whole-cat-keys (6.7s) | should not appear: last line
+CAUGHT net: many neighbours push out the gateway -> host: AssertionError: line 517: sent_n - sent_at == 1 && get16(sent[sent_at % SENT].f + 12) == 0x0800
+CAUGHT net: DNS question unchecked -> FAIL: net-wire (12.6s) | missing: (?s)(93\.184\.216\.34: answer after.*){3}
+CAUGHT net: early end ends too early -> host: AssertionError: line 378: o.ack == base + 16; got flags 16 seq 259946877 ack 16370 n 0 wnd 16384
+CAUGHT net: any cookie accepted -> host: AssertionError: line 466: seg_out(&o)
+CAUGHT net: connection lost to a full handle table -> FAIL: selftest-512M (15.1s) | FAIL: net: ports, listeners and handles are limited
+CAUGHT perm: programs can change the audit files -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: console output needs no permission -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: disk limit not enforced -> FAIL: perm-quick (1.8s) | missing: PERM-TEST: passed
+CAUGHT perm: hidden paths accepted -> host: AssertionError: hidden second path
+CAUGHT perm: everything opened from the launcher is one family -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: random key never replaced -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: kills not recorded -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT review35: a full editor never ends a tab -> FAIL: app-editor-full (9.8s) | 'The file cannot get any larger than 256 KiB.' is not at (493, 599); there is ''
+missed 0 of 26
+CAUGHT injected failing test -> FAIL: selftest-512M (13.8s) | FAIL: injected failure (proves the runner notices)
+CAUGHT kernel code open to user mode -> FAIL: selftest-512M (16.2s) | FAIL: memory: allowed accesses work
+CAUGHT failed start leaks memory -> FAIL: selftest-512M (15.2s) | FAIL: processes: running out of memory while starting is handled
+CAUGHT failed pipe call keeps a handle -> FAIL: selftest-512M (13.8s) | FAIL: a full handle table is reported and leaks nothing
+CAUGHT pasted text loses its end -> FAIL: selftest-512M (26.9s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT heap reuse loses the gap -> FAIL: selftest-512M (14.9s) | FAIL: memory can be mapped, used and released
+CAUGHT failed change half kept -> FAIL: selftest-disk (19.5s) | FAIL: files: no disk block, file slot or memory page is lost
+CAUGHT shared handle not counted -> FAIL: selftest-disk (19.8s) | FAIL: permissions: the test files are gone again
+CAUGHT screen: changed areas never forgotten -> FAIL: screen-selftest-512M (15.6s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT keyboard: buffers not given back -> FAIL: screen-desktop (120.2s) | serial output never showed 'Started as pid 1'
+CAUGHT app: a later window takes the keyboard -> FAIL: selftest-512M (30.0s) | FAIL: windows: a later window does not take the keyboard away
+CAUGHT app: pointer leaves a trail -> FAIL: app-pointer (9.2s) | the area (700, 500, 60, 60) does not look as before
+CAUGHT app: rename replaces another file -> FAIL: app-files (10.7s) | 'That name is taken, or the folder is not empty.' is not at (157, 493); there is 'Renamed to other'
+CAUGHT review: shell forgets its last background program -> FAIL: selftest-512M (20.2s) | FAIL: shell: every background program is collected when it ends
+CAUGHT net: UDP length unchecked -> host: AssertionError: =================================================================
+CAUGHT net: DNS label runs past the end -> host: AssertionError: =================================================================
+CAUGHT net: no waiting longer each time -> host: AssertionError: line 308: now - last >= gap * 3 / 2 || now - last == 30000
+CAUGHT net: no limit on connections nobody accepts -> host: AssertionError: line 124: half <= NET_TCP_HALF_OPEN && pending <= NET_TCP_PENDING && live <= NET_TCP_LIVE && le
+CAUGHT net: wrong kind of handle used -> FAIL: selftest-512M (120.0s) | FAIL: net: datagrams keep their borders, partners and limits
+CAUGHT perm: paths with .. reach the permission check -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: limit for children ignored -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: deleting other files adds room -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: text after the end -> host: AssertionError: text after the name
+CAUGHT perm: windows need no permission -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: entropy device ignored -> FAIL: perm-selftest-rng (14.9s) | missing: random numbers: seeded by the entropy device
+CAUGHT perm: changed records on the disk accepted -> FAIL: perm-audit-changed-late (1.1s) | reboot: missing: \[!!\] audit log: BROKEN
+CAUGHT review35: a failed save behind > goes unnoticed (command of the shell) -> FAIL: disk-redirect-error (1.0s) | command: missing: sh: /other: damaged or read-only disk
+missed 0 of 27
+CAUGHT pages not zeroed -> FAIL: selftest-512M (2.2s) | FAIL: pages: pages arrive zeroed, including reused ones
+CAUGHT user pointer permission ignored -> FAIL: selftest-512M (15.8s) | FAIL: bad pointers are refused
+CAUGHT user code can use cache ops -> FAIL: selftest-512M (12.7s) | FAIL: attack 'cache-op' ended with status 98
+CAUGHT spawn ignores the given handles -> FAIL: selftest-512M (120.0s) | FAIL: 1 MiB arrives complete and in order
+CAUGHT half-read line leaks to the next program -> FAIL: selftest-512M (120.0s) | FAIL: input: too much typing is dropped without harm
+CAUGHT pid of a live process reused -> FAIL: selftest-512M (120.0s) | FAIL: processes: pids wrap safely and are never shared
+CAUGHT old contents show through -> host: AssertionError: cut after sector 1318: contents are not what step 18 to 19 left
+CAUGHT open empties the file, then finds no free handle -> FAIL: selftest-disk (16.2s) | FAIL: files: too many open files is reported
+CAUGHT screen: backspace stops at a wrapped edge -> FAIL: screen-selftest-512M (14.8s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT app: copy does not stop at the window's edge -> FAIL: selftest-512M (24.0s) | FAIL: windows: a program cannot draw outside its window or into another
+CAUGHT app: Shift is lost while Alt is down -> FAIL: selftest-512M (15.8s) | FAIL: windows: moved, hidden, chosen and brought back with keys alone, and never lost
+CAUGHT app: hidden window still drawn -> FAIL: app-pointer (12.6s) | 'Alt+Space, or a click on SE OpenOS, opens the launcher.' is not at (256, 412); there is '����
+CAUGHT app: program size unchecked -> FAIL: selftest-disk (18.9s) | FAIL: disk programs: files that are cut short, too large or not programs are refused
+CAUGHT net: IP checksum ignored -> host: AssertionError: line 656: !icmp_out(0, m) && net_count.bad == was + 1
+CAUGHT net: strangers reach a UDP socket with a partner -> host: AssertionError: line 675: net_udp_receive(v, buf, 9, &from, &port) == NET_WAIT
+CAUGHT net: name too long -> host: AssertionError: /tmp/tmp78e5130s/mut/kernel/net_dns.c:46:14: runtime error: store to address 0x7bf522bf2f1f with insufficient space for 
+CAUGHT net: only the first hole repaired fast -> host: AssertionError: line 295: seg_out(&o)
+CAUGHT net: buffers leaked -> host: AssertionError: line 127: buffers == pages
+CAUGHT net: receive buffers not given back -> FAIL: net-large (25.2s) | no prompt before sending 'run nettest put 10.0'
+CAUGHT perm: combined paths add rights -> FAIL: perm-quick (1.1s) | missing: PERM-TEST: passed
+CAUGHT perm: children keep what the parent dropped -> FAIL: perm-quick (1.1s) | missing: PERM-TEST: passed
+CAUGHT perm: open files counted for everybody -> FAIL: perm-quick (1.1s) | missing: PERM-TEST: passed
+CAUGHT perm: refused file leaves a manifest -> host: AssertionError: REFUSED FILE LEFT A MANIFEST
+CAUGHT perm: SHA-256 constant -> FAIL: perm-quick (1.1s) | missing: PERM-TEST: passed
+CAUGHT perm: stack always at one place -> FAIL: perm-quick (1.1s) | missing: PERM-TEST: passed
+CAUGHT perm: missing head file accepted -> FAIL: perm-quick (1.1s) | missing: PERM-TEST: passed
+CAUGHT review35: a connection opens without SYN -> host: AssertionError: line 255: should be silent; got flags 16 seq 4141741209 ack 10 n 0
+missed 0 of 27
+CAUGHT double free accepted -> AssertionError: ('twice', 'NOT NOTICED
+CAUGHT write after free not noticed -> AssertionError: ('after', 'NOT NOTICED
+CAUGHT neighbour not told about a new size -> AssertionError: assert (90, 'heap: b...; stopping\n') == (0, 'fuzz: passed\n')
+CAUGHT resize loses the old block on failure -> AssertionError: assert (90, 'heap: a...; stopping\n') == (0, 'fuzz: passed\n')
+CAUGHT zeros before the sign -> AssertionError: tool_fuzz '1 4000': -6
+CAUGHT backslash in quotes lost -> AssertionError: tool_fuzz '1 4000': -6
+CAUGHT repeat needs at least one -> AssertionError: tool_fuzz '1 4000': -6
+CAUGHT read error taken for the end -> AssertionError: call 1 failed with -12 and nobody noticed
+CAUGHT walking skips an entry after a deletion -> AssertionError: assert (1, 'rm: /d: ... not empty\n') == (0, '')
+CAUGHT cp: writes straight into the target -> AssertionError: assert {'/big': b'\x...\x00\x00\x00'} == {'/big': b'\x...': b'keep me'}
+CAUGHT cp: handle left open -> AssertionError: cp '/a /none/x': 99
+CAUGHT mkdir: parents not made -> AssertionError: assert (1, 'mkdir: /... not found\n') == (0, '')
+CAUGHT grep: found is always reported -> AssertionError: assert (0, b'') == (1, b'')
+CAUGHT uniq: last group missing -> AssertionError: assert b'b\n' == b'b\n-0\n'
+CAUGHT calc: smallest number by minus one -> AssertionError: calc '- 9223372036854775808 / -1': 1
+CAUGHT calc: shift loses bits -> AssertionError: ('0x7fffffffffffffff << 0x3f', 'too large', '-9223372036854775808')
+CAUGHT edit: line leaked -> AssertionError: edit '/a': 1
+CAUGHT lamps: a room without a solution -> AssertionError:  up a crystal.
+CAUGHT shell: >> empties the file -> AssertionError: assert (False)
+CAUGHT shell: options taken for paths -> AssertionError: (0, '
+CAUGHT shell: script goes on after a kill -> AssertionError: assert [('status', '...ame', 'same')] == [('status', '...ame', 'same')]
+CAUGHT shell: script leaked -> AssertionError: sh '': 1
+CAUGHT heap returns nothing to the kernel -> FAIL: tools-memory (1.4s)
+CAUGHT sdk: a call without a description -> KeyError: 'NEW'
+CAUGHT sefs: putdir over a file -> AssertionError: assert 0 == 1
+missed 0 of 25
+CAUGHT data executable -> FAIL: selftest-512M (13.9s) | FAIL: memory: running data is denied
+CAUGHT kernel protection from user pages off -> FAIL: selftest-512M (12.5s) | FAIL: isolation: the kernel itself cannot touch user memory by accident
+CAUGHT pipe end of file missed -> FAIL: selftest-512M (120.0s) | still running after 120s (hang)
+CAUGHT no limit per process tree -> FAIL: selftest-512M (14.7s) | FAIL: one family of programs cannot fill the process table
+CAUGHT log returns overwritten messages -> FAIL: selftest-512M (14.5s) | FAIL: log: old messages make way in order, long ones are cut
+CAUGHT close does nothing -> FAIL: selftest-512M (120.0s) | still running after 120s (hang)
+CAUGHT block numbers unchecked -> host: AssertionError: file at block 1
+CAUGHT disk errors ignored -> FAIL: disk-read-error (0.3s) | missing: /note: damaged
+CAUGHT screen: view slides while looking back -> FAIL: screen-selftest-512M (12.9s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT app: copy starts outside the window -> FAIL: selftest-512M (13.5s) | FAIL: windows: a program cannot draw outside its window or into another
+CAUGHT app: any program can stop any other -> FAIL: selftest-512M (15.4s) | FAIL: permissions: with none, every protected system call is refused
+MISSED app: a shorter title leaves a line behind
+CAUGHT app: segment may leave the file -> FAIL: selftest-disk (17.8s) | FAIL: disk programs: files that are cut short, too large or not programs are refused
+CAUGHT net: IP header length unchecked -> host: AssertionError: =================================================================
+CAUGHT net: UDP sockets per program unlimited -> FAIL: selftest-512M (15.4s) | FAIL: net: running out of memory is reported and loses nothing
+CAUGHT net: TCP header length unchecked -> host: AssertionError: =================================================================
+CAUGHT net: network flooded at the start -> host: AssertionError: line 283: should be silent; got flags 24 seq 3819669145 ack 4294967281 n 1000
+CAUGHT net: a silent partner keeps our memory -> host: AssertionError: line 427: seg_out(&o)
+CAUGHT net: frame taken for longer than it is -> FAIL: net-noise (2.9s) | the guest answered a packet it should ignore: [('icmp', b'\x00\x00\xe1\xa5\x00\x07\x00\x07\x00\x0
+CAUGHT perm: combined disk limit grows -> FAIL: perm-quick (1.1s) | missing: PERM-TEST: passed
+CAUGHT perm: dropping to a bad path accepted -> FAIL: perm-quick (1.1s) | missing: PERM-TEST: passed
+CAUGHT perm: signature not checked -> host: AssertionError: assert (False)
+CAUGHT perm: forged programs count as unsigned -> FAIL: perm-signed (0.8s) | missing: run /bin/flipped signed\n/bin/flipped: REFUSED
+CAUGHT perm: Ed25519: S not limited -> FAIL: perm-quick (1.1s) | missing: PERM-TEST: passed
+CAUGHT perm: kernel stack guard never set -> FAIL: perm-quick (1.1s) | missing: PERM-TEST: passed
+CAUGHT perm: second start begins a new chain -> FAIL: perm-audit-persist (0.6s) | reboot: missing: Memory: complete and unchanged\nDisk:   complete and unchanged, \d+ reco
+CAUGHT review35: a ping of an unknown kind is answered -> host: AssertionError: line 690: echoed(my_mac, ME, 0) && !echoed(my_mac, ME, 1) && !echoed(other_mac, ME, 0) && !
+missed 1 of 27
+CAUGHT interrupt loses x10/x11 -> FAIL: selftest-512M (120.0s) | FAIL: pages: pages arrive zeroed, including reused ones
+CAUGHT unmap keeps the page -> FAIL: selftest-512M (12.0s) | FAIL: isolation: stopped programs give back all their memory
+CAUGHT write to nobody succeeds -> FAIL: selftest-512M (16.0s) | FAIL: pipes: references are counted and the page is given back once
+CAUGHT Ctrl+C ignored -> FAIL: selftest-512M (88.9s) | FAIL: jobs: Ctrl+C stops a program and all its descendants, and nothing else
+CAUGHT shell leaves half a pipeline running -> FAIL: selftest-512M (120.0s) | still running after 120s (hang)
+CAUGHT journal not flushed -> host: AssertionError: cut: 7341 sectors, power cut after each one
+CAUGHT deleting leaks blocks -> FAIL: selftest-disk (120.0s) | FAIL: limits: one program family can only make the disk so much fuller
+CAUGHT screen: drawing runs past the right edge -> FAIL: screen-selftest-512M (120.0s) | still running at the end (hang)
+CAUGHT screen: panic shows a scrolled-back view -> FAIL: screen-fault (9.5s) | the terminal does not show '(?m)^Cause:   memory access fault, write at 0x0000000000000008: 
+CAUGHT app: no limit on window memory -> FAIL: selftest-512M (14.4s) | FAIL: windows: one program gets only so many and so much memory
+CAUGHT app: settings value cut off -> FAIL: selftest-512M (14.3s) | FAIL: settings: a damaged file changes nothing it should not
+CAUGHT app: a picture too large ends the program -> FAIL: selftest-512M (14.4s) | FAIL: windows: one that cannot get any larger keeps what is in it
+CAUGHT review: last handle left open at exit -> FAIL: selftest-disk (76.0s) | FAIL: calls: nothing is left behind, including orphans
+CAUGHT net: ping checksum ignored -> FAIL: net-noise (2.9s) | the guest answered a packet it should ignore: [('icmp', b'\x00\x00\xf6\xfd\t\x01\x00\x01\x00\x00\x00\x00\x00\
+CAUGHT net: DHCP lease not renewed -> host: AssertionError: line 565: dhcp_out(3) && get32(dhcp_sent + 12) == ME && dhcp_sent[243] == 55
+CAUGHT net: old data stored again -> host: AssertionError: line 363: o.ack == base + 450; got flags 16 seq 259946877 ack 785 n 0 wnd 15584
+CAUGHT net: reset answered with a reset -> host: AssertionError: line 248: should be silent; got flags 20 seq 0 ack 100 n 0
+CAUGHT net: killed reader keeps waiting -> FAIL: selftest-512M (33.8s) | FAIL: net: a program waiting for a visitor can be killed
+CAUGHT net: cut-off page taken for complete -> FAIL: net-odd-answers (0.4s) | missing: only thisfetch: 10.0.2.2: the file is incomplete
+CAUGHT perm: process list needs no permission -> FAIL: perm-quick (1.2s) | missing: PERM-TEST: passed
+CAUGHT perm: rename source unchecked -> FAIL: perm-quick (1.0s) | missing: PERM-TEST: passed
+CAUGHT perm: program size in the footer ignored -> host: AssertionError: program size
+CAUGHT perm: programs of this build not known -> FAIL: perm-known-programs (0.5s) | missing: /bin/ls: part of this build
+CAUGHT perm: Ed25519: key not hashed -> FAIL: perm-quick (1.2s) | missing: PERM-TEST: passed
+CAUGHT perm: audit text overruns -> FAIL: perm-quick (1.1s) | missing: PERM-TEST: passed
+CAUGHT review35: send queue used with interrupts on -> FAIL: net-fetch (20.2s) | no prompt before sending 'net'
+missed 0 of 26
+the unchanged kernel fails, so nothing below would mean anything: FAIL: selftest-disk (19.4s) | FAIL: random: every start has another place for the stack and the heap
+CAUGHT header not checked -> AssertionError: tooltest 'header': 1
+CAUGHT wild pointer accepted -> AssertionError: tooltest 'wild': 1
+CAUGHT size calculation overflows -> AssertionError: assert (1, 'tooltest...k 6 failed\n') == (0, 'tooltest...ary passed\n')
+CAUGHT smallest number printed wrong -> AssertionError: tool_fuzz '1 4000': -6
+CAUGHT number overflow accepted -> AssertionError: tool_fuzz '1 4000': -6
+CAUGHT two dots go below the top -> AssertionError: tool_fuzz '1 4000': 1
+CAUGHT set of characters not inverted -> AssertionError: tool_fuzz '1 4000': -6
+CAUGHT write error ignored -> AssertionError: call 2 failed with -12 and nobody noticed
+CAUGHT ls: reading after a failure -> AssertionError: ls '': 1
+CAUGHT cp: file onto itself -> AssertionError:
+CAUGHT cp: failed write not noticed -> AssertionError: assert (0, '') == (1, 'cp: /old...sk is full\n')
+CAUGHT head: one line too many -> AssertionError: assert (0, b'b\n+4 x...bbbbbb\n10\n') == (0, b'b\n+4 x...9999999999\n')
+CAUGHT sort: numbers by their text -> AssertionError: assert (0, b'z\xff\n...-3\n-3\n-3\n') == (0, b'9999999...-3\n-3\n-3\n')
+CAUGHT hexdump: limit ignored -> assert (0, '00000000...     |abc|\n') == (0, '00000000............|\n')
+CAUGHT calc: powers from the left -> AssertionError: ('0 / (0x4000000000000000 &(0b1%9223372036854775807) ** 0b111) << (0x3 % 0b1111111111111111111111111111111111111111111
+CAUGHT edit: ends without a warning -> AssertionError: assert ('Saved 4 lines, 30 bytes.' in '/a: 2 lines. h for help.\n*     1  one\n    2  two\n* Type lines; a line with
+CAUGHT edit: line number unchecked -> AssertionError: edit '/a': 1
+CAUGHT shell: && ignores the status -> AssertionError: (0, '
+CAUGHT shell: file handle left open -> AssertionError: sh '': 99
+CAUGHT shell: cd to a file -> AssertionError:
+CAUGHT shell: directory not passed on -> AssertionError: (0, '
+CAUGHT shell: Ctrl+C does not stop a script -> FAIL: tools-shell (3.1s)
+CAUGHT date: 2100 is taken for a leap year -> AssertionError: 4107542400
+CAUGHT sdk: numbers from one -> AssertionError: run python3 sdk/make_syscalls.py
+missed 0 of 24
+CAUGHT no thread stack guard -> FAIL: overflow-thread (0.5s) | missing: STACK OVERFLOW in thread 'deep'
+CAUGHT user thread register shared -> FAIL: selftest-512M (15.7s) | FAIL: processes: two copies cannot see each other's memory
+CAUGHT pipe freed while in use -> FAIL: selftest-512M (3.2s) | KERNEL PANIC: pipe freed twice
+CAUGHT background program steals input -> FAIL: selftest-512M (15.4s) | FAIL: jobs: a background reader waits and takes nothing until it is in front
+CAUGHT log pointer unchecked -> FAIL: selftest-512M (13.5s) | FAIL: bad pointers are refused and lose no data
+CAUGHT read takes data before checking the buffer -> FAIL: selftest-512M (120.0s) | still running after 120s (hang)
+CAUGHT directory entries unchecked -> host: AssertionError: record 6: listed
+CAUGHT device length unchecked -> FAIL: selftest-512M (14.2s) | FAIL: disk queue: false ids, lengths and counts from the device are refused
+CAUGHT screen: memory unit erased -> FAIL: screen-desktop (8.8s) | the memory figure has no unit
+CAUGHT app: stride unchecked -> FAIL: selftest-512M (14.7s) | FAIL: windows: bad pointers are refused and lose no event
+CAUGHT app: messages are not limited -> FAIL: selftest-512M (15.3s) | FAIL: messages: a program that sends too many is slowed down
+CAUGHT app: a closed window can still be clicked -> FAIL: screen-selftest-512M (16.0s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT app: a file name reaches the shell as it is -> FAIL: app-text-program (9.0s) | 'That file name has unusual characters' is not at (155, 139); there is "SE OpenOS she
+CAUGHT net: packets that claim to come from us -> host: AssertionError: line 696: net_count.bad == was + 6
+CAUGHT net: DHCP gives a useless address -> FAIL: net-wire (72.6s) | missing: (?s)(93\.184\.216\.34: answer after.*){3}
+CAUGHT net: data beyond the window stored -> host: AssertionError: line 112: c->tx_len <= NET_BUFFER && c->rx_len <= NET_BUFFER && c->ranges <= NET_TCP_RANGES && c->tx_fir
+CAUGHT net: numbers do not wrap -> host: AssertionError: line 344: o.ack == peer_seq && o.wnd == NET_BUFFER - (i + 1) * 1000; got flags 16 seq 138224564 ack 4294967281 n 0
+CAUGHT net: closing the port keeps its callers -> host: AssertionError: line 487: !pages
+CAUGHT net: the web server shows any file -> FAIL: net-serve-files (0.5s) | the server does not answer
+CAUGHT perm: missing permissions only recorded -> FAIL: perm-quick (1.6s) | missing: PERM-TEST: passed
+CAUGHT perm: stat and list unchecked -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: no trusted key trusts everybody -> FAIL: perm-no-trusted-key (0.5s) | missing: (?s)good: REFUSED.*good: REFUSED.*good: signed with a key that this kernel does
+CAUGHT perm: refused signatures not recorded -> FAIL: perm-quick (1.8s) | missing: PERM-TEST: passed
+CAUGHT perm: Ed25519: points off the curve -> host: AssertionError: assert ['11101111111...111111111111'] == ['11100011111...001111000000']
+CAUGHT perm: records do not hold the one before -> FAIL: perm-audit-persist (1.0s) | audit: record 1 breaks the chain
+CAUGHT perm: power cut between two files -> FAIL: perm-audit-late-45 (0.4s) | check: should not appear: \[!!\] audit
+CAUGHT review35: strong random numbers are promised without a device -> FAIL: selftest-512M (13.8s) | FAIL: random: strong numbers are promised only with an entropy device
+missed 0 of 27
+CAUGHT thread stacks leaked -> FAIL: selftest-512M (15.6s) | FAIL: threads: finished threads give back all their memory
+CAUGHT anyone can kill anyone -> FAIL: selftest-512M (24.7s) | FAIL: unknown calls and bad arguments are refused
+CAUGHT full pipe does not wait -> FAIL: selftest-512M (13.9s) | FAIL: 1 MiB arrives complete and in order
+CAUGHT console not given back -> FAIL: selftest-512M (120.0s) | still running after 120s (hang)
+CAUGHT service is never given up -> FAIL: selftest-512M (82.6s) | FAIL: services: a crashing one is restarted, slowed down and given up
+CAUGHT journal checksum ignored -> host: AssertionError: cut: 7341 sectors, power cut after each one
+CAUGHT dot-dot accepted -> FAIL: selftest-disk (19.1s) | FAIL: permissions: directories cover exactly what is inside them
+CAUGHT screen: line pixels unchecked -> FAIL: screen-selftest-512M (16.1s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT keyboard: buffer ownership unchecked -> FAIL: screen-selftest-512M (16.3s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT app: windows outlive their program -> FAIL: selftest-512M (120.0s) | FAIL: windows: impossible sizes, flags and titles are refused
+CAUGHT app: end of a pipe is not an event -> FAIL: selftest-512M (19.6s) | FAIL: windows: waiting for events, a pipe or a time works
+CAUGHT app: settings not loaded at start -> FAIL: app-settings-kept (8.8s) | the pixel at 24,13 is d4925c, not 7fa6c2
+CAUGHT review: write without text runs past its path -> FAIL: disk-write-nothing (0.5s) | missing: write /a\nopenos> ls\n +1  a\n
+CAUGHT net: unasked ARP answers believed -> host: AssertionError: line 505: net_udp_send(u, PEER, 9, "x", 1) == 1 && !memcmp(sent[(sent_n - 1) % SENT].f, peer_mac, 6)
+CAUGHT net: DNS number unchecked -> FAIL: net-wire (12.6s) | missing: (?s)(93\.184\.216\.34: answer after.*){3}
+CAUGHT net: window opens in tiny steps -> host: AssertionError: line 350: o.ack == peer_seq && o.wnd == 0; got flags 16 seq 138224577 ack 16370 n 0 wnd 99
+CAUGHT net: no limit on half-open calls -> host: AssertionError: line 124: half <= NET_TCP_HALF_OPEN && pending <= NET_TCP_PENDING && live <= NET_TCP_LIVE && leaving <= NE
+CAUGHT net: a wait with a limit never ends -> FAIL: selftest-512M (120.0s) | FAIL: net: 200 KB each way arrive complete and in order
+CAUGHT perm: /ab counts as inside /a -> FAIL: perm-quick (1.6s) | missing: PERM-TEST: passed
+CAUGHT perm: console control needs no permission -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: rename makes files readable -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: unknown permissions in a manifest -> host: AssertionError:
+CAUGHT perm: windows of the system can be changed -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: Ed25519: top bits of a product lost -> host: AssertionError: assert ['no'] == ['yes']
+CAUGHT perm: a flood is not limited -> FAIL: perm-quick (2.1s) | missing: PERM-TEST: passed
+CAUGHT review35: a full disk stops the audit log -> FAIL: perm-audit-full-disk (2.5s) | missing: \nstill room\n
+missed 0 of 26
+CAUGHT switch loses x25/x26 -> FAIL: selftest-512M (2.6s) | Cause:   memory access fault, read at 0x111111110000001a: address is not mapped (PC 0xfffffff040201d18)
+CAUGHT failed map keeps its pages -> FAIL: selftest-512M (14.8s) | FAIL: memory can be mapped, used and released
+CAUGHT killed pipe writer keeps waiting -> FAIL: selftest-512M (120.0s) | still running after 120s (hang)
+CAUGHT Ctrl+C misses other jobs below -> FAIL: selftest-512M (73.3s) | FAIL: jobs: Ctrl+\ stops even a program that ignores Ctrl+C
+CAUGHT shell keeps a pipe end -> FAIL: selftest-512M (120.0s) | still running after 120s (hang)
+CAUGHT contents not flushed before the size -> host: AssertionError: cut: 7341 sectors, power cut after each one
+CAUGHT block handed out twice -> FAIL: selftest-disk (120.0s) | FAIL: permissions: test files are ready
+CAUGHT queue slots never reused -> FAIL: selftest-512M (13.6s) | FAIL: disk queue: requests are tracked and descriptors reused
+CAUGHT screen: panic does not wait for a key -> FAIL: screen-panic (0.5s) | QEMU closed during screendump
+CAUGHT app: no limit on windows of a program -> FAIL: selftest-512M (14.0s) | FAIL: windows: one program gets only so many and so much memory
+CAUGHT app: settings unchecked -> FAIL: selftest-512M (15.0s) | FAIL: settings: impossible values are refused
+CAUGHT app: a narrower window is off the screen -> FAIL: selftest-512M (14.2s) | FAIL: windows: one that is made narrower stays on the screen
+CAUGHT review: programs can take every open file -> FAIL: selftest-disk (20.1s) | FAIL: files: the console can open a file while programs hold all they can get
+CAUGHT net: any ping answer counts -> host: AssertionError: line 650: !q->answered
+CAUGHT net: DHCP lease never ends -> host: AssertionError: line 568: !net_if.addr && c->error == E_NONET && dhcp_out(1)
+CAUGHT net: overlapping pieces counted twice -> host: AssertionError: line 362: o.ack == base + 400 && !c->ranges; got flags 16 seq 259946877 ack 85 n 0 wnd 16284
+CAUGHT net: reset outside the window counts -> host: AssertionError: line 405: c->used
+CAUGHT net: a call to a full queue answers wrongly -> host: AssertionError: line 312: tries == 9 && c->error == E_TIMEDOUT && net_tcp_send(c, "x", 1) == E_TIMEDOUT && !pag
+CAUGHT net: a slow visitor blocks the web server -> FAIL: net-crowd (41.6s) | visitor 4 never finished and was not sent away: b''
+CAUGHT perm: spawn needs no permission -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: remove unchecked -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: short file read past its start -> host: AssertionError: AddressSanitizer:DEADLYSIGNAL
+CAUGHT perm: any file is a program of this build -> FAIL: perm-known-programs (0.7s) | missing: /home/dir: not from this build, and not signed
+CAUGHT perm: Ed25519: sign of R ignored -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: control characters in the audit log -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: audit log never reaches the disk -> FAIL: perm-quick (1.3s) | missing: PERM-TEST: passed
+missed 0 of 26
+CAUGHT address space not switched -> FAIL: selftest-512M (120.0s) | FAIL: a new program sees no leftover registers or memory
+CAUGHT orphans never collected -> FAIL: selftest-512M (120.0s) | FAIL: calls: nothing is left behind, including orphans
+CAUGHT pipe count never goes down -> FAIL: selftest-512M (15.4s) | FAIL: a full handle table is reported and leaks nothing
+CAUGHT text that nobody reads keeps Ctrl+C away -> FAIL: long-line (28.8s) | no prompt before sending 'off'
+CAUGHT released heap addresses never reused -> FAIL: selftest-512M (13.8s) | FAIL: memory can be mapped, used and released
+CAUGHT rename in two steps -> host: AssertionError: cut after sector 831: contents are not what step 7 to 8 left
+CAUGHT closing gives up when killed -> FAIL: selftest-disk (120.0s) | FAIL: files: the test directory can be emptied
+CAUGHT screen: changed-area list overruns -> FAIL: screen-selftest-512M (0.3s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT keyboard: caps lock changes digits -> FAIL: screen-selftest-512M (13.8s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT app: event queue overruns -> FAIL: selftest-512M (13.8s) | FAIL: windows: a flood of keys never pushes out a close or a resize
+CAUGHT app: pointer drawn past the edge -> FAIL: selftest-512M (13.0s) | FAIL: pointer: it is cut off at the edges of the picture
+CAUGHT app: file manager deletes at once -> FAIL: app-files (9.9s) | 'Delete note2? This cannot be undone.' is not at (157, 537); there is '������� ���
+CAUGHT review: end of a long line runs as a command -> FAIL: selftest-512M (14.9s) | FAIL: input: the end of a too long line never becomes a second command
+CAUGHT net: ARP asks for ever -> host: AssertionError: line 510: sent_n - sent_at == 3
+CAUGHT net: DNS pointers may go in circles -> FAIL: net-wire (25.2s) | no prompt before sending 'run ping alias.test '
+CAUGHT net: nothing sent again -> host: AssertionError: line 233: seg_out(&o)
+CAUGHT net: memory for a call before it is complete -> host: AssertionError: line 230: pages == 0
+CAUGHT net: datagram lost to a bad pointer -> FAIL: selftest-512M (73.2s) | FAIL: net: bad pointers and wrong handles are refused and lose no data
+CAUGHT perm: the allowed directory itself can be moved -> FAIL: perm-quick (1.2s) | missing: PERM-TEST: passed
+CAUGHT perm: children get everything -> FAIL: perm-quick (1.2s) | missing: PERM-TEST: passed
+CAUGHT perm: deleting gives no room back -> FAIL: perm-quick (1.1s) | missing: PERM-TEST: passed
+CAUGHT perm: text without an end -> host: AssertionError:
+CAUGHT perm: other programs' connections need no permission -> FAIL: perm-quick (1.2s) | missing: PERM-TEST: passed
+CAUGHT perm: weak seed called strong -> FAIL: perm-console (0.4s) | missing: random numbers: WEAK
+CAUGHT perm: refused paths not recorded -> FAIL: perm-quick (1.2s) | missing: PERM-TEST: passed
+CAUGHT review35: a failed save behind > goes unnoticed (program) -> FAIL: disk-redirect-error (0.6s) | missing: sh: /note: damaged or read-only disk
+missed 0 of 26
+CAUGHT constants writable -> FAIL: selftest-512M (17.4s) | FAIL: memory: writing to constants is denied
+CAUGHT user register lost on system call -> FAIL: selftest-512M (59.5s) | FAIL: registers survive preemption and system calls
+CAUGHT pipe wraps in the wrong place -> FAIL: selftest-512M (16.4s) | FAIL: 1 MiB arrives complete and in order
+CAUGHT no slots kept for the console -> FAIL: selftest-512M (14.0s) | FAIL: limits: the console can start a program during two fork storms
+CAUGHT control characters in the log -> FAIL: selftest-512M (15.8s) | FAIL: log: messages are formatted and stamped
+CAUGHT children ignore a closed handle -> FAIL: selftest-512M (13.4s) | FAIL: handles can be closed, and children inherit them
+CAUGHT bitmap bit not checked -> host: AssertionError: file at block 255
+CAUGHT flush never sent -> FAIL: disk-flush-error (0.5s) | missing: filesystem: disk error, files are off
+CAUGHT screen: wrong row length sent to the device -> FAIL: screen-desktop (8.7s) | 'SE OpenOS' is not drawn at 50,12
+CAUGHT app: any window can be used -> FAIL: selftest-512M (15.4s) | FAIL: windows: a program cannot draw outside its window or into another
+CAUGHT app: a file named monitor counts as the monitor -> FAIL: perm-impostor (11.8s) | the launcher is not open
+CAUGHT app: the mark in the corner loses a piece -> FAIL: screen-selftest-512M (14.1s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT app: a tap on the name does nothing -> FAIL: app-pointer (13.0s) | the launcher is not open
+CAUGHT net: fragments taken for whole packets -> FAIL: net-noise (3.1s) | the guest answered a packet it should ignore: [('icmp', b'\x00\x00\xff\xfd\x00\x01\x00\x01\x00\x0
+CAUGHT net: DHCP option runs past the end -> host: AssertionError: =================================================================
+CAUGHT net: TCP option length unchecked -> host: subprocess.TimeoutExpired: Command '['/tmp/pytest-of-runner/pytest-4/net0/fuzz_net', 'packets', '150000', '1']' timed out 
+CAUGHT net: closed window given up -> host: AssertionError: line 335: o.n == 1 && o.seq == my_seq && (o.flags & ACK)
+CAUGHT net: unread data lost silently -> host: AssertionError: line 423: (o.flags & RST) && o.seq == my_seq; got flags 17 seq 3389295654 ack 4294967287 n 0 wnd 16378
+CAUGHT net: device interrupts never switched on -> FAIL: net-wire (28.6s) | missing: (?s)(93\.184\.216\.34: answer after.*){3}
+CAUGHT perm: too many paths overrun the list -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: permission result pointer unchecked -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: signature not checked (in QEMU) -> FAIL: perm-signed (1.0s) | missing: /bin/more: the signature is wrong
+CAUGHT perm: unsigned programs get everything -> FAIL: perm-signed (0.9s) | missing: stripped minimal\nunsigned: console only\nFinished with status 0
+CAUGHT perm: Ed25519: weak keys accepted -> FAIL: perm-quick (1.7s) | missing: PERM-TEST: passed
+CAUGHT perm: no stack guards -> FAIL: perm-stack-guard (0.5s) | missing: KERNEL PANIC: a stack buffer was overrun in thread 'main'
+CAUGHT perm: damaged files overwritten -> FAIL: perm-audit-replay (1.0s) | reboot: missing: bad.log
+CAUGHT review35: frames for other machines are taken -> host: AssertionError: line 690: echoed(my_mac, ME, 0) && !echoed(my_mac, ME, 1) && !echoed(other_mac, ME, 0) && !ec
+missed 0 of 27
+CAUGHT no boot stack guard -> FAIL: selftest-512M (13.6s) | FAIL: memory: stack guard pages are unmapped
+CAUGHT memory limit off by many -> FAIL: selftest-512M (13.3s) | FAIL: memory can be mapped, used and released
+CAUGHT killed pipe reader keeps waiting -> FAIL: selftest-512M (120.0s) | still running after 120s (hang)
+CAUGHT child of a shell shares its input -> FAIL: selftest-512M (15.6s) | FAIL: jobs: a shell lends the console and gets it back
+CAUGHT process list hides failures -> FAIL: selftest-512M (13.2s) | FAIL: bad pointers are refused and lose no data
+CAUGHT programs can send terminal codes -> FAIL: selftest-512M (14.6s) | FAIL: terminal: everything printed is also stored for the screen
+CAUGHT inode checksum ignored -> host: AssertionError: record 0: listed
+CAUGHT device count unchecked -> FAIL: selftest-512M (14.4s) | FAIL: disk queue: false ids, lengths and counts from the device are refused
+CAUGHT screen: panic not shown -> FAIL: screen-panic (0.3s) | QEMU closed during screendump
+CAUGHT app: window size unchecked -> FAIL: selftest-512M (13.4s) | FAIL: windows: impossible sizes, flags and titles are refused
+CAUGHT app: message text not cleaned -> FAIL: selftest-512M (14.6s) | FAIL: messages: a program that sends too many is slowed down
+CAUGHT app: a hidden window takes the keyboard -> FAIL: screen-selftest-512M (16.5s) | missing: SELFTEST: (\d{2,}) passed, 0 failed
+CAUGHT review: a busy program keeps the disk -> FAIL: selftest-disk (22.9s) | FAIL: files: a busy program does not keep others from the disk
+CAUGHT net: pings answered without limit -> host: AssertionError: line 451: n == 200
+CAUGHT net: DHCP mask with holes accepted -> host: AssertionError: line 550: !dhcp_out(3) && net_count.bad == bad + 1
+CAUGHT net: too many holes -> host: AssertionError: /tmp/tmpfuxbq91h/mut/kernel/net_tcp.c:227:20: runtime error: index 8 out of bounds for type 'net_range [8]'
+CAUGHT net: any reset in the window counts -> FAIL: net-strangers (9.3s) | a reset near the right place: None
+CAUGHT net: sequence numbers can be guessed -> FAIL: selftest-512M (14.8s) | FAIL: net: first sequence numbers and own ports cannot be guessed from the last ones
+CAUGHT net: a silent visitor blocks the web server -> FAIL: net-crowd (41.4s) | visitor 1 never finished and was not sent away: b''
+CAUGHT perm: system calls not checked -> FAIL: perm-quick (1.3s) | missing: PERM-TEST: passed
+CAUGHT perm: mkdir unchecked -> FAIL: perm-quick (1.1s) | missing: PERM-TEST: passed
+CAUGHT perm: damaged footer counts as unsigned -> host: AssertionError: version
+CAUGHT perm: a program of this build under another name -> FAIL: perm-known-programs (0.5s) | missing: /home/dir: not from this build, and not signed
+CAUGHT perm: Ed25519: sign of the key ignored -> FAIL: perm-quick (1.1s) | missing: PERM-TEST: passed
+CAUGHT perm: text not covered by the hash -> FAIL: perm-quick (1.1s) | missing: PERM-TEST: passed
+CAUGHT perm: audit files grow for ever -> FAIL: perm-quick (120.0s) | still running after 120s (hang)
+missed 0 of 26

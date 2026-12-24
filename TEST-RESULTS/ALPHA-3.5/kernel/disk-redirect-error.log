@@ -1,0 +1,46 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32485 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 1024 KiB, 900 KiB free
+[ok] audit log: will be kept on the disk
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> run sh
+SE OpenOS shell. Type 'help'.
+sh> echo hello > /note && echo COPIED
+filesystem: disk error, files are off until restart
+sh: /note: damaged or read-only disk, or no disk
+sh> exit 0
+Finished with status 0.
+openos> off
+Shutting down.
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32485 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 1024 KiB, 896 KiB free
+[ok] audit log: will be kept on the disk
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> run sh
+SE OpenOS shell. Type 'help'.
+sh> pwd > /other && echo COPIED
+filesystem: disk error, files are off until restart
+sh: /other: damaged or read-only disk, or no disk
+sh> exit 0
+Finished with status 0.
+openos> off
+Shutting down.

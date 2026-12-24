@@ -1,0 +1,66 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32485 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 4096 KiB, 3608 KiB free
+[ok] audit log: will be kept on the disk
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> mem
+total 524288 KiB, free 519216 KiB, page size 16 KiB
+openos> run sh
+SE OpenOS shell. Type 'help'.
+sh> mkdir -p /home/a/b
+sh> cd home
+sh> pwd
+/home
+sh> echo hello > note
+sh> echo again >> note
+sh> cp note a
+sh> cp note a/b/two
+sh> cat a/note
+hello
+again
+sh> mv note 'a/b/my note'
+sh> ls -l a/b
+      12  my note
+      12  two
+sh> cp -r a c
+sh> find . my*
+/home/a/b/my note
+/home/c/b/my note
+sh> wc a/b/two 'c/b/my note'
+2 2 12 /home/a/b/two
+2 2 12 /home/c/b/my note
+4 4 24 total
+sh> rm c
+rm: /home/c: already exists, or the directory is not empty
+sh: rm: status 1
+sh> rm -r a
+sh> cp /none x
+cp: /none: not found
+sh: cp: status 1
+sh> rm -r /
+rm: the whole disk cannot be deleted
+sh: rm: status 1
+sh> cat a/note
+cat: /home/a/note: not found
+sh: cat: status 2
+sh> ls /bin/calc /home
+/bin/calc
+/home:
+c/
+sh> exit 0
+Finished with status 0.
+openos> ps
+PID   PARENT  NAME        STATE     MEM KiB  CPU ms  SYSCALLS
+openos> mem
+total 524288 KiB, free 519216 KiB, page size 16 KiB
+openos> off
+Shutting down.

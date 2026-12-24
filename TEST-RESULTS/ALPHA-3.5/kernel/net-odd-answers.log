@@ -1,0 +1,46 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32485 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+[ok] audit log: in memory only
+[ok] network: 52:54:00:12:34:56, asking for an address
+
+Type 'help' for commands.
+openos> run fetch http://10.0.2.2:34553/short
+only thisfetch: 10.0.2.2: the file is incomplete
+Finished with status 1.
+openos> run fetch http://10.0.2.2:34553/noise
+fetch: 10.0.2.2: the answer ends inside its header
+Finished with status 1.
+openos> run fetch http://10.0.2.2:34553/empty
+fetch: 10.0.2.2: the answer ends inside its header
+Finished with status 1.
+openos> run fetch http://10.0.2.2:34553/endless
+fetch: 10.0.2.2: the answer has an endless header
+Finished with status 1.
+openos> run fetch http://10.0.2.2:34553/long
+fourFinished with status 0.
+openos> run fetch http://10.0.2.2:34553/chunks
+fetch: 10.0.2.2: the answer uses an encoding we do not know
+Finished with status 1.
+openos> run fetch http://10.0.2.2:34553/plain
+no length, bare line ends
+Finished with status 0.
+openos> run fetch http://10.0.2.2:34553/length
+fetch: 10.0.2.2: impossible length
+Finished with status 1.
+openos> run sh
+SE OpenOS shell. Type 'help'.
+sh> fetch http://10.0.2.2:34553/noise?xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+fetch: 10.0.2.2: the answer ends inside its header
+sh: fetch: status 1
+sh> exit 0
+Finished with status 0.
+openos> off
+Shutting down.

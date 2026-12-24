@@ -1,0 +1,47 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32485 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 1024 KiB, 900 KiB free
+[ok] audit log: will be kept on the disk
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> run probe null
+[probe, pid 1] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400630)
+Stopped by a fault. The kernel is still running.
+openos> run probe null
+[probe, pid 2] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400630)
+Stopped by a fault. The kernel is still running.
+openos> run probe null
+[probe, pid 3] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400630)
+Stopped by a fault. The kernel is still running.
+openos> run probe null
+[probe, pid 4] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400630)
+Stopped by a fault. The kernel is still running.
+openos> off
+Shutting down.
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32485 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 1024 KiB, 884 KiB free
+[!!] audit log: BROKEN: records were changed, removed or added; the files are kept as /audit/bad.*
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> audit verify
+Memory: complete and unchanged
+Disk:   complete and unchanged, 2 records
+openos> off
+Shutting down.

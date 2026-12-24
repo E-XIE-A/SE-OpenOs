@@ -1,0 +1,938 @@
+{
+  "version": "3.5",
+  "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)",
+  "passed": 155,
+  "total": 155,
+  "results": [
+    {
+      "name": "selftest-512M",
+      "passed": true,
+      "problems": [],
+      "seconds": 18.7
+    },
+    {
+      "name": "selftest-128M-1cpu",
+      "passed": true,
+      "problems": [],
+      "seconds": 16.1
+    },
+    {
+      "name": "selftest-2G",
+      "passed": true,
+      "problems": [],
+      "seconds": 23.9
+    },
+    {
+      "name": "selftest-exact-timing",
+      "passed": true,
+      "problems": [],
+      "seconds": 27.7
+    },
+    {
+      "name": "fault-bad-write",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "fault-undefined",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "overflow-main",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.4
+    },
+    {
+      "name": "overflow-thread",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "panic",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "panic-broken",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "bad-boot-argument",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "cpu-without-16K-pages",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "wrong-exception-level",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "console-programs",
+      "passed": true,
+      "problems": [],
+      "seconds": 1.0
+    },
+    {
+      "name": "console",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.5
+    },
+    {
+      "name": "shell",
+      "passed": true,
+      "problems": [],
+      "seconds": 4.6
+    },
+    {
+      "name": "shell-escape",
+      "passed": true,
+      "problems": [],
+      "seconds": 2.4
+    },
+    {
+      "name": "long-line",
+      "passed": true,
+      "problems": [],
+      "seconds": 3.8
+    },
+    {
+      "name": "console-crash",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "screen-selftest-512M",
+      "passed": true,
+      "problems": [],
+      "seconds": 26.0
+    },
+    {
+      "name": "screen-selftest-128M-1cpu",
+      "passed": true,
+      "problems": [],
+      "seconds": 14.9
+    },
+    {
+      "name": "screen-desktop",
+      "passed": true,
+      "problems": [],
+      "seconds": 5.6
+    },
+    {
+      "name": "screen-scrollback",
+      "passed": true,
+      "problems": [],
+      "seconds": 3.4
+    },
+    {
+      "name": "screen-panic",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.5
+    },
+    {
+      "name": "screen-fault",
+      "passed": true,
+      "problems": [],
+      "seconds": 2.5
+    },
+    {
+      "name": "screen-overflow",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.7
+    },
+    {
+      "name": "screen-only",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.6
+    },
+    {
+      "name": "keyboard-only",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.8
+    },
+    {
+      "name": "keyboard-old-interface",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "mouse-is-not-a-keyboard",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "selftest-disk",
+      "passed": true,
+      "problems": [],
+      "seconds": 24.3
+    },
+    {
+      "name": "selftest-disk-16M-1cpu",
+      "passed": true,
+      "problems": [],
+      "seconds": 25.7
+    },
+    {
+      "name": "disk-persist",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.6
+    },
+    {
+      "name": "disk-full",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "disk-write-nothing",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "disk-none",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-blank",
+      "passed": true,
+      "problems": [],
+      "seconds": 18.9
+    },
+    {
+      "name": "disk-noise",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "disk-one-sector",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-bad-superblock",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-cut-short",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-bad-root",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-bad-file",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-read-only",
+      "passed": true,
+      "problems": [],
+      "seconds": 15.1
+    },
+    {
+      "name": "disk-old-interface",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-read-error",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-flush-error",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-close-error",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "disk-redirect-error",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.4
+    },
+    {
+      "name": "disk-cut-0",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-cut-1",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-cut-9",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "disk-cut-33",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-cut-34",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.4
+    },
+    {
+      "name": "disk-cut-35",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-cut-60",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.2
+    },
+    {
+      "name": "disk-cut-100",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "disk-cut-150",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "disk-cut-300",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.6
+    },
+    {
+      "name": "disk-cut-500",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.6
+    },
+    {
+      "name": "disk-cut-700",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.3
+    },
+    {
+      "name": "tools-from-disk",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.4
+    },
+    {
+      "name": "tools-files",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.6
+    },
+    {
+      "name": "tools-text",
+      "passed": true,
+      "problems": [],
+      "seconds": 2.2
+    },
+    {
+      "name": "tools-shell",
+      "passed": true,
+      "problems": [],
+      "seconds": 3.3
+    },
+    {
+      "name": "tools-edit-and-games",
+      "passed": true,
+      "problems": [],
+      "seconds": 7.5
+    },
+    {
+      "name": "tools-memory",
+      "passed": true,
+      "problems": [],
+      "seconds": 2.6
+    },
+    {
+      "name": "tools-full-disk",
+      "passed": true,
+      "problems": [],
+      "seconds": 1.9
+    },
+    {
+      "name": "tools-read-only",
+      "passed": true,
+      "problems": [],
+      "seconds": 1.9
+    },
+    {
+      "name": "tools-killed",
+      "passed": true,
+      "problems": [],
+      "seconds": 2.5
+    },
+    {
+      "name": "perm-quick",
+      "passed": true,
+      "problems": [],
+      "seconds": 1.8
+    },
+    {
+      "name": "perm-quick-no-disk",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.9
+    },
+    {
+      "name": "perm-selftest-rng",
+      "passed": true,
+      "problems": [],
+      "seconds": 14.4
+    },
+    {
+      "name": "perm-stack-guard",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.4
+    },
+    {
+      "name": "perm-console",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.5
+    },
+    {
+      "name": "perm-known-programs",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.8
+    },
+    {
+      "name": "perm-files-and-network",
+      "passed": true,
+      "problems": [],
+      "seconds": 2.2
+    },
+    {
+      "name": "perm-audit-persist",
+      "passed": true,
+      "problems": [],
+      "seconds": 1.2
+    },
+    {
+      "name": "perm-audit-replay",
+      "passed": true,
+      "problems": [],
+      "seconds": 1.2
+    },
+    {
+      "name": "perm-audit-changed",
+      "passed": true,
+      "problems": [],
+      "seconds": 1.3
+    },
+    {
+      "name": "perm-audit-changed-late",
+      "passed": true,
+      "problems": [],
+      "seconds": 1.3
+    },
+    {
+      "name": "perm-audit-noise",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.7
+    },
+    {
+      "name": "perm-audit-full-disk",
+      "passed": true,
+      "problems": [],
+      "seconds": 4.8
+    },
+    {
+      "name": "perm-audit-blocked",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.5
+    },
+    {
+      "name": "perm-audit-cut-0",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.5
+    },
+    {
+      "name": "perm-audit-cut-1",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.6
+    },
+    {
+      "name": "perm-audit-cut-8",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.5
+    },
+    {
+      "name": "perm-audit-cut-25",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.6
+    },
+    {
+      "name": "perm-audit-cut-33",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.5
+    },
+    {
+      "name": "perm-audit-cut-40",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.5
+    },
+    {
+      "name": "perm-audit-cut-57",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.5
+    },
+    {
+      "name": "perm-audit-cut-75",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.7
+    },
+    {
+      "name": "perm-audit-cut-90",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.7
+    },
+    {
+      "name": "perm-audit-cut-130",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.7
+    },
+    {
+      "name": "perm-audit-cut-180",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.7
+    },
+    {
+      "name": "perm-audit-cut-260",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.6
+    },
+    {
+      "name": "perm-audit-cut-400",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.6
+    },
+    {
+      "name": "perm-audit-cut-700",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.6
+    },
+    {
+      "name": "perm-audit-cut-900",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.6
+    },
+    {
+      "name": "perm-audit-cut-1100",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.6
+    },
+    {
+      "name": "perm-audit-cut-1300",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.5
+    },
+    {
+      "name": "perm-audit-late-0",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.6
+    },
+    {
+      "name": "perm-audit-late-20",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.7
+    },
+    {
+      "name": "perm-audit-late-45",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.6
+    },
+    {
+      "name": "perm-audit-late-80",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.8
+    },
+    {
+      "name": "perm-audit-late-120",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.9
+    },
+    {
+      "name": "perm-audit-late-160",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.9
+    },
+    {
+      "name": "perm-audit-late-220",
+      "passed": true,
+      "problems": [],
+      "seconds": 1.5
+    },
+    {
+      "name": "perm-audit-late-300",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.7
+    },
+    {
+      "name": "perm-audit-late-500",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.7
+    },
+    {
+      "name": "perm-signed",
+      "passed": true,
+      "problems": [],
+      "seconds": 1.4
+    },
+    {
+      "name": "perm-impostor",
+      "passed": true,
+      "problems": [],
+      "seconds": 4.2
+    },
+    {
+      "name": "perm-no-trusted-key",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.6
+    },
+    {
+      "name": "selftest-net",
+      "passed": true,
+      "problems": [],
+      "seconds": 22.1
+    },
+    {
+      "name": "selftest-net-disk-1cpu",
+      "passed": true,
+      "problems": [],
+      "seconds": 25.7
+    },
+    {
+      "name": "net-fetch",
+      "passed": true,
+      "problems": [],
+      "seconds": 3.4
+    },
+    {
+      "name": "net-odd-answers",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.7
+    },
+    {
+      "name": "net-large",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.9
+    },
+    {
+      "name": "net-many",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.8
+    },
+    {
+      "name": "net-kill",
+      "passed": true,
+      "problems": [],
+      "seconds": 3.5
+    },
+    {
+      "name": "net-serve",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.6
+    },
+    {
+      "name": "net-serve-files",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.6
+    },
+    {
+      "name": "net-crowd",
+      "passed": true,
+      "problems": [],
+      "seconds": 12.5
+    },
+    {
+      "name": "net-lossy",
+      "passed": true,
+      "problems": [],
+      "seconds": 39.3
+    },
+    {
+      "name": "net-lossy-serve",
+      "passed": true,
+      "problems": [],
+      "seconds": 4.0
+    },
+    {
+      "name": "net-none",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.7
+    },
+    {
+      "name": "net-wire",
+      "passed": true,
+      "problems": [],
+      "seconds": 16.0
+    },
+    {
+      "name": "net-no-dhcp",
+      "passed": true,
+      "problems": [],
+      "seconds": 20.6
+    },
+    {
+      "name": "net-noise",
+      "passed": true,
+      "problems": [],
+      "seconds": 3.8
+    },
+    {
+      "name": "net-syn-flood",
+      "passed": true,
+      "problems": [],
+      "seconds": 2.4
+    },
+    {
+      "name": "net-strangers",
+      "passed": true,
+      "problems": [],
+      "seconds": 1.3
+    },
+    {
+      "name": "net-old-interface",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.4
+    },
+    {
+      "name": "whole-system",
+      "passed": true,
+      "problems": [],
+      "seconds": 7.6
+    },
+    {
+      "name": "whole-cat-keys",
+      "passed": true,
+      "problems": [],
+      "seconds": 3.2
+    },
+    {
+      "name": "whole-selftest",
+      "passed": true,
+      "problems": [],
+      "seconds": 52.8
+    },
+    {
+      "name": "app-files",
+      "passed": true,
+      "problems": [],
+      "seconds": 3.9
+    },
+    {
+      "name": "app-editor",
+      "passed": true,
+      "problems": [],
+      "seconds": 4.1
+    },
+    {
+      "name": "app-editor-full",
+      "passed": true,
+      "problems": [],
+      "seconds": 2.2
+    },
+    {
+      "name": "app-files-many",
+      "passed": true,
+      "problems": [],
+      "seconds": 7.0
+    },
+    {
+      "name": "app-terminal",
+      "passed": true,
+      "problems": [],
+      "seconds": 5.4
+    },
+    {
+      "name": "app-pointer",
+      "passed": true,
+      "problems": [],
+      "seconds": 5.3
+    },
+    {
+      "name": "app-mouse",
+      "passed": true,
+      "problems": [],
+      "seconds": 3.0
+    },
+    {
+      "name": "app-settings",
+      "passed": true,
+      "problems": [],
+      "seconds": 2.5
+    },
+    {
+      "name": "app-settings-kept",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.6
+    },
+    {
+      "name": "app-settings-damaged",
+      "passed": true,
+      "problems": [],
+      "seconds": 0.6
+    },
+    {
+      "name": "app-monitor",
+      "passed": true,
+      "problems": [],
+      "seconds": 2.5
+    },
+    {
+      "name": "app-from-disk",
+      "passed": true,
+      "problems": [],
+      "seconds": 5.1
+    },
+    {
+      "name": "app-commands",
+      "passed": true,
+      "problems": [],
+      "seconds": 4.1
+    },
+    {
+      "name": "app-impostor",
+      "passed": true,
+      "problems": [],
+      "seconds": 3.5
+    },
+    {
+      "name": "app-text-program",
+      "passed": true,
+      "problems": [],
+      "seconds": 2.2
+    },
+    {
+      "name": "app-messages",
+      "passed": true,
+      "problems": [],
+      "seconds": 6.9
+    },
+    {
+      "name": "app-flood",
+      "passed": true,
+      "problems": [],
+      "seconds": 6.8
+    },
+    {
+      "name": "app-panic",
+      "passed": true,
+      "problems": [],
+      "seconds": 2.1
+    },
+    {
+      "name": "app-no-screen",
+      "passed": true,
+      "problems": [],
+      "seconds": 1.8
+    },
+    {
+      "name": "app-selftest",
+      "passed": true,
+      "problems": [],
+      "seconds": 41.4
+    }
+  ]
+}
