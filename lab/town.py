@@ -393,8 +393,8 @@ class Neighbour(threading.Thread):
         if data or flags & FIN:
             self.owe_ack = True
         if flags & FIN:
-            if self.their_end not in (None, at + len(data)):
-                raise Wrong(f"the guest ended twice, at {self.their_end} and {at + len(data)}")
+            if self.fin_at not in (None, at + len(data)):
+                raise Wrong(f"the guest ended twice, at {self.fin_at} and {at + len(data)}")
             self.fin_at = at + len(data)
             self.pieces.setdefault(self.fin_at, b"")
         self.swallow()

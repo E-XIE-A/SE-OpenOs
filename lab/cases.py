@@ -930,10 +930,11 @@ def freeze(lab: Lab, seed: int) -> None:
     disturb(lab, seed, lambda m: m.process.send_signal(signal.SIGSTOP), lambda m: m.process.send_signal(signal.SIGCONT), "frozen")
 
 
-KINDS = {                                               # Alpha 3.5: a function with (lab, seed) and a line here is all it takes
+KINDS = {                                               # a function with (lab, seed) and a line here is all it takes
     "measure": measure, "idle": idle, "shape": shape, "refuse": refuse,
     "stress": stress, "shortage": shortage, "rights": rights, "windows": windows, "wild": wild, "desktop": desktop, "net": network, "bad-link": bad_link, "hostile": hostile, "lease": lease, "silent": silent, "program": program, "signed": signed, "audit": audit, "settings": settings,
     "io-error": io_error, "short-io": short_io, "slow-io": slow_io, "stall": stall, "vanish": vanish, "shrink": shrink, "missing": missing,
     "damage": damage, "cut-kill": cut_kill, "cut-log": cut_log, "pause": pause, "freeze": freeze,
 }
+SLOW = ("bad-link", "signed", "lease", "silent")       # they wait for clocks inside the guest, or build a kernel
 FAULTS = ("io-error", "short-io", "slow-io", "vanish", "shrink", "missing", "damage", "cut-kill", "cut-log", "pause", "freeze", "stall")

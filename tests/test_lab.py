@@ -1,14 +1,18 @@
 """Tests of the virtual laboratory itself. lab/planted.py goes further: it plants real faults in the kernel."""
 from pathlib import Path
+import hashlib
 import random
 import re
+import socket
+import struct
 import sys
+import time
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from lab import cases, content, machine, planted, report, run, user  # noqa: E402
+from lab import cases, content, machine, net, planted, report, run, town, user  # noqa: E402
 
 BOOT = 'print("LAB-SAVED: 1 7 100", flush=True)\n'
 FAKES = {                                               # what a broken machine does -> what the lab must say
@@ -49,7 +53,10 @@ def test_case_names_are_all_it_takes_to_repeat_one():
         with pytest.raises(SystemExit):
             lab.run(bad)
     names = list(run.plan("quick", 5))
-    assert len(names) == len(set(names)) and {n.split(":")[0] for n in names} == set(cases.KINDS)
+    assert len(names) == len(set(names)) and set(cases.KINDS) - {n.split(":")[0] for n in names} < set(cases.SLOW)
+    assert {n.split(":")[0] for seed in range(5, 5 + len(cases.SLOW)) for n in run.plan("quick", seed)} == set(cases.KINDS)
+    long = run.plan("long", 5)
+    assert {next(long).split(":")[0] for _ in range(60)} == set(cases.KINDS)
 
 
 def test_shapes_cover_every_mix():
@@ -64,7 +71,7 @@ def test_shapes_cover_every_mix():
 
 
 def test_a_device_is_used_only_if_the_kernel_knows_it(monkeypatch, tmp_path):
-    """The hooks for Alpha 3.5: a line in DEVICES wakes up when its driver is there."""
+    """A line in DEVICES wakes up when its driver is there."""
     assert {d.name for d in machine.known_devices()} >= {"screen", "keyboard", "disk", "pointer"}
     monkeypatch.setattr(machine, "ROOT", tmp_path)
     assert {d.name for d in machine.known_devices()} == {"screen", "keyboard", "disk", "pointer"}
@@ -85,8 +92,190 @@ def test_patterns_match_the_guest():
     for key in (0, 0xDEADBEEF, 0x01020304):
         assert content.pattern(key, 140000) == bytes(slow(key, at) for at in range(140000))
     assert content.save_content(2, 30, 32) == b"2 30 32".ljust(32)
-    source = (ROOT / "kernel" / "user" / "lab_work.c").read_text(encoding="utf-8")
+    source = (ROOT / "kernel" / "user" / "lab_lib.h").read_text(encoding="utf-8")
     assert "(uint8_t)((key >> (at & 3) * 8) + at * 31 + (at >> 9) * 7)" in source
+
+
+def audit_files(records: int, first: int = 1, before: bytes = bytes(32)) -> tuple[bytes, bytes, bytes]:
+    """(log, head, last hash) as the kernel writes them (kernel/perm_audit.c)."""
+    log, last = b"SEAUDIT1" + struct.pack("<Q32s80x", first, before), before
+    for number in range(first, first + records):
+        record = struct.pack("<QQIIQ64s", number, number * 3, 2, 0, 9, b"lab: no permission: network")
+        last = hashlib.sha256(b"SEOS audit v1" + last + record).digest()
+        log += record + last
+    return log, b"SEAUDITH" + struct.pack("<QQ32s72x", first + records - 1, first, last), last
+
+
+def with_audit(**files) -> content.sefs.Image:
+    image = content.sefs.Image.create(1 << 20)
+    image.mkdir("/audit")
+    for name, data in files.items():
+        image.write(f"/audit/{name}", data)
+    return image
+
+
+def test_a_changed_audit_log_is_found():
+    log, head, last = audit_files(20)
+    assert content.audit(with_audit(log=log, head=head)) == ([], [(n, 2, 9, "lab: no permission: network") for n in range(1, 21)])
+    for name, data in (("log", log), ("head", head)):
+        # Bytes 16 to 23 of the head say how old the oldest record may be, so a larger number is no contradiction.
+        for at in [*range(48), *range(128, len(data), 11)] if name == "log" else [*range(16), *range(24, 56)]:
+            bad = bytearray(data)
+            bad[at] ^= 1
+            assert content.audit(with_audit(**{"log": log, "head": head, name: bytes(bad)}))[0], (name, at)
+    more, newer, _ = audit_files(5, 21, last)
+    whole = struct.pack("<8sQQ32s72x", b"SEAUDITH", 25, 1, struct.unpack_from("<32s", newer, 24)[0])
+    assert content.audit(with_audit(old=log, log=more, head=whole))[0] == []
+    assert content.audit(with_audit(log=more, head=whole))[0]                       # the older file was removed
+    assert content.audit(with_audit(old=log, head=whole))[0]                        # the newer one
+    assert content.audit(with_audit(old=log, log=more, head=head))[0] == []         # a power cut: the log is ahead of its head
+    assert content.audit(with_audit(log=log))[0] and content.audit(with_audit())[0] == []
+    assert content.audit(with_audit(log=log, head=head, **{"bad.log": b""}))[0]
+    seen = {}
+    for seed in range(300):
+        image = with_audit(old=log, log=more, head=whole)
+        what = content.tamper(image, content.audit_files(image), random.Random(seed)).split(":")[0]
+        assert image.check()[0] == []
+        seen.setdefault(what, set()).add(bool(content.audit(image)[0]))
+    assert len(seen) == 11 and seen["forged"] == seen["nothing"] == seen["older"] == {False}
+    assert seen["noise"] == seen["removed"] == {True} and all(True in found for what, found in seen.items() if what not in ("forged", "nothing", "older"))
+
+
+def test_signed_programs_are_right_and_forged_ones_are_not():
+    rng, key, stranger = random.Random(4), bytes(range(32)), bytes(32)
+    good = (ROOT / "kernel" / "bin" / "calc").read_bytes()
+    made = [content.signed_program(rng, key, good) for _ in range(12)]
+    public = content.sign.public_key(key)
+    for name, data, _ in made:
+        assert len(name) <= 31 and content.sign.verify(data, public)
+        files, kib, one, bits, count, *pairs = map(int, name[3:].split("-"))
+        assert one == 1 and len(pairs) == 2 * count and struct.unpack_from("<IIII", data, len(data) - 488) == (bits, count, files, kib)
+    must = set()
+    for i in range(120):
+        kind, data = content.forged_program(rng, made[i % 12][1], made[(i + 5) % 12][1], stranger)
+        must.add(kind)
+        if data != made[i % 12][1]:
+            assert kind == "un" or not content.sign.verify(data, public)
+    assert must == {"no", "un"}
+
+
+def test_both_ends_of_the_network_speak_the_same_language():
+    """One partner calls the other, without a guest in between. Whatever is asked for, no byte is wrong."""
+    one, two = net.Partner(1), net.Partner(2)
+    try:
+        ended = [one.visit(two.port, 20000) for _ in range(25)]
+        assert ended.count(True) >= 12 and one.count["whole"] == ended.count(True)
+        assert one.wrong == [] and two.wrong == [] and two.count["calls"] == 25
+        with socket.create_connection(("127.0.0.1", two.port)) as liar:         # wrong data is never overlooked
+            liar.sendall(net.HEAD.pack(net.MAGIC, 0, 77, 100, 10) + bytes(100))
+            time.sleep(0.3)
+        assert len(two.wrong) == 1 and "wrong data at byte 0 of 100" in two.wrong[0]
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.settimeout(5)
+            s.sendto(b"\x00\x01\xff", ("127.0.0.1", two.port))
+            assert s.recv(100) == b"\xff\xfe\x00"
+    finally:
+        one.close()
+        two.close()
+    source = (ROOT / "kernel" / "user" / "lab_net.c").read_text(encoding="utf-8")
+    assert "enum { FINISH = 1, SLOW = 2, MUTE = 4, BREAK = 8, EARLY = 16 };" in source and "MAGIC 0x3142414cu" in source
+
+
+def test_a_bad_cable_does_what_it_says():
+    frame = b"\x02" * 12 + b"\x08\x00" + bytes(9) + b"\x06" + bytes(100)
+    arp = b"\x02" * 12 + b"\x08\x06" + bytes(50)
+    for rates, dark, expected in (((0, 0, 0, 0), (), "passed"), ((1, 0, 0, 0), (), "lost"), ((0, 1, 0, 0), (), "repeated"), ((0, 0, 1, 0), (), "late"),
+                                  ((0, 0, 0, 1), (), "damaged"), ((0, 0, 0, 0), ((0, 99),), "lost")):
+        cable = net.Cable(3, rates, dark)
+        guest = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        far = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            guest.bind(cable.ends[0][1])
+            far.bind(cable.ends[1][1])
+            far.settimeout(0.5)
+            got = []
+            for data in (frame, arp):
+                guest.sendto(data, cable.ends[0][0].getsockname())
+            try:
+                while True:
+                    got.append(far.recv(2000))
+            except TimeoutError:
+                pass
+            assert cable.count[expected] == (1 if expected == "damaged" else 2)
+            if expected == "damaged":
+                assert arp in got and frame not in got and sum(bin(a ^ b).count("1") for a, b in zip(frame, next(g for g in got if g != arp))) == 1
+            else:
+                assert sorted(got) == sorted([frame, arp] * {"lost": 0, "repeated": 2}.get(expected, 1))
+        finally:
+            cable.close()
+            guest.close()
+            far.close()
+
+
+class Street:
+    """Stands in for the town: whatever a neighbour sends is kept here."""
+
+    def __init__(self):
+        self.guest, self.vanish, self.people, self.sent, self.count = town.FIRST, 0.0, {}, [], {}
+
+    def dice(self):
+        return random.Random(1)
+
+    def ip(self, src, protocol, body, dst=None):
+        self.sent.append(body)
+
+
+def test_neighbours_hold_the_guest_to_the_rules():
+    """A guest that breaks a rule of TCP is caught by the first segment that does so."""
+    def called(**changes):
+        """A call from the guest that has just begun: (neighbour, a function that lets the guest send something)."""
+        street = Street()
+        n = town.Neighbour(street, town.ROUTER, 7000, 50000, b"")
+        n.inbox.get()
+        n.loss, n.iss, n.mss, n.buffer, n.edge, n.generous = 0, 4000, 1000, 5000, 5000, False
+        for name, value in changes.items():
+            setattr(n, name, value)
+
+        def say(at, ack, flags, data=b"", window=16384):
+            n.take(town.tcp(50000, 7000, 9001 + at, 4001 + ack, flags, data, window))
+        n.take(town.tcp(50000, 7000, 9000, 0, town.SYN, window=16384, options=b"\x02\x04\x05\xb4"))
+        assert struct.unpack_from(">IIBB", street.sent[-1], 4)[3] == town.SYN | town.ACK and n.their_mss == 1460
+        return n, say
+    head = net.HEAD.pack(net.MAGIC, net.FINISH, 5, 3000, 2000)
+    data = head + content.pattern(5, 3000)
+    n, say = called()
+    say(100, 0, town.ACK, data[100:1000])                                       # out of order, overlapping, twice: all fine
+    say(0, 0, town.ACK, data[:300])
+    say(0, 0, town.ACK, data[:300])
+    for at in range(1000, len(data), 1000):
+        say(at, 0, town.ACK | (town.FIN if at + 1000 >= len(data) else 0), data[at:at + 1000])
+    assert n.got == len(data) == n.their_end and n.end == len(n.out) == 2008 and bytes(n.out[:2000]) == content.pattern(6, 2000)
+    A = town.ACK
+    for reason, segments in {
+        "wrong data": [(0, 0, A, data[:500]), (500, 0, A, b"?" * 10)],
+        "confirmed 1 bytes, but only 0 were sent": [(0, 1, A)],
+        "took back room": [(0, 0, A, b"", 9000), (0, 0, A, b"", 8999)],
+        "bytes in one segment": [(0, 0, A, data[:1001])],
+        "but only 5000 was allowed": [(4999, 0, A, b"ab")],
+        "without ACK": [(0, 0, 0, data[:5])],
+        "ended twice": [(24, 0, A | town.FIN, data[24:30]), (24, 0, A | town.FIN, data[24:40])],
+        "asked for nonsense": [(0, 0, A, bytes(24))],
+    }.items():
+        n, say = called()
+        with pytest.raises(net.Wrong, match=reason):
+            for segment in segments:
+                say(*segment)
+    n, say = called()
+    n.out, n.said = bytearray(100), 100
+    say(0, 60, A)
+    with pytest.raises(net.Wrong, match="took back a confirmation"):
+        say(0, 59, A)
+    n, say = called()                                   # a reset counts only at the exact place; anywhere else we ask first
+    before = len(n.town.sent)
+    say(7, 0, town.RST | A)
+    assert not n.reset and len(n.town.sent) == before + 1
+    say(0, 0, town.RST | A)
+    assert n.reset
 
 
 def test_damaged_and_missing_files_are_found():
@@ -115,7 +304,7 @@ def test_damaged_and_missing_files_are_found():
 def test_odd_files_are_odd_and_repeatable():
     made = [content.damaged_program(random.Random(seed)) for seed in range(300)]
     assert made == [content.damaged_program(random.Random(seed)) for seed in range(300)]
-    good = {p.read_bytes() for p in content.programs()}
+    good = set(content.programs().values())
     assert len({kind for kind, _ in made}) == 9 and sum(data in good for _, data in made) < 15
     noise = [content.noisy_settings(random.Random(seed)) for seed in range(200)]
     assert len({kind for kind, _ in noise}) == 7 and any(data is None for _, data in noise)
@@ -166,7 +355,7 @@ def test_planted_faults_still_fit_the_source():
         assert old != new and tries and re.compile(reason)
         kinds |= {t.split(":")[0] for t in tries}
     assert kinds <= set(cases.KINDS)
-    assert {n.split(":")[0] for n in names} >= {"leak", "hang", "crash", "corrupted disk", "slow", "window", "devices", "program", "settings"}
+    assert {n.split(":")[0] for n in names} >= {"leak", "hang", "crash", "corrupted disk", "slow", "window", "devices", "program", "settings", "rights", "signed", "audit", "network"}
 
 
 def test_power_cuts_keep_flushed_writes_only():
@@ -228,7 +417,8 @@ def test_faults_recovery_and_a_user_in_qemu(tmp_path):
     if not qemu:
         pytest.skip("QEMU is not installed")
     lab = cases.Lab(qemu, ROOT / "kernel" / "kernel.elf", tmp_path)
-    for name, starts in (("missing:1", 2), ("io-error:1", 2), ("cut-log:1:8", 3), ("program:1:12", 1), ("windows:1:40", 1), ("desktop:1:4", 1)):
+    for name, starts in (("missing:1", 2), ("io-error:1", 2), ("cut-log:1:8", 3), ("program:1:12", 1), ("windows:1:40", 1), ("desktop:1:4", 1),
+                         ("net:1:40", 1), ("rights:1:40", 1), ("audit:1:2", 3), ("hostile:1:4", 1)):
         result = lab.run(name)
         assert result.passed, (name, result.problems)
         assert result.boots >= starts and result.images >= 1

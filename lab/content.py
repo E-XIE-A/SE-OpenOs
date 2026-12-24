@@ -218,8 +218,9 @@ def forged_program(rng: random.Random, one: bytes, two: bytes, stranger: bytes) 
     elif kind == 2:                                 # everything is allowed, says the footer
         struct.pack_into("<I", data, len(data) - size + 24, 255)
         struct.pack_into("<II", data, len(data) - size + 32, 24, 0xFFFFFFFF)
-    elif kind == 3:                                 # the promise of another program
+    elif kind == 3:                                 # the promise of another program: both began as the same one, so make a difference
         data[-size:] = two[-size:]
+        data[rng.randrange(len(data) - size)] ^= 1 << rng.randrange(8)
     elif kind == 4:                                 # only its signature
         data[-64:] = two[-64:]
     elif kind == 5:                                 # signed by somebody else
