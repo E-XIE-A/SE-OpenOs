@@ -68,20 +68,20 @@ def put_save(image: sefs.Image, seed: int, version: int) -> tuple[int, int, int]
 
 @contextmanager
 def _of_build(source: Path):
-    """The kernel runs only the programs of its own build, so another kernel needs other files in /bin and /apps."""
-    was = disks.FOLDERS
-    disks.FOLDERS = {"/bin": source / "bin", "/apps": source / "apps"}
+    """The kernel runs only the programs of its own build, so another kernel needs other files in /bin, /apps and /addons."""
+    was = disks.FOLDERS, disks.ADDONS
+    disks.FOLDERS, disks.ADDONS = {"/bin": source / "bin", "/apps": source / "apps"}, source / "addons"
     try:
         yield
     except disks.NotBuilt as error:
         raise SystemExit(str(error)) from error
     finally:
-        disks.FOLDERS = was
+        disks.FOLDERS, disks.ADDONS = was
 
 
 def programs(source: Path = KERNEL) -> dict[str, bytes]:
-    with _of_build(source):
-        return disks.programs()
+    with _of_build(source):                                 # without the descriptions of the add-ons
+        return {name: data for name, data in disks.programs().items() if not name.endswith("/about")}
 
 
 def new_disk(size_mb: int, seed: int, saves: int, files=(), source: Path = KERNEL) -> tuple[sefs.Image, dict]:
