@@ -41,25 +41,27 @@ static int64_t erase(const char *name) {    /* its files, then its folder */
     }
     return rc ? rc : sys_remove(folder);
 }
-static void show_one(const char *name, bool on) {       /* a strange or endless description must not hide the others */
+static int64_t show_one(const char *name, bool on) {    /* a strange or endless description must not hide the others */
     char path[PATH_MAX], about[160];
-    int64_t handle = tool_addon_file(path, name, "about") ? sys_open(path, OPEN_READ) : E_LIMIT, n = 0;
+    int64_t handle = tool_addon_file(path, name, "about") ? sys_open(path, OPEN_READ) : E_LIMIT, n = handle;
     if (handle >= 0) { n = sys_read(handle, about, sizeof about); sys_close(handle); }
     int length = 0;
     while (length < n && about[length] && about[length] != '\n') length++;
     tool_printf("%-4s %-16s %.*s\n", on ? "on" : "off", name, length, about);
+    return n < 0 && n != E_NOENT && n != E_INVAL ? n : 0;   /* no description, or not a file, is no error */
 }
 static int64_t show(void) {
     struct dirent d;
     char *list;
     bool any = false;
-    int64_t rc = tool_addon_list(&list), found;
+    int64_t rc = tool_addon_list(&list), found, one, bad = 0;
     for (uint64_t i = 0; !rc && (rc = sys_list(TOOL_ADDONS, i, &d)) == 1; i++) {
-        rc = d.type == FILE_DIRECTORY && !(found = find(d.name)) ? (any = true, show_one(d.name, tool_addon_in(list, d.name)), 0)
+        rc = d.type == FILE_DIRECTORY && !(found = find(d.name)) ? (any = true, one = show_one(d.name, tool_addon_in(list, d.name)), bad = bad ? bad : one, 0)
            : d.type == FILE_DIRECTORY && found != E_NOENT ? found : 0;
     }
     tool_free(list);
     if (rc == E_NOENT) rc = 0;
+    if (!rc) rc = bad;
     if (!rc && !any) tool_printf("There are no add-ons on this disk.\n");
     return rc;
 }

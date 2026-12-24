@@ -106,11 +106,13 @@ def engineering(root: Path, version: str) -> list[str]:
     except (manifest.ManifestError, OSError) as error:
         problems.append(f"{manifest.NAME}: {error}")
     problems += [f"{path.relative_to(root)}: holds a private key" for path in root.rglob("*") if path.is_file() and PRIVATE_KEY.search(path.read_bytes())]
-    labels.ROOT = root                      # our own check reads its files; nothing from the ZIP is started
+    ours, labels.ROOT = labels.ROOT, root   # our own check reads its files; nothing from the ZIP is started
     try:
         wrong = labels.problems()
     except (OSError, ValueError) as error:
         wrong = [str(error)]
+    finally:
+        labels.ROOT = ours
     return problems + (["the version labels do not agree: " + "; ".join(wrong)] if wrong else [])
 
 

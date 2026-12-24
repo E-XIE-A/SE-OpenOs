@@ -385,7 +385,7 @@ M+=[("review35: send queue used with interrupts on","net_dev.c","    bool good =
 M+=[
 ("review40: a script from somebody else's /addons runs",'user/sh.c','tool_starts(path, "/bin/") || tool_starts(path, TOOL_ADDONS "/")','tool_starts(path, "/bin/")','app-addons-script'),
 ("review40: a script from somebody else's /bin runs",'user/sh.c','tool_starts(path, "/bin/") || tool_starts(path, TOOL_ADDONS "/")','tool_starts(path, TOOL_ADDONS "/")','tools-addons-hostile'),
-("review40: a strange description hides the other add-ons",'user/bin/addons.c','    int length = 0;\n','    if (handle < 0) return;\n    int length = 0;\n','tools-addons-hostile'),
+("review40: a strange description hides the other add-ons",'user/bin/addons.c','    int length = 0;\n','    if (handle < 0) return 0;\n    int length = 0;\n','tools-addons-hostile'),
 ]
 if len(sys.argv)>1: M=[m for m in M if any(w in m[0]+' '+m[1] for w in sys.argv[1:])]     # optional: only names or files containing these
 if not M: raise SystemExit('no planted bug has a name or file like that')
