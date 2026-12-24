@@ -3,6 +3,7 @@
 The guest checks its own files, but a broken guest could agree with itself. This is the second opinion.
 """
 from __future__ import annotations
+import hashlib
 import random
 import struct
 import sys
@@ -177,12 +178,49 @@ def interrupted(before: sefs.Image, after: sefs.Image) -> bytearray:
     return data
 
 
+RECORD = struct.Struct("<QQIIQ64s32s")                # kernel/perm.h: number, ticks, event, 0, pid, text, hash
+DENIED, SIGNATURE, STARTED, LIMIT, LEFT_OUT = 2, 3, 4, 8, 9     # some of the events
+
+
+def audit(image: sefs.Image) -> tuple[list[str], list[tuple]]:
+    """(problems, records) of the audit log on the disk, judged without anything from the kernel. After a power cut
+    the log may be ahead of its head, but never behind it. No program can write there, whatever it is allowed."""
+    there = {name for name, _, _ in image.listing("/audit")} if any(name == "audit" for name, _, _ in image.listing("/")) else set()
+    problems = [f"/audit/{name}: the kernel found its own log damaged" for name in sorted(there) if name.startswith("bad.")]
+    head = image.read("/audit/head") if "head" in there else None
+    files = [image.read(f"/audit/{name}") for name in ("old", "log") if name in there]
+    if head is None:
+        return problems + ["the audit log has no head"] * bool(files), []
+    magic, promised, oldest, promised_hash = struct.unpack_from("<8sQQ32s", head)
+    if magic != b"SEAUDITH" or len(head) != 128:
+        return [*problems, "the head of the audit log is damaged"], []
+    records, number, last, start, passed = [], None, bytes(32), None, not files and not promised
+    for data in files:
+        magic, first, before = struct.unpack_from("<8sQ32s", data)
+        if magic != b"SEAUDIT1" or len(data) % 128 or (number is not None and (first != number + 1 or before != last)):
+            return [*problems, "a file of the audit log is damaged"], records
+        start, number, last = start or first, first - 1, before
+        passed = passed or (number, last) == (promised, promised_hash)
+        for at in range(128, len(data), 128):
+            record = RECORD.unpack_from(data, at)
+            last = hashlib.sha256(b"SEOS audit v1" + last + data[at:at + 96]).digest()
+            number += 1
+            if record[0] != number or record[6] != last:
+                return [*problems, f"the audit log is damaged at record {number}"], records
+            records.append((number, record[2], record[4], record[5].rstrip(b"\0").decode("ascii", "replace")))
+            passed = passed or (number, last) == (promised, promised_hash)
+    if not passed or (start or 0) > max(oldest, 1):
+        problems.append(f"the audit log ends at record {number} and begins at {start}, but {oldest} to {promised} were promised")
+    return problems, records
+
+
 def examine(data, touched: bool = False, source: Path = KERNEL) -> tuple[list[str], list[str], dict]:
     """(problems, notes, {slot: (version, size)}) of an image as the next start would find it.
-    touched: a user was free to change any file, so only the filesystem itself is judged."""
+    touched: a user was free to change any file, so only the filesystem itself and the audit log are judged."""
     try:
         image = sefs.Image(bytearray(data))
         problems, notes = image.check()
+        problems = problems or audit(image)[0]
         if problems or touched:
             return [f"disk: {p}" for p in problems], notes, {}
         names = {name for name, _, _ in image.listing("/")}

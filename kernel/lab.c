@@ -12,6 +12,8 @@
  * To add something: one line in actions[] for a new kind of load, one line in books[] for a new thing
  * that must come back to where it started. */
 #include "lab.h"
+#include "net.h"
+#include "perm.h"
 
 #define EPOCH 40
 static int failures;
@@ -291,10 +293,15 @@ static void act(void) {
 }
 
 /* ---- the books: what must be back where it started when everything has ended ---- */
+/* The audit log (perm_audit.c) writes to the disk by itself all the time, so what it uses counts as free. */
 static struct fs_usage usage(void) {
     struct fs_usage u;
+    struct file_stat s;
+    struct dirent d;
     storage_lock(true);
     fs_usage(&u);
+    if (!fs_stat("/audit", &s)) { u.free_inodes++; u.free_blocks++; }
+    for (uint64_t i = 0; fs_list("/audit", i, &d) == 1; i++) { u.free_inodes++; u.free_blocks += (d.size + SEFS_BLOCK - 1) / SEFS_BLOCK; }
     storage_unlock();
     return u;
 }
@@ -311,11 +318,24 @@ static long windows(void) { return app_open_count; }
 static long window_pages(void) { return (long)app_pages; }
 static long disk_blocks(void) { return (long)usage().free_blocks; }
 static long file_slots(void) { return (long)usage().free_inodes; }
+static long sockets(void) {                 /* that a program holds: connections, listeners and UDP */
+    struct net_entry e;
+    long n = 0;
+    for (uint64_t i = 0; i < NET_LISTENERS + NET_TCP_TABLE + NET_UDP_SOCKETS; i++) n += net_entry_at(i, &e) && e.handles;
+    return n;
+}
+static long connection_memory(void) {       /* pages; they still belong to a connection for a while after its program has gone */
+    long n = 0;
+    uint64_t flags = irq_save();
+    for (int i = 0; i < NET_TCP_TABLE; i++) n += net_conns[i].used && (net_conns[i].tx || net_conns[i].rx);
+    irq_restore(flags);
+    return n;
+}
 static const struct { const char *what; long (*now)(void); bool on_disk; } books[] = {
-    { "programs left over", processes, false }, { "memory pages lost", free_pages, false }, { "threads left over", threads, false },
+    { "programs left over", processes, false }, { "connections left open", sockets, false }, { "connections that never let go of their memory", connection_memory, false },
+    { "memory pages lost", free_pages, false }, { "threads left over", threads, false },
     { "files left open", open_files, false }, { "windows left over", windows, false }, { "memory of windows lost", window_pages, false },
     { "disk blocks lost", disk_blocks, true }, { "file slots lost", file_slots, true },
-    /* Alpha 3.5: sockets and network buffers, one line each. */
 };
 #define BOOKS (sizeof books / sizeof *books)
 static long before[BOOKS];
@@ -370,6 +390,14 @@ static void stop_what_is_left(void) {
     }
     expect(false, "a program without its window does not end", proc_count());
 }
+/* The log of the security events has been written to all the time, whatever else went wrong. */
+static void audit_log(void) {
+    uint64_t records, bad;
+    perm_audit_flush();
+    enum perm_audit_state state = perm_audit_verify_disk(&records, &bad);
+    expect(perm_audit_verify_memory(), "the audit log in memory is broken", 0);
+    expect(state == AUDIT_OK || state == AUDIT_NO_FILES || !storage_ready(), "the audit log on the disk is broken: state", state);
+}
 /* Stop everything and count what is left. */
 static void close_books(void) {
     if (screen_active() && mode >= WINDOWS) lab_user_close_all();
@@ -380,6 +408,10 @@ static void close_books(void) {
     }
     if (mode >= WINDOWS) stop_what_is_left();
     for (int i = 0; i < 1000 && proc_count(); i++) thread_sleep(1);         /* orphans finish by themselves */
+    for (int i = 0; i < 700 && connection_memory(); i++) {                  /* the last data has a minute to arrive (LEAVING_MS) */
+        thread_sleep(TICK_HZ / 10);
+        if (i % 100 == 99) kprintf("LAB-WAIT: %ld connections are still finishing\n", connection_memory());
+    }
     bool alive = disk && storage_ready();
     if (alive) {
         int status = run("lab_work", "sweep");
@@ -398,6 +430,7 @@ static void close_books(void) {
         long now = books[i].now();
         if (!books[i].on_disk || (alive && !anything_goes())) expect(now == before[i], books[i].what, now - before[i]);
     }
+    audit_log();
     if (screen_active()) lab_user_picture();
     if (alive) folders(true);
     count.epochs++;

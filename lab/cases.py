@@ -98,8 +98,11 @@ class Lab:
             return m.finish(seconds)
 
 
-def need(text: str, *patterns: str) -> None:
-    if bad := re.search(BROKEN, text):
+AUDIT_TROUBLE = r"\[!!\] audit log.*|audit: the log cannot be written.*"       # only a disk that fails is an excuse
+
+
+def need(text: str, *patterns: str, audit: bool = True) -> None:
+    if bad := re.search(BROKEN + ("|" + AUDIT_TROUBLE if audit else ""), text):
         raise Trouble(bad[0])
     for p in patterns:
         if not re.search(p, text):
@@ -456,7 +459,7 @@ def with_faulty_disk(lab: Lab, seed: int, plan, count: int = 14, expect_all: boo
     with faulty.FaultDisk(data, plan) as disk:
         text = lab.guest(f"test=lab-windows-{seed}-80" if windows else f"test=lab-save-{seed}-{count}", 400,
                          disk=disk.address, ram=rng.choice((64, 128)), devices=DESKTOP if windows else ())
-        need(text, "LAB-RESULT: PASS")
+        need(text, "LAB-RESULT: PASS", audit=expect_all)
         saved = len(re.findall("LAB-SAVED", text))
         if expect_all and (saved != count or not disk.faults):
             raise Trouble(f"{saved} of {count} saves worked; faults: {disk.faults}")
