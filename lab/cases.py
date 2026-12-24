@@ -384,7 +384,7 @@ def with_partner(lab: Lab, seed: int, steps: int, cable: net.Cable | None, secon
     mode = "badnet" if cable else "net"
     crowd = []
     try:
-        text = lab.guest(f"test=lab-{mode}-{seed}-{steps}-{partner.port}", seconds, lambda _m: crowd.append(net.Visitors(partner, ports, rng.randrange(1, 5))),
+        text = lab.guest(f"test=lab-{mode}-{seed}-{steps}-{partner.port}", seconds, lambda _m: crowd.append(net.Visitors(partner, ports, rng.choice((1, 3, 6, 12)))),
                          disk=path, ram=rng.choice((64, 128, 256)), cpus=rng.choice((1, 2)), net=options)
     finally:
         for c in crowd:

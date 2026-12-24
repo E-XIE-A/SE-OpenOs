@@ -1,8 +1,8 @@
 # The virtual laboratory
 
-The laboratory starts SE OpenOS on many virtual computers, one after the other. It keeps each one busy, and on purpose it breaks things: the disk reports errors, the power goes off, memory runs out, somebody clicks everywhere. After each test it checks that the system still works, that saved files are still there, and that nothing was left behind.
+The laboratory starts SE OpenOS on many virtual computers, one after the other. It keeps each one busy, and on purpose it breaks things: the disk reports errors, the power goes off, memory runs out, packets get lost, somebody clicks everywhere, somebody changes files behind the system's back. After each test it checks that the system still works, that saved files are still there, and that nothing was left behind.
 
-Everything happens inside QEMU on your PC. It never touches a phone, and it does not use the internet.
+Everything happens inside QEMU on your PC. It never touches a phone, and it does not use the internet: the other end of every connection is the laboratory itself, on your PC.
 
 ## Start it on Windows 11
 
@@ -41,20 +41,30 @@ A test makes the same choices every time, but your PC does not run at exactly th
 
 | Name | What happens |
 | --- | --- |
-| `shape` | Starts on a computer with 64 MB to 4 GB of memory, 1 to 8 processors, eight kinds of processor, and any mix of screen, keyboard, disk and pointer. Then types a few commands, or runs all self-tests |
+| `shape` | Starts on a computer with 64 MB to 4 GB of memory, 1 to 8 processors, eight kinds of processor, and any mix of screen, keyboard, disk, pointer, network card and a source of random numbers. Then types a few commands, or runs all self-tests |
 | `refuse` | A processor that cannot run the system: one clear message, nothing else |
 | `measure`, `idle` | The numbers in the report, and that a computer with nothing to do needs almost no power |
 | `stress`, `shortage` | Programs start, end, talk to each other and write files, while memory and the list of programs fill up |
 | `windows`, `wild` | A very fast user opens, moves, resizes and closes windows, also with programs from the disk. In `wild` this user may also delete files and stop programs |
 | `desktop` | The same through the virtual keyboard and pointer, from outside |
-| `program` | Program files that are damaged, cut short or made up |
+| `net` | A good network: programs talk to each other, to your PC and to visitors who call, and check every byte. Every connection must come to its proper end |
+| `bad-link` | A network that loses, repeats, mixes up and damages packets, and sometimes lets nothing through. Connections may break, but nobody may ever read a wrong byte |
+| `hostile` | Neighbours with awkward but correct manners check every packet from the system against the rules, while strangers send noise, false calls and forged packets |
+| `silent` | Neighbours are switched off in the middle of a conversation |
+| `lease` | The system loses its network address, and gets it or another one back |
+| `rights` | Programs with random permissions try what they may do and what they may not. Every refusal must be in the audit log |
+| `program` | Program files that are damaged, cut short or made up. None may start by itself |
+| `signed` | Programs with right signatures get exactly what they were signed for. Programs with forged ones never start. Needs the tools that build the kernel |
+| `audit` | While the computer is off, somebody changes the audit log. The next start must notice it and keep the evidence |
 | `settings` | The settings file is full of noise |
 | `io-error`, `short-io`, `slow-io`, `stall`, `vanish` | The disk reports errors, stores only a part, answers late or not at all, or is unplugged |
 | `shrink`, `missing`, `damage` | The disk is cut short, not there, or damaged |
 | `cut-kill`, `cut-log` | The power goes off. `cut-log` tries many moments, and loses whatever the disk had not stored for good |
 | `pause`, `freeze` | The computer stands still for a moment, so that everything comes late |
 
-After each kind of trouble the system must start again. Every file that it had confirmed as saved must be there, complete. Two programs check this independently: one inside the system and one on your PC. At the end of each round the numbers of memory pages, programs, open files and windows must be the same as at the beginning.
+After each kind of trouble the system must start again. Every file that it had confirmed as saved must be there, complete. Two programs check this independently: one inside the system and one on your PC. At the end of each round the numbers of memory pages, programs, open files, connections and windows must be the same as at the beginning, and the audit log must be whole.
+
+The network tests make the same choices for the same number too, but packets never travel at exactly the same moment twice. If one of these tests fails, repeat it a few times.
 
 ## More
 
@@ -66,25 +76,22 @@ python lab/run.py quick --compare lab-results/NAME/results.json
 python lab/planted.py                    does the laboratory notice when something is wrong?
 ```
 
-The last one plants more than thirty faults in a copy of the system, one at a time, and checks that the laboratory finds each of them. It needs the tools that build the kernel (Linux or WSL). On GitHub, the workflow "Virtual laboratory" runs `quick` for every change and `long` every night.
+The last one plants about sixty faults in a copy of the system, one at a time, and checks that the laboratory finds each of them. It needs the tools that build the kernel (Linux or WSL). On GitHub, the workflow "Virtual laboratory" runs `quick` for every change. You can also start it there by hand, with `long`, `matrix` or `planted`.
 
 ## What it cannot tell you
 
 - QEMU is not an iPhone. These tests say nothing about real hardware.
 - Tests with random numbers find faults, but they never prove that there are none.
-- On Windows, `freeze` and the power measurement in `idle` are skipped, because Windows has no simple way to do them.
+- On Windows, `freeze`, `signed` and the power measurement in `idle` are skipped, because Windows has no simple way to do them.
+- The permissions are compared with a second program that was written from the same rules. If a rule itself is not wise, both agree.
+- Somebody who can change the whole disk can also write a new audit log that is right in itself. `audit` does not count that as a mistake of the system.
 
 ## For developers: adding something
 
-- **A device**: one line in `DEVICES` in `lab/machine.py`. Lines for a network card and a source of random numbers (Alpha 3.5) are already there. They wake up when `kernel/net_dev.c` and `kernel/perm_random.c` exist.
-- **Something that must come back to where it started**, such as sockets: one line in `books[]` in `kernel/lab.c`.
-- **A new kind of load**: a function and one line in `actions[]` in `kernel/lab.c`.
+- **A device**: one line in `DEVICES` in `lab/machine.py`.
+- **Something that must come back to where it started**: one line in `books[]` in `kernel/lab.c`.
+- **A new kind of load**: a function and one line in `actions[]` in `kernel/lab.c`. The programs are `lab_work` (memory, pipes, files), `lab_net` (connections) and `lab_rights` (permissions) in `kernel/user/`.
+- **A new system call or permission**: one line in the list of calls in `kernel/user/lab_rights.c`, with the rule as you understand it. Do not copy it from `perm.c`.
+- **A habit of a network partner**: `Neighbour` in `lab/town.py`. Something that a cable does to packets: `Cable` in `lab/net.py`.
 - **A new kind of test**: a function with `(lab, seed)` and one line in `KINDS` in `lab/cases.py`. Faults go into `FAULTS` too.
 - **Proof that it is noticed**: one line in `FAULTS` in `lab/planted.py`.
-
-When Alpha 3.5 is merged, four things are left to do:
-
-1. Give `lab_work` a line in `kernel/perm_programs.h` (console, start programs, read and write files everywhere). Without it the program may only print.
-2. Call `perm_audit_pause(true)` before the books are opened in `kernel/lab.c`. The audit log writes to the disk by itself, and the count of free disk blocks would never match.
-3. Add the open connections and network buffers to `books[]`.
-4. Add kinds for lost, repeated and damaged packets, and for an audit log that was changed or cut short.

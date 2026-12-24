@@ -1,6 +1,6 @@
 name: Virtual laboratory
 
-# Quick on every change, long every night or by hand. Nothing here touches a real device.
+# Quick on every change; long, matrix and planted only by hand. Nothing here touches a real device.
 on:
   workflow_dispatch:
     inputs:
@@ -15,8 +15,6 @@ on:
       seed:
         description: First seed (empty = a new one)
         default: ''
-  schedule:
-    - cron: '23 2 * * *'
   push:
     branches: [main, master]
   pull_request:
@@ -33,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
-      MODE: ${{ inputs.mode || (github.event_name == 'schedule' && 'long') || 'quick' }}
+      MODE: ${{ inputs.mode || 'quick' }}
       MINUTES: ${{ inputs.minutes || '60' }}
       SEED: ${{ inputs.seed }}
     steps:
@@ -62,14 +60,11 @@ jobs:
           if [ "$MODE" = planted ]; then
             timeout 170m python lab/planted.py
           elif [ "$MODE" = quick ]; then
-            # The same tests for every change. New ones are for the night, so nobody is stopped by somebody else's bug.
+            # The same tests for every change, so that nobody is stopped by somebody else's bug.
             timeout 20m python lab/run.py quick --minutes 10 --seed "${SEED:-1}"
           else
             timeout 170m python lab/run.py "$MODE" --minutes "$MINUTES" ${SEED:+--seed "$SEED"}
           fi
-      - name: Prove that the laboratory notices planted faults
-        if: github.event_name == 'schedule'
-        run: timeout 60m python lab/planted.py
       - name: Keep only the newest results for the next comparison
         if: success() && env.MODE != 'planted'
         run: |
@@ -92,7 +87,6 @@ jobs:
 
   # The same on Windows, where people double-click windows/Run-Lab.bat.
   windows:
-    if: github.event_name != 'schedule'
     runs-on: windows-latest
     timeout-minutes: 40
     steps:

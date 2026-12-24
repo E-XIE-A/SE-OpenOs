@@ -319,11 +319,12 @@ def test_few_programs_hold_the_network_and_files_or_the_system():
 
     def holding(*words):
         return {name for name, holds, *_ in lines if set(words) & set(re.findall(r"\w+", holds))}
-    everything = {"launcher", "files", "terminal", "sh", "apptest", "probe", "permtest"}
+    # lab_rights tries every permission for the virtual laboratory; kernel/lab.c starts it with random ones.
+    everything = {"launcher", "files", "terminal", "sh", "apptest", "probe", "permtest", "lab_rights"}
     assert holding("PERM_ALL", "HAND_ON") == everything
     assert holding("NETWORK", "PERM_NETWORK") & holding("R", "W", "PERM_FILES", "PERM_FILES_READ") == {"serve"}
     assert [line[2:] for line in lines if line[0] == "serve"] == [("/www", "R")]
-    assert holding("PERM_ALL", "PERM_SYSTEM") == {"launcher", "monitor", "probe", "permtest"}
+    assert holding("PERM_ALL", "PERM_SYSTEM") == {"launcher", "monitor", "probe", "permtest", "lab_rights"}
 
 
 @pytest.mark.skipif(not shutil.which("clang"), reason="needs clang")

@@ -8,6 +8,7 @@ import random
 import select
 import socket
 import struct
+import sys
 import threading
 import time
 from collections import Counter
@@ -125,7 +126,7 @@ class Partner:
             while got < up:
                 if quit_at is not None and got >= quit_at:
                     if op & BREAK:                      # a reset, whatever is still on its way
-                        conn.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+                        conn.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("hh" if sys.platform == "win32" else "ii", 1, 0))
                     return
                 if silent_at is not None and got >= silent_at:
                     silent_at = None

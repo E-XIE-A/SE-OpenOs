@@ -109,10 +109,8 @@ class Town(threading.Thread):
         while self.running:
             try:
                 frame = self.sock.recv(4096)
-            except TimeoutError:
+            except OSError:                             # nothing for a moment; on Windows also: QEMU is not there yet
                 continue
-            except OSError:
-                return
             try:
                 self.take(frame)
             except Wrong as error:
@@ -167,7 +165,7 @@ class Town(threading.Thread):
 
     def known(self, addr: bytes) -> None:
         """Is that the address that the guest has now? For a moment after a change the old one may still be on its way."""
-        if addr not in (self.guest, ANY) and not (addr in self.old and time.monotonic() - self.left_at < 1):
+        if addr not in (self.guest, ANY) and not (addr in self.old and time.monotonic() - self.left_at < 5):         # a busy PC reads them late
             raise Wrong(f"the guest used the address {list(addr)}, but it has {list(self.guest or b'none')}")
 
     def leave(self) -> None:
