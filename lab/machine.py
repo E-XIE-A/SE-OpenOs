@@ -110,12 +110,13 @@ class Machine:
     """with Machine(...) as m: ... The machine is always gone afterwards."""
 
     def __init__(self, qemu: str, elf: Path, args: str = "", ram: int = 128, cpus: int = 1, cpu: str = "cortex-a76",
-                 devices=(), disk=None, exact: bool = False):
+                 devices=(), disk=None, exact: bool = False, net=()):
         self.folder = tempfile.TemporaryDirectory()
         self.qmp = Qmp(Path(self.folder.name))
         extra = [option for d in DEVICES if d.name in devices for option in d.options]
         if extra or disk:
             extra += MODERN
+        extra += net                            # a network of one's own (net.py), in place of the device "network"
         if disk:                                # report errors to the guest; by default QEMU stops the machine when space runs out
             extra += ["-global", "virtio-blk-device.werror=report", "-global", "virtio-blk-device.rerror=report"]
         if exact:                               # time follows the number of instructions, not the host's clock

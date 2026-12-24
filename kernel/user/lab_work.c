@@ -1,60 +1,19 @@
 /* Load and save programs for the virtual laboratory (documentation/VIRTUAL-LAB.md). The first word of
  * the argument picks one. Exit status 0 = fine, SHORT = the machine ran out of something, which is
  * allowed; DISK_OFF and MISSING are for lab.c to judge; anything else names the promise that was broken. */
-#include "openos.h"
+#include "lab_lib.h"
 #define SELF  "lab_work"
-#define SHORT 100                           /* no memory, handles, process slots or disk space */
 #define UNREAD 101                          /* source: the reader went away first */
 #define DISK_OFF 102                        /* the kernel has given up on the disk */
 #define MISSING 103                         /* somebody else has removed or renamed our file */
 #define SLOTS 6
 static uint8_t buf[IO_MAX];
-static uint64_t rng;
 
-static uint64_t next(void) {                /* splitmix64; lab/content.py has the same one */
-    uint64_t z = (rng += 0x9e3779b97f4a7c15UL);
-    z = (z ^ z >> 30) * 0xbf58476d1ce4e5b9UL;
-    z = (z ^ z >> 27) * 0x94d049bb133111ebUL;
-    return z ^ z >> 31;
-}
-static uint64_t below(uint64_t n) { return next() % n; }
-/* What byte number at of the file or stream called key must be. */
-static uint8_t pattern(uint64_t key, uint64_t at) { return (uint8_t)((key >> (at & 3) * 8) + at * 31 + (at >> 9) * 7); }
-
-/* ---- words ---- */
-static uint64_t number(const char **s) {
-    uint64_t v = 0;
-    while (**s == ' ') ++*s;
-    while (**s >= '0' && **s <= '9') v = v * 10 + (uint64_t)(*(*s)++ - '0');
-    return v;
-}
-static bool command(const char **s, const char *word) {
-    const char *p = *s;
-    while (*word && *p == *word) { p++; word++; }
-    if (*word || (*p && *p != ' ')) return false;
-    *s = p;
-    return true;
-}
-static char *add_text(char *to, const char *s) { while (*s) *to++ = *s++; *to = 0; return to; }
-static char *add_number(char *to, uint64_t v) {
-    char digits[20];
-    int n = 0;
-    do digits[n++] = (char)('0' + v % 10); while (v /= 10);
-    while (n) *to++ = digits[--n];
-    *to = 0;
-    return to;
-}
 static char *add_hex(char *to, uint64_t v) {
     for (int i = 28; i >= 0; i -= 4) *to++ = "0123456789abcdef"[v >> i & 15];
     *to = 0;
     return to;
 }
-static void say(const char *what, uint64_t a, uint64_t b, uint64_t c) {    /* one write, so lines never mix */
-    char line[80];
-    add_text(add_number(add_text(add_number(add_text(add_number(add_text(line, what), a), " "), b), " "), c), "\n");
-    print(line);
-}
-static bool scarce(int64_t rc) { return rc == E_NOMEM || rc == E_AGAIN || rc == E_LIMIT || rc == E_NOSPC; }
 static bool disk_is_off(void) { struct file_stat s; return sys_stat("/", &s) == E_IO; }
 /* What an error means for the status of this program: code, unless there is an excuse. */
 static int failed(int64_t rc, int code) {

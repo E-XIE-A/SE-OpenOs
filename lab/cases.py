@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import content, disk as faulty, machine
+from . import content, disk as faulty, machine, net
 from .machine import DESKTOP, Machine, Trouble, app_scenarios as look, screen_qemu
 from .user import User
 
@@ -331,6 +331,56 @@ def desktop(lab: Lab, seed: int, seconds: int = 15) -> None:
     need(text, "LAB-RESULT: PASS", "LAB-COUNT: started [1-9]")
     lab.result.details = f"{user.acts} acts in {seconds} s, {options['ram']} MB, {len(more)} more programs; " + re.sub(r", (shortages|user|windows) 0\b", "", counts[1])
     after_load(lab, path.read_bytes(), {}, True)
+
+
+# ---- the network ----
+def with_partner(lab: Lab, seed: int, steps: int, cable: net.Cable | None, seconds: float) -> str:
+    """Programs in the guest talk to each other and to us, while others call them, and the disk works too."""
+    rng = random.Random(f"net {seed}")
+    path = lab.scratch / "disk.img"
+    image, held = lab.new_disk(2, seed, 2)
+    image.save(path)
+    partner = net.Partner(seed)
+    options, ports = (cable.options, cable.ports) if cable else net.straight()
+    mode = "badnet" if cable else "net"
+    crowd = []
+    try:
+        text = lab.guest(f"test=lab-{mode}-{seed}-{steps}-{partner.port}", seconds, lambda _m: crowd.append(net.Visitors(partner, ports, rng.randrange(1, 5))),
+                         disk=path, ram=rng.choice((64, 128, 256)), cpus=rng.choice((1, 2)), net=options)
+    finally:
+        for c in crowd:
+            c.running = False
+        lab.result.problems += partner.close()
+    counts = re.search(r"LAB-COUNT: (.*)", text)
+    need(text, "LAB-RESULT: PASS", r"\[ok\] network", "LAB-COUNT: started [1-9]")
+    lab.result.details = f"{partner.count['calls']} calls out, {crowd[0].served} of {crowd[0].tried} calls in, {partner.count['datagrams']} datagrams, " \
+                         f"{partner.count['broken']} broken off; " + re.sub(r", (from disk|user|windows) 0\b", "", counts[1])
+    if steps >= 80 and partner.count["whole"] < 3:
+        lab.result.problems.append("hardly any connection came to its end, so this proves nothing")
+    after_load(lab, path.read_bytes(), held, False)
+    return text
+
+
+def network(lab: Lab, seed: int, steps: int = 160) -> None:
+    """A good network. Every connection has to come to its proper end."""
+    with_partner(lab, seed, steps, None, 200 + steps * 5)
+
+
+def bad_link(lab: Lab, seed: int, steps: int = 120) -> None:
+    """Packets get lost, repeated, overtaken and damaged, and now and then nothing passes at all. Connections may
+    break, but nobody ever reads a byte that was not sent."""
+    rng = random.Random(f"bad-link {seed}")
+    rates = tuple(rng.choice((0, 0.02, most)) for most in (0.1, 0.1, 0.25, 0.05))
+    dark, at = [], 0.0
+    for _ in range(rng.randrange(4)):
+        at += rng.uniform(3, 20)
+        dark.append((at, at := at + rng.choice((1, 3, 8))))
+    cable = net.Cable(seed, rates, dark)
+    try:
+        with_partner(lab, seed, steps, cable, 400 + steps * 8)
+    finally:
+        cable.close()
+    lab.result.details = f"{', '.join(f'{n} {what}' for what, n in sorted(cable.count.items()))} packets, dark {len(dark)} times; {lab.result.details}"
 
 
 # ---- things on the disk that are not what they should be ----
@@ -669,7 +719,7 @@ def freeze(lab: Lab, seed: int) -> None:
 
 KINDS = {                                               # Alpha 3.5: a function with (lab, seed) and a line here is all it takes
     "measure": measure, "idle": idle, "shape": shape, "refuse": refuse,
-    "stress": stress, "shortage": shortage, "windows": windows, "wild": wild, "desktop": desktop, "program": program, "settings": settings,
+    "stress": stress, "shortage": shortage, "windows": windows, "wild": wild, "desktop": desktop, "net": network, "bad-link": bad_link, "program": program, "settings": settings,
     "io-error": io_error, "short-io": short_io, "slow-io": slow_io, "stall": stall, "vanish": vanish, "shrink": shrink, "missing": missing,
     "damage": damage, "cut-kill": cut_kill, "cut-log": cut_log, "pause": pause, "freeze": freeze,
 }

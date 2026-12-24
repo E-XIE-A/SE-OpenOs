@@ -74,6 +74,7 @@ P(fstest,   CONSOLE | SPAWN | R | W,           "/", R | W)
 P(apptest,  HAND_ON,                           "/", R | W)     /* it checks that it cannot stop strangers */
 P(nettest,  CONSOLE | NETWORK | SPAWN | INSPECT, "", 0)
 P(lab_work, CONSOLE | SPAWN | R | W,           "/", R | W)     /* the virtual laboratory */
+P(lab_net,  CONSOLE | NETWORK | SPAWN,         "",  0)
 P(probe,    PERM_ALL,                          "/", R | W)
 P(permtest, PERM_ALL,                          "/", R | W)
 

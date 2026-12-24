@@ -5,6 +5,9 @@
  *   test=lab-windows-SEED-N   the same with a user who opens, moves and closes windows
  *   test=lab-wild-SEED-N      a user who may also rename, delete and stop things
  *   test=lab-desk-SEED-N      N seconds of load while the host is the user, with a real keyboard and pointer
+ *   test=lab-net-SEED-N-PORT  the network works too, with a partner on that port of the host (lab/net.py)
+ *   test=lab-badnet-SEED-N-PORT  the same, but the network loses and damages packets, so connections may break
+ *   test=lab-serve-SEED-N     N seconds of load while the host calls our programs
  *   test=lab-programs-SEED-N  every program file in /bad, which may be damaged, N ticks each at most
  *   test=lab-save-SEED-N      checks the files saved before, then saves N more
  * The runner looks for "LAB-" lines. Nothing here runs in a normal start.
@@ -32,17 +35,18 @@ void lab_expect(bool ok, const char *what, long value) {
     if (failures == 1) lab_user_trace();
 }
 #define expect lab_expect
-static void build(char *arg, const char *word, uint64_t a, uint64_t b) {    /* "word a b" */
-    while (*word) *arg++ = *word++;
-    for (int k = 0; k < 2; k++) {
-        char digits[20];
-        int n = 0;
-        uint64_t v = k ? b : a;
-        *arg++ = ' ';
-        do digits[n++] = (char)('0' + v % 10); while (v /= 10);
-        while (n) *arg++ = digits[--n];
-    }
+static char *add(char *arg, uint64_t v) {    /* " v" */
+    char digits[20];
+    int n = 0;
+    *arg++ = ' ';
+    do digits[n++] = (char)('0' + v % 10); while (v /= 10);
+    while (n) *arg++ = digits[--n];
     *arg = '\0';
+    return arg;
+}
+static char *build(char *arg, const char *word, uint64_t a, uint64_t b) {   /* "word a b" */
+    while (*word) *arg++ = *word++;
+    return add(add(arg, a), b);
 }
 static int run(const char *name, const char *arg) {
     int pid = proc_spawn(name, arg, 0);
@@ -107,8 +111,10 @@ static void measure(void) {
 }
 
 /* ---- programs that we have started ---- */
-enum mode { STRESS, SHORTAGE, WINDOWS, WILD, DESK, MODES };
+enum mode { STRESS, SHORTAGE, WINDOWS, WILD, DESK, NET, BADNET, SERVE, MODES };
 static enum mode mode;
+static bool lossy;                          /* 127.0.0.1 loses packets in this epoch */
+static uint64_t partner;                    /* port of lab/net.py on the host, 0 = there is none */
 static bool disk;                           /* there is one that can be written; it may still fail later */
 enum { WORK = 1, ANY = 2, FAULTS = 4, ENDLESS = 8, BROKEN = 16 };
 static struct job { int pid; unsigned kind; bool killed, rough; } jobs[MAX_PROCS];
@@ -119,14 +125,17 @@ static struct job *free_job(void) {
     for (int i = 0; i < MAX_PROCS; i++) if (!jobs[i].pid) return &jobs[i];
     return NULL;
 }
+static bool somebody_there(void) { return mode == WINDOWS || mode == WILD || mode == DESK; }
 static bool anything_goes(void) { return mode == WILD || mode == DESK; }    /* the user may have deleted or stopped it */
-/* What a program may end with. lab_work.c: 100 = no room, 102 = the disk went off, 103 = a file of ours has gone, 30 to 49 = it is not what it was. */
+/* What a program may end with. lab_work.c: 100 = no room, 102 = the disk went off, 103 = a file of ours has gone, 30 to 49 = it is not
+ * what it was. lab_net.c: 104 = a connection broke. On a good network, with everybody alive, that never happens by itself. */
 static bool fine(const struct job *j, int status) {
     if (status == 0) { count.clean++; return true; }
     if (status == STATUS_KILLED) { count.killed++; return j->killed || anything_goes(); }
     if (status == STATUS_FAULT) return j->kind & (FAULTS | BROKEN);
     count.lacked++;
     if ((j->kind & (ANY | BROKEN)) || (status == 100 && j->kind & WORK)) return true;
+    if (status == 104 && j->kind & WORK) return j->rough || anything_goes() || mode == BADNET || lossy;
     if (disk && !storage_ready()) return true;      /* the disk stopped working while it ran */
     if (j->kind & WORK) return anything_goes() && (status == 103 || (status >= 30 && status < 50));
     return j->rough || anything_goes();
@@ -140,11 +149,14 @@ static void collect(struct job *j) {
 }
 static void kill(struct job *j) { j->killed = true; proc_kill((uint64_t)j->pid, 0); }
 static bool ends(struct job *j, int limit) {
-    for (int i = 0; i < limit && !proc_finished((uint64_t)j->pid); i++) thread_sleep(1);
+    for (int i = 1; i <= limit && !proc_finished((uint64_t)j->pid); i++) {
+        thread_sleep(1);
+        if (i % 2000 == 0) kprintf("LAB-WAIT: pid %d still runs\n", j->pid);       /* silence means that the machine hangs */
+    }
     return proc_finished((uint64_t)j->pid);
 }
 static void finish(struct job *j, const char *what) {
-    if (ends(j, 6000)) { collect(j); return; }
+    if (ends(j, mode == BADNET ? 40000 : 6000)) { collect(j); return; }        /* on a dead network every call takes 20 seconds */
     expect(false, what, j->pid);
     j->pid = 0;
 }
@@ -174,6 +186,25 @@ static void start_mix(void) {
     char arg[ARG_MAX];
     build(arg, "mix", next() >> 32, 3 + below(12));
     start("lab_work", arg, WORK);
+}
+static void start_pair(void) {              /* two programs that talk through 127.0.0.1 */
+    char arg[ARG_MAX];
+    build(arg, "pair", next() >> 32, 0);
+    start("lab_net", arg, WORK);
+}
+static void start_talk(void) {              /* with the host, which QEMU shows us as 10.0.2.2 */
+    char arg[ARG_MAX];
+    if (!partner) { start_pair(); return; }
+    add(add(build(arg, "talk", next() >> 32, 1 + below(5)), 0x0a000202), partner);
+    start("lab_net", arg, WORK);
+}
+static void start_answer(void) {            /* somebody outside calls ports 7777 to 7779 */
+    char arg[ARG_MAX];
+    int answering = 0;
+    for (int i = 0; i < MAX_PROCS; i++) answering += jobs[i].pid && jobs[i].kind & ENDLESS;
+    if (answering >= 3) return;
+    build(arg, "answer", next() >> 32, 7777 + below(3));
+    start("lab_net", arg, WORK | ENDLESS);
 }
 static void kill_one(void) { struct job *j = &jobs[below(MAX_PROCS)]; if (j->pid) kill(j); }
 static void collect_one(void) { struct job *j = &jobs[below(MAX_PROCS)]; if (j->pid && proc_finished((uint64_t)j->pid)) collect(j); }
@@ -267,20 +298,23 @@ static void damaged_program(void) {
 static void user(void) { for (uint64_t i = 1 + below(8); i; i--) { lab_user_act(mode == WILD); if (!below(3)) thread_sleep(below(4)); } }
 
 static const struct { uint8_t weight[MODES]; void (*run)(void); } actions[] = {
-    /* stress, shortage, windows, wild, desk */
-    {{ 30, 14, 12,  8, 34 }, start_mix },
-    {{  8,  3,  2,  2,  4 }, kill_one },
-    {{ 15,  6,  8,  8, 16 }, collect_one },
-    {{ 10,  4,  8,  6, 26 }, rest },
-    {{  7, 40,  1,  1,  0 }, fail_memory },
-    {{  6, 20,  1,  1,  0 }, fill_memory },
-    {{  3,  1,  0,  0,  0 }, fill_table },
-    {{  4,  2,  1,  0,  0 }, ctrl_keys },
-    {{  3,  1,  1,  1,  3 }, pipeline },
-    {{  2,  1,  1,  1,  1 }, endless },
-    {{  8,  6,  8,  6, 14 }, disk_program },
-    {{  4,  2,  3,  2,  2 }, damaged_program },
-    {{  0,  0, 54, 64,  0 }, user },
+    /* stress, shortage, windows, wild, desk, net, badnet, serve */
+    {{ 30, 14, 12,  8, 34, 12, 12, 10 }, start_mix },
+    {{  6,  4,  1,  1,  2, 12, 12, 16 }, start_pair },
+    {{  0,  0,  0,  0,  0, 26, 26,  0 }, start_talk },
+    {{  0,  0,  0,  0,  0,  8,  8, 30 }, start_answer },
+    {{  8,  3,  2,  2,  4,  4,  4,  3 }, kill_one },
+    {{ 15,  6,  8,  8, 16, 12, 12, 16 }, collect_one },
+    {{ 10,  4,  8,  6, 26, 20, 20, 60 }, rest },
+    {{  7, 40,  1,  1,  0,  3,  3,  1 }, fail_memory },
+    {{  6, 20,  1,  1,  0,  3,  3,  1 }, fill_memory },
+    {{  3,  1,  0,  0,  0,  1,  1,  0 }, fill_table },
+    {{  4,  2,  1,  0,  0,  0,  0,  0 }, ctrl_keys },
+    {{  3,  1,  1,  1,  3,  0,  0,  0 }, pipeline },
+    {{  2,  1,  1,  1,  1,  0,  0,  0 }, endless },
+    {{  8,  6,  8,  6, 14,  3,  3,  3 }, disk_program },
+    {{  4,  2,  3,  2,  2,  0,  0,  0 }, damaged_program },
+    {{  0,  0, 54, 64,  0,  0,  0,  0 }, user },
 };
 static void act(void) {
     uint64_t total = 0, pick;
@@ -400,13 +434,14 @@ static void audit_log(void) {
 }
 /* Stop everything and count what is left. */
 static void close_books(void) {
-    if (screen_active() && mode >= WINDOWS) lab_user_close_all();
+    net_test_loss = 0;                      /* so that everybody can finish */
+    if (screen_active() && somebody_there()) lab_user_close_all();
     for (int i = 0; i < MAX_PROCS; i++) {
         if (!jobs[i].pid) continue;
         if ((jobs[i].kind & ENDLESS) || !below(5)) kill(&jobs[i]);
         finish(&jobs[i], "a program never ended");
     }
-    if (mode >= WINDOWS) stop_what_is_left();
+    if (somebody_there()) stop_what_is_left();
     for (int i = 0; i < 1000 && proc_count(); i++) thread_sleep(1);         /* orphans finish by themselves */
     for (int i = 0; i < 700 && connection_memory(); i++) {                  /* the last data has a minute to arrive (LEAVING_MS) */
         thread_sleep(TICK_HZ / 10);
@@ -446,7 +481,7 @@ static void stress(uint64_t seed, uint64_t steps) {
     rng = seed;
     disk = storage_ready() && !blk_read_only();
     open_books();
-    if (mode == DESK) {                     /* here steps are seconds */
+    if (mode == DESK || mode == SERVE) {    /* here steps are seconds */
         kprintf("LAB-USER: go\n");
         for (uint64_t end = ticks() + steps * TICK_HZ; ticks() < end && !failures;) act();
         kprintf("LAB-USER: stop\n");
@@ -456,6 +491,8 @@ static void stress(uint64_t seed, uint64_t steps) {
         close_books();
     }
     else for (uint64_t i = 1; i <= steps && !failures; i++) {
+        /* 127.0.0.1 loses packets in one epoch of three. More than this would break good connections. */
+        if (i % EPOCH == 1) lossy = (net_test_loss = below(3) ? 0 : 1 + (unsigned)below(12));
         act();
         if (i % EPOCH && i != steps) continue;
         close_books();
@@ -504,20 +541,21 @@ static bool word(const char **s, const char *w) {
     *s = p;
     return true;
 }
-static bool numbers(const char *s, uint64_t *a, uint64_t *b) {      /* "A-B" */
-    uint64_t *to[] = {a, b};
-    for (int i = 0; i < 2; i++) {
+static bool numbers(const char *s, uint64_t *a, uint64_t *b) {      /* "A-B", or "A-B-PORT" */
+    uint64_t *to[] = {a, b, &partner};
+    for (int i = 0; i < 3; i++) {
+        if (i == 2 && !*s) return true;
         if (*s < '0' || *s > '9') return false;
         for (*to[i] = 0; *s >= '0' && *s <= '9'; s++) {
             if (*to[i] > 100000000000UL) return false;
             *to[i] = *to[i] * 10 + (uint64_t)(*s - '0');
         }
-        if (!i && *s++ != '-') return false;
+        if (*s ? i == 2 || *s++ != '-' : !i) return false;
     }
-    return !*s;
+    return true;
 }
 bool lab_boot_test(const char *arg) {
-    static const char *const modes[MODES] = { "stress-", "shortage-", "windows-", "wild-", "desk-" };
+    static const char *const modes[MODES] = { "stress-", "shortage-", "windows-", "wild-", "desk-", "net-", "badnet-", "serve-" };
     uint64_t a = 0, b = 0;
     const char *s = arg;
     bool known = false;

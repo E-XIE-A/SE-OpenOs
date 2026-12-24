@@ -36,6 +36,7 @@ PROGRAM serve
 PROGRAM netstat
 PROGRAM nettest
 PROGRAM lab_work
+PROGRAM lab_net
 /* Programs with a window: user/app_NAME.c */
 .macro APP name
 .section .rodata.programs, "a"
