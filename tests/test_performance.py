@@ -36,3 +36,15 @@ def test_the_baseline_has_every_number():
     source = (ROOT / "kernel/user/bin/bench.c").read_text(encoding="utf-8")
     assert set(re.findall(r'report\("([a-z-]+)"', source)) == set(performance.UNITS) - {"download", "upload"}
     assert "calculate" in performance.table(before, before)
+
+
+def test_an_incomplete_measurement_never_becomes_the_baseline(tmp_path, monkeypatch, capsys):
+    baseline = tmp_path / "baseline.json"
+    complete = {name: 1000.0 for name in performance.UNITS}
+    baseline.write_text(json.dumps(complete))
+    monkeypatch.setattr(performance, "BASELINE", baseline)
+    monkeypatch.setattr(sys, "argv", ["performance.py", "--new-baseline"])
+    monkeypatch.setattr(performance, "measure", lambda times, ticks: {"calculate": 5.0})
+    assert performance.main() == 1 and json.loads(baseline.read_text()) == complete
+    monkeypatch.setattr(performance, "measure", lambda times, ticks: {**complete, "read": 7.0})
+    assert performance.main() == 0 and json.loads(baseline.read_text())["read"] == 7.0

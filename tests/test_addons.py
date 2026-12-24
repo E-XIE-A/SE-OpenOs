@@ -40,6 +40,46 @@ def test_refresh_respects_what_the_owner_did():
     assert disk.read("/addons/mine/mine") == PROGRAM and not disk.lookup("/addons/on")[3] and disk.check()[0] == []
 
 
+@pytest.mark.parametrize("odd, content", [
+    ("/addons", b"a file of my own"), ("/addons/lamps", b"a file"), ("/addons/lamps/lamps", None), ("/addons/lamps/about", None), ("/bin/lamps", None), ("/bin/lantern", None)])
+def test_something_else_with_the_name_of_an_add_on_stays_and_the_rest_is_renewed(odd, content):
+    disk = sefs.Image.create(4 << 20)
+    for at in range(1, len(odd)):
+        if odd[at] == "/":
+            disk.mkdir(odd[:at])
+    disk.mkdir(odd) if content is None else disk.write(odd, content)
+    changed = new_disk.refresh(disk)
+    assert "/bin/ls" in changed and "/apps/clock" in changed and disk.check()[0] == [] and new_disk.refresh(disk) == []
+    assert disk.inode(disk.lookup(odd)[3])[0] == (sefs.DIRECTORY if content is None else sefs.FILE)
+    assert content is None or disk.read(odd) == content
+
+
+def test_a_strange_disk_can_still_be_listed(image, capsys):
+    """The text comes from the disk, and it is printed in a window of the PC."""
+    disk = sefs.Image.load(image)
+    for name, about in (("odd", None), ("codes", b"\x1b[2J\x1b]0;x\x07hidden\x9b\n"), ("long", b"a" * 1_000_000), ("last", b"still shown\n")):
+        disk.mkdir(f"/addons/{name}")
+        disk.write(f"/addons/{name}/{name}", PROGRAM)
+        disk.mkdir(f"/addons/{name}/about") if about is None else disk.write(f"/addons/{name}/about", about)
+    disk.write("/addons/on", b"lamps\n\xff\0\x1b[2J\nlast\n")
+    disk.save(image)
+    assert addon.main(["list", str(image)]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert [line.split()[:2] for line in lines] == [["off", "codes"], ["on", "lamps"], ["off", "lantern"], ["on", "last"], ["off", "long"], ["off", "odd"]]
+    assert all(line.isprintable() and len(line) < 200 for line in lines) and "hidden" in lines[0] and lines[3].endswith("still shown")
+
+
+def test_games_of_an_older_disk_move_out_of_bin():
+    """A copy left in /bin would start even when the add-on is switched off."""
+    disk = sefs.Image.create(4 << 20)
+    disk.mkdir("/bin")
+    for name in (*OWN, "mine"):
+        disk.write(f"/bin/{name}", b"from an older build" * 1000)
+    new_disk.refresh(disk)
+    assert not any(disk.lookup(f"/bin/{name}")[3] for name in OWN) and disk.read("/bin/mine") == b"from an older build" * 1000
+    assert tuple(addon.switched_on(disk)) == OWN and disk.check()[0] == [] and new_disk.refresh(disk) == []
+
+
 def test_games_in_bin_of_an_older_disk_still_start():
     disk = new_disk.image(4)
     disk.write("/bin/lamps", b"from an older build")

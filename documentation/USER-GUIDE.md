@@ -89,7 +89,7 @@ Good to know:
 sh> netstat
 ```
 
-`fetch http://example.org/` shows a page as text, and `ping example.org` tests the connection. Only old `http` addresses work. `https`, and with it almost every website of today, does not.
+`fetch http://example.org/` shows the source text of a page. `ping 10.0.2.2` shows whether the network is on. Other computers may not answer a ping, because QEMU cannot always pass it on. Only old `http` addresses work. `https`, and with it almost every website of today, does not.
 
 **Nothing is encrypted.** Never type a password that you use elsewhere.
 

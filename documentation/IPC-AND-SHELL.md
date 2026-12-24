@@ -49,7 +49,7 @@ Start the shell with `run sh`. It takes `PROGRAM [ARGUMENT] [| PROGRAM ...] [&]`
 - `< FILE`, `> FILE` and `>> FILE` work on every program of a pipeline.
 - `;`, `&&` and `||` join pipelines. `$?` is the last status: 137 for killed, 139 for a fault, 127 if it could not start.
 - `'text'` keeps everything as it is. In `"text"` and outside quotes, `\` keeps the next character.
-- A file that starts with `#!` or ends in `.sh` runs as a script; `$1` to `$9` and `$#` are its words, `#` starts a comment. It stops at a line with a mistake and when a program in it is killed.
+- A file that starts with `#!` or ends in `.sh` runs as a script, except from `/bin` and `/addons`: those may have come with somebody else's disk, and the kernel cannot check a script; `$1` to `$9` and `$#` are its words, `#` starts a comment. It stops at a line with a mistake and when a program in it is killed.
 - `!!` repeats the last line, `!5` line 5 of `history`. The arrow keys do not work: the kernel's line editor does not pass them on.
 
 A name without `/` is first looked up among the built-in programs, then in `/bin`.

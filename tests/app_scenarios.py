@@ -296,6 +296,12 @@ def scenarios(clean: list[str], fault: list[str]) -> list[dict]:
             text(at(3, 14 + 4 * 8, 28), "/bin/uptime", "bright"), text(at(3, 14, 46), "up 0 days 00:0"), text(at(3, 14, 64), "sh>", "accent"),
             ("keys", "exit\n"), tabs("1 console 2 terminal 3 files"), *LAST],
             files=[("/bin", None), ("/bin/uptime", UPTIME.read_bytes() if UPTIME.is_file() else b"missing")]),
+        # A click must not run a script from somebody else's disk either.
+        app("app-addons-script", [
+            combo("alt", "spc"), ("see", launcher_open), ("keys", "lists"), text(ADDON, "dir", "bright", "chosen"), ("keys", "\n"), tabs("1 console 2 terminal"),
+            text(at(1, 14 + 4 * 8, 28), "/addons/dir/dir", "bright"), text(at(1, 14, 46), "sh: /addons/dir/dir: not from this build"), combo("alt", "w"), *LAST],
+            files=[("/home/note", b"precious\n"), ("/addons", None), ("/addons/on", b"dir\n;rm -r home\n"), ("/addons/dir", None), ("/addons/dir/dir", b"#!\necho gone > /home/note\n"), ("/addons/dir/about", b"lists a folder\n")],
+            after=left_on_disk({"/home/note": b"precious\n"})),
         # Add-ons have a name and a line of text in the launcher, unless they are switched off.
         app("app-addons", [
             combo("alt", "spc"), ("see", launcher_open), ("keys", "lam"), text(ADDON, "lamps", "bright", "chosen"), text((ADDON[0] + 18 * 8, ADDON[1]), "nine lamps, nine switches", "dim", "chosen"),

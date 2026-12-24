@@ -41,15 +41,13 @@ static int64_t erase(const char *name) {    /* its files, then its folder */
     }
     return rc ? rc : sys_remove(folder);
 }
-static int64_t show_one(const char *name, bool on) {
-    char path[PATH_MAX];
-    static struct tool_reader r;
-    struct tool_text about = {0};
-    int64_t handle = tool_addon_file(path, name, "about") ? sys_open(path, OPEN_READ) : E_LIMIT, rc = handle;
-    if (handle >= 0) { rc = tool_line(tool_reader_init(&r, handle), &about); sys_close(handle); }
-    if (rc >= 0 || rc == E_NOENT) tool_printf("%-4s %-16s %.*s\n", on ? "on" : "off", name, (int)about.n, about.n ? about.at : "");
-    tool_text_free(&about);
-    return rc == E_NOENT || rc > 0 ? 0 : rc;
+static void show_one(const char *name, bool on) {       /* a strange or endless description must not hide the others */
+    char path[PATH_MAX], about[160];
+    int64_t handle = tool_addon_file(path, name, "about") ? sys_open(path, OPEN_READ) : E_LIMIT, n = 0;
+    if (handle >= 0) { n = sys_read(handle, about, sizeof about); sys_close(handle); }
+    int length = 0;
+    while (length < n && about[length] && about[length] != '\n') length++;
+    tool_printf("%-4s %-16s %.*s\n", on ? "on" : "off", name, length, about);
 }
 static int64_t show(void) {
     struct dirent d;
@@ -57,7 +55,7 @@ static int64_t show(void) {
     bool any = false;
     int64_t rc = tool_addon_list(&list), found;
     for (uint64_t i = 0; !rc && (rc = sys_list(TOOL_ADDONS, i, &d)) == 1; i++) {
-        rc = d.type == FILE_DIRECTORY && !(found = find(d.name)) ? (any = true, show_one(d.name, tool_addon_in(list, d.name)))
+        rc = d.type == FILE_DIRECTORY && !(found = find(d.name)) ? (any = true, show_one(d.name, tool_addon_in(list, d.name)), 0)
            : d.type == FILE_DIRECTORY && found != E_NOENT ? found : 0;
     }
     tool_free(list);

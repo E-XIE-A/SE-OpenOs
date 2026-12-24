@@ -45,11 +45,22 @@ def refresh(disk: sefs.Image) -> list[str]:
     """Put the programs of this build on a disk that already exists. Returns what was missing or different.
     Changes only those files, and only in memory; the caller saves the image. SefsError: they do not fit.
     An add-on that was removed stays away, and which ones are switched on is not touched."""
-    changed, first = [], not disk.lookup("/addons")[3]
+    def kind(path):                                 # None if there is nothing with this name
+        try:
+            ino = disk.lookup(path)[3]
+        except sefs.SefsError:                      # what should be a folder above it is a file
+            return None
+        return disk.inode(ino)[0] if ino else None
+    changed, first = [], not kind("/addons")
+    for old in MOVED:                               # first, because it makes room; a copy in /bin could not be switched off
+        if first and kind(old) == sefs.FILE:
+            disk.remove(old)
+            changed.append(old)
     for path, content in programs().items():
         folder = path.rsplit("/", 1)[0]
         addon = path.startswith("/addons/")
-        if addon and not first and not disk.lookup(folder)[3]:
+        # Something else of the owner's with that name is not ours to change, and no reason to leave the rest undone.
+        if addon and not first and (kind(folder) != sefs.DIRECTORY or kind(path) == sefs.DIRECTORY):
             continue
         for part in ["/addons", folder] if addon else [folder]:
             if not disk.lookup(part)[3]:
@@ -63,7 +74,7 @@ def refresh(disk: sefs.Image) -> list[str]:
         changed.append("/addons/on")
     for old in MOVED:                               # still there on an older disk: keep it working
         content = (ADDONS / Path(old).name / Path(old).name).read_bytes()
-        if disk.lookup(old)[3] and disk.read(old) != content:
+        if kind(old) == sefs.FILE and disk.read(old) != content:
             disk.write(old, content)
             changed.append(old)
     return changed

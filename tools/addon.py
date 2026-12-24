@@ -36,9 +36,16 @@ def installed(disk: sefs.Image) -> dict[str, str]:
     """{name: what it is}"""
     found = {}
     for name, kind, _ in disk.listing("/addons") if disk.lookup("/addons")[3] else []:
-        if kind == sefs.DIRECTORY and disk.lookup(f"/addons/{name}/{name}")[3]:
-            about = f"/addons/{name}/about"
-            found[name] = disk.read(about).decode("utf-8", "replace").split("\n")[0] if disk.lookup(about)[3] else ""
+        about = f"/addons/{name}/about"
+        try:
+            if kind != sefs.DIRECTORY or not disk.lookup(f"/addons/{name}/{name}")[3]:
+                continue
+            found[name] = ""                        # also if the description is not a file
+            text = disk.read(about) if disk.lookup(about)[3] else b""
+        except sefs.SefsError:
+            continue
+        # The disk may come from somebody else: nothing in it may control the window it is printed in.
+        found[name] = "".join(c if c.isprintable() else "." for c in text[:160].decode("utf-8", "replace").split("\n")[0])
     return found
 
 
