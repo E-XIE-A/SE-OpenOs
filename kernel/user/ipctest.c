@@ -300,7 +300,7 @@ int main(const char *arg, uint64_t leftovers) {
         sys_sleep(3);
         STEP(1, read_console() == 0);       /* first line is ours */
         sys_sleep(5);                       /* time enough for the child to steal the next line */
-        STEP(2, sys_wait_now(child) == E_AGAIN);
+        STEP(2, sys_wait_now(child) == E_AGAIN && sys_foreground(999999) == E_CHILD);   /* nobody has that number */
         STEP(3, sys_foreground(child) == 0 && ended(child, 0));     /* second line is the child's */
         STEP(4, read_console() == 0);       /* and the console came back to us */
         return 0;
