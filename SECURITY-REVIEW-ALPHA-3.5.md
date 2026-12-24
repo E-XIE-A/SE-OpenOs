@@ -17,7 +17,7 @@ This is a self-review by Claude, who also wrote the code. The independent review
 | Only a program with the permission `system` can stop strangers | A signed program called `monitor` with every other permission it needs |
 | Limits for open files and disk space, for each family of programs | Reached and held. Deleting other people's files gives no extra room |
 | The console can still work when programs have taken all they can get | Three families that hold every open file they can |
-| Audit records form a chain | A byte changed in every part of a record; records removed; an older copy put back; 607 power cuts at different moments, 26 of them in every test run |
+| Audit records form a chain | A byte changed in every part of a record; records removed; an older copy put back; a record changed behind the last known one. 26 power cuts at different moments in every test run, and 607 once |
 | Random numbers come from an entropy device, through ChaCha20 | Published test vectors; without the device the kernel says `WEAK` and refuses to give strong ones |
 | Overrun stack buffers are noticed, in the kernel and in programs | Overrun on purpose in both |
 | Network packets are treated as hostile | Wrong lengths, checksums, addresses and numbers; false answers from DHCP and DNS servers; a flood of half-open calls; random packets with memory checks |
@@ -35,6 +35,18 @@ Earlier protections are kept and still tested.
 - **Network numbers came from the clock.** They now come from the kernel's random numbers.
 - **A release could have contained a private key.** `tools/sign.py` keeps keys in the project folder, and the release builder packed everything it found there. It now leaves keys out, stops if it finds one elsewhere, and refuses a kernel that trusts a key.
 
+## Found by the independent review, all fixed
+
+It found nine bugs, two of them serious, and no way around the permissions, the memory protection or the signatures.
+
+- **The network could switch itself off under load**, because two parts of the kernel used its send queue at once.
+- **A full disk stopped the audit log, and it still called itself complete.** Every program with a right to write could do that.
+- `fetch` wrote past a buffer when a web address was long.
+- A program could answer the system's own question for a network address, if it guessed a 32-bit number.
+- A disk error while saving `> file` went unnoticed.
+- The Windows app, the test runner and `sdk/build.py` could start a program from the current folder.
+- Two smaller ones in the editor and the file manager. The report has the details.
+
 ## Weaknesses that exist only because the parts are together
 
 1. **A program can read files and send them away.** That takes both permissions. The shell, the terminal, the file manager and the launcher hold both, because they hand them on to what they start. The commands do not: `cat` has no network and `fetch` has no files. But a script that you run in the shell can combine them, and a program that you sign with both can do it alone. A test fails when another program in the list gets both.
@@ -47,6 +59,9 @@ Earlier protections are kept and still tested.
 8. **`ping` measures in microseconds.** The kernel hides its fine timer from programs, because it helps attacks that measure time. Programs with the network get a little of it back.
 9. **All packets are read inside the kernel.** A mistake there would bypass every permission. The code is tested with hostile packets and memory checks, but it is new.
 10. **The log shows that the network was used, not for what.** After data has left, the log cannot say where it went.
+
+11. **A file that the shell hands over counts against whoever opened it.** So a signed program that writes to its output can use more of the disk than its own limit allows.
+12. **One family of four programs can open all 15 windows.** The launcher then has to wait until one is closed. The keyboard can always close them.
 
 ## Known limits
 

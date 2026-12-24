@@ -13,6 +13,7 @@ Every program now gets only the rights it needs, the kernel checks where a progr
 - **Network.** IPv4 inside QEMU: `ping`, `fetch` for web pages, `serve` as a small web server, `netstat`. It is all unencrypted. Nothing can reach SE OpenOS from outside.
 - **Harder to attack.** Strong random numbers, stacks and heaps at another place in every start, and a check that stops a program or the kernel when a buffer on the stack overruns.
 - **The Windows app** has a switch for the network and shows what it means.
+- **Bugs fixed.** An independent AI review of everything since 2.5 found nine, and automatic stress tests found eight more. The worst: the network could switch itself off under load, a full disk stopped the audit log unnoticed, and an editor that was made very large closed and lost unsaved text. See `documentation/INDEPENDENT-REVIEW-3.5.md`.
 
 ## If you come from 3.0
 

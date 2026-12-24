@@ -300,8 +300,8 @@ static void advance(struct net_tcp *c, uint32_t ack) {
     net_wake(c);
 }
 static void take_ack(struct net_tcp *c, const struct segment *s) {
-    bool same_window = s->wnd == c->wnd;
-    if (before(c->una, s->ack)) advance(c, s->ack);
+    bool same_window = s->wnd == c->wnd, news = before(c->una, s->ack);
+    if (news) advance(c, s->ack);
     else if (s->ack == c->una && !s->len && !(s->flags & FIN) && c->max != c->una) {
         if (!s->wnd) c->retries = 0;        /* alive, but its buffer is full */
         else if (same_window && ++c->dupacks == 3 && !c->recovering) {
@@ -314,7 +314,9 @@ static void take_ack(struct net_tcp *c, const struct segment *s) {
             arm(c);
         }
     }
-    if (!before(s->ack, c->una) && (before(c->wl1, s->seq) || (c->wl1 == s->seq && !before(s->ack, c->wl2)))) {
+    /* An old segment must not bring back an old window. But the window counts from what is confirmed, so the one
+     * that comes with news is always right, also if a later segment has overtaken it. */
+    if (!before(s->ack, c->una) && (news || before(c->wl1, s->seq) || (c->wl1 == s->seq && !before(s->ack, c->wl2)))) {
         bool opened = s->wnd > c->wnd;
         if (!c->wnd && opened) { c->shift = 0; c->timer = NET_NEVER; c->nxt = c->una; }    /* the question may have been thrown away */
         c->wnd = s->wnd;

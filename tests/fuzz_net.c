@@ -352,6 +352,16 @@ static void rules_window(void) {
     MUST(reads(c, bytes + 5100, NET_BUFFER - 5099)); OUT(o.wnd == NET_BUFFER);
     MUST(net_tcp_receive(c, buf, 1) == NET_WAIT);
     net_tcp_release(c);
+    /* The room that comes with a newer confirmation counts, also if its segment was overtaken by a later one
+     * (found by the virtual laboratory). Before, we went on with the old room and sent more than was allowed. */
+    reset_all(); listener = NULL;
+    c = call_in(1000);
+    seg_in(peer_port, my_port, peer_seq + 500, my_seq, ACK, 2000, bytes + 500, 10, 0); OUT(o.ack == peer_seq);
+    MUST(net_tcp_send(c, bytes, 5000) == 5000);
+    OUT(o.seq == my_seq && o.n == 1000); OUT(o.seq == my_seq + 1000 && o.n == 1000); SILENT();
+    my_seq += 2000; seg_in(peer_port, my_port, peer_seq, my_seq, ACK, 0, NULL, 0, 0); SILENT();
+    seg_in(peer_port, my_port, peer_seq, my_seq, ACK, 1000, NULL, 0, 0); OUT(o.seq == my_seq && o.n == 1000); SILENT();
+    net_tcp_release(c);
 }
 static void rules_order(void) {
     reset_all(); listener = NULL;
