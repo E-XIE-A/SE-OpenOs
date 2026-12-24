@@ -318,14 +318,14 @@ def rights(lab: Lab, seed: int, steps: int = 120) -> None:
     if not here:                                        # so many events that the beginning of this start is gone
         lab.result.details += f"; {len(records)} audit records"
         return
-    compared = 0
+    compared, lost = 0, sum(int(r[3].split()[0]) for r in here if r[1] == content.LEFT_OUT and "too slow" in r[3])      # nobody's in particular
     for pid, denied in ((int(p), int(n)) for p, n in re.findall(r"LAB-DENIED: (\d+) (\d+) 0\n", text)):
         written = sum(1 for r in here if r[1] == content.DENIED and r[2] == pid)
         left_out = sum(int(r[3].split()[0]) for r in here if r[1] == content.LEFT_OUT and r[2] == pid)
         compared += denied > 0
-        if not written <= denied <= written + left_out:
-            lab.result.problems.append(f"program {pid} was refused {denied} times, but the audit log shows {written} and has left out {left_out}")
-    lab.result.details += f"; {len(records)} audit records, {compared} programs compared with them"
+        if not written <= denied <= written + left_out + lost:
+            lab.result.problems.append(f"program {pid} was refused {denied} times, but the audit log shows {written} and has left out {left_out}, and {lost} in all")
+    lab.result.details += f"; {len(records)} audit records, {lost} lost, {compared} programs compared with them"
 
 
 def windows(lab: Lab, seed: int, steps: int = 200) -> None:
@@ -443,6 +443,7 @@ def in_town(lab: Lab, seed: int, seconds: int, visit, lease: int = 3600) -> town
             text = m.finish(500)
     finally:
         lab.result.problems += place.close()
+        lab.logs += ["\n##### conversations that ended oddly\n", *place.notes]
     need(text, "LAB-RESULT: PASS", r"\[ok\] network", "LAB-COUNT: started [1-9]")
     counts = re.search(r"LAB-COUNT: (.*)", text)
     lab.result.details = ", ".join(f"{n} {what}" for what, n in sorted(place.count.items())) + "; " + re.sub(r", (from disk|user|windows) 0\b", "", counts[1])
@@ -469,6 +470,18 @@ def hostile(lab: Lab, seed: int, seconds: int = 12) -> None:
     place = in_town(lab, seed, seconds + 60, visit)
     if place.count["whole"] < 5:
         lab.result.problems.append(f"only {place.count['whole']} conversations came to their end")
+
+
+def silent(lab: Lab, seed: int) -> None:
+    """Many neighbours are switched off in the middle of a conversation. Nobody says goodbye, and the guest must
+    find out by itself, end its programs in time and take back all the memory."""
+    def visit(place: town.Town, rng: random.Random) -> None:
+        place.vanish = rng.choice((0.3, 0.6, 1.0))
+        wait_until(lambda: place.count["vanished"] >= 12 or place.wrong, 6)
+        place.vanish = 0.0                              # whoever is still talking may finish; the rest takes the guest a minute and a half
+    place = in_town(lab, seed, 60, visit)
+    if place.count["vanished"] < 3:
+        lab.result.problems.append("hardly anybody vanished, so this proves nothing")
 
 
 LEASES = ("refused", "ended", "other", "kept")
@@ -919,7 +932,7 @@ def freeze(lab: Lab, seed: int) -> None:
 
 KINDS = {                                               # Alpha 3.5: a function with (lab, seed) and a line here is all it takes
     "measure": measure, "idle": idle, "shape": shape, "refuse": refuse,
-    "stress": stress, "shortage": shortage, "rights": rights, "windows": windows, "wild": wild, "desktop": desktop, "net": network, "bad-link": bad_link, "hostile": hostile, "lease": lease, "program": program, "signed": signed, "audit": audit, "settings": settings,
+    "stress": stress, "shortage": shortage, "rights": rights, "windows": windows, "wild": wild, "desktop": desktop, "net": network, "bad-link": bad_link, "hostile": hostile, "lease": lease, "silent": silent, "program": program, "signed": signed, "audit": audit, "settings": settings,
     "io-error": io_error, "short-io": short_io, "slow-io": slow_io, "stall": stall, "vanish": vanish, "shrink": shrink, "missing": missing,
     "damage": damage, "cut-kill": cut_kill, "cut-log": cut_log, "pause": pause, "freeze": freeze,
 }

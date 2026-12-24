@@ -303,7 +303,7 @@ static void disk_program(void) {
 static long disk_blocks(void);
 static void changed_program(void) {
     static uint8_t copy[65536];
-    static const char *const from[] = { "hello", "probe", "wc", "/bin/calc", "/bin/uptime", "/bin/date" };
+    static const char *const from[] = { "hello", "probe", "lab_rights", "/bin/calc", "/bin/uptime", "/bin/date" };
     char path[NAME_MAX + 8] = "/work/p0";
     struct app_image good = {0};
     const char *name = from[below(sizeof from / sizeof *from)];
@@ -332,7 +332,14 @@ static void changed_program(void) {
     int pid = proc_spawn(path, "exit-7", 0);
     if (pid > 0) proc_wait((uint64_t)pid, 0);
     expect(pid < 0, "a changed program was started", pid);
-    struct job *j = below(2) ? start(path, "exit-7", BROKEN | UNSIGNED) : NULL;
+    if (below(2)) return;
+    if (same && at == size && name[0] == 'l') {                             /* this one can tell what it got: bits 8 = the console */
+        char arg[ARG_MAX];
+        add(add(add(add(add(build(arg, "run", next() >> 32, 0), 0), 0), 1), 8), 0);
+        start(path, arg, WORK | UNSIGNED);
+        return;
+    }
+    struct job *j = start(path, "exit-7", BROKEN | UNSIGNED);
     if (j && !ends(j, 20)) kill(j);
 }
 static void user(void) { for (uint64_t i = 1 + below(8); i; i--) { lab_user_act(mode == WILD); if (!below(3)) thread_sleep(below(4)); } }

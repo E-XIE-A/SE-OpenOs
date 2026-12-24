@@ -47,6 +47,15 @@ static uint64_t all_out(const struct talk *t) {
 }
 /* What an error on a connection means: only these can come from the network. */
 static int broke(int64_t rc) { return rc == E_RESET || rc == E_PIPE || rc == E_TIMEDOUT || rc == E_REFUSED || rc == E_NONET ? BROKE : 63; }
+static int ended(const struct talk *t, int64_t rc) {        /* one line for whoever has to find out why; rc 0: closed by them, or nothing moved */
+    char line[200], *p = add_text(line, t->caller ? "      broken off, our call: error -" : "      broken off, their call: error -");
+    uint64_t n[] = { (uint64_t)-rc, t->op, t->sent, all_out(t), t->got, all_in(t), (uint64_t)sys_ticks() - t->moved, t->patient };
+    static const char *const names[] = { "", ", op ", ", sent ", " of ", ", got ", " of ", ", ticks since anything moved ", ", patient " };
+    for (int i = 0; i < 8; i++) p = add_number(add_text(p, names[i]), n[i]);
+    add_text(p, "\n");
+    if (!(t->op & (BREAK | EARLY))) print(line);
+    return rc ? broke(rc) : BROKE;
+}
 static int take(struct talk *t, uint64_t n) {       /* n bytes in buf have arrived */
     uint64_t i = 0;
     for (; i < n && !t->caller && t->got < HEAD; i++) {
@@ -76,7 +85,7 @@ static int step(struct talk *t) {
         for (uint64_t i = 0; i < n; i++) buf[i] = byte_out(t, t->sent + i);
         rc = sys_hwrite(t->h, buf, n);
         if (rc > 0) t->sent += (uint64_t)rc;
-        else if (rc != E_TIMEDOUT) return broke(rc);
+        else if (rc != E_TIMEDOUT) return ended(t, rc);
     }
     if (t->caller && (t->op & FINISH) && t->sent == all && !t->finished) {
         t->finished = true;
@@ -85,8 +94,8 @@ static int step(struct talk *t) {
     if (!t->ended && !(t->patient && t->sent < all)) {
         rc = sys_read(t->h, buf, 1 + below(!t->caller && t->op & SLOW ? 500 : sizeof buf));
         if (rc > 0) { int bad = take(t, (uint64_t)rc); if (bad) return bad; }
-        else if (!rc) { t->ended = true; if (t->got < all_in(t)) return BROKE; }
-        else if (rc != E_TIMEDOUT) return broke(rc);
+        else if (!rc) { t->ended = true; if (t->got < all_in(t)) return ended(t, 0); }
+        else if (rc != E_TIMEDOUT) return ended(t, rc);
     }
     if (t->caller && t->ended) return t->sent == all ? 0 : 61;
     if (!t->caller && t->got >= HEAD) {
@@ -99,7 +108,7 @@ static int step(struct talk *t) {
     }
     int64_t now = sys_ticks();
     if (t->sent + t->got + t->ended != was) t->moved = (uint64_t)now;
-    else if ((uint64_t)now - t->moved > PATIENCE) return BROKE;
+    else if ((uint64_t)now - t->moved > PATIENCE) return ended(t, 0);
     else if (now == start) sys_sleep(1);
     return MORE;
 }

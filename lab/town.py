@@ -68,7 +68,10 @@ class Town(threading.Thread):
         self.guest, self.guest_mac, self.given_at, self.left_at, self.old = None, b"", 0.0, 0.0, set()
         self.count: Counter = Counter()
         self.wrong: list[str] = []
+        self.notes: list[str] = []                      # conversations that ended oddly, for the log
         self.people: dict[tuple, "Neighbour"] = {}
+        self.vanish, self.gone = 0.0, set()             # the share of neighbours whose machine is switched off in the middle
+        self.began = time.monotonic()
         self.running, self.strict = True, False         # strict: nothing happens to the guest that could end a conversation
         self.start()
 
@@ -154,6 +157,8 @@ class Town(threading.Thread):
             who = self.people.get((b, dport, sport))
             if who:
                 who.inbox.put(data)
+            elif (b, dport, sport) in self.gone:
+                return                                  # nobody answers any more, not even with a refusal
             elif flags & SYN and not flags & ACK and dport == self.port:
                 self.count["calls"] += 1
                 Neighbour(self, b, dport, sport, data).start()
@@ -294,8 +299,9 @@ class Neighbour(threading.Thread):
         self.loss = rng.choice((0, 0, 0.03, 0.15))
         self.rude = rng.random() < 0.5                  # strangers interfere with this connection
         self.generous = rng.random() < 0.5
+        self.vanish_at = rng.randrange(rng.choice((1, 3000, 40000))) if rng.random() < town.vanish else None
         self.closed_until = 0.0
-        self.owe_ack, self.last_ack, self.last_edge, self.last_news = False, -1, 0, time.monotonic()
+        self.owe_ack, self.last_ack, self.last_edge, self.last_news, self.last_question = False, -1, 0, time.monotonic(), 0.0
         self.head, self.want, self.op, self.next_call = b"", b"", 0, 0.0
         if self.caller:
             self.op, up, down = rng.choice((0, FINISH, FINISH, FINISH | SLOW, MUTE, BREAK, EARLY)), rng.randrange(rng.choice((100, 3000, most))), rng.randrange(rng.choice((100, 3000, most)))
@@ -308,7 +314,7 @@ class Neighbour(threading.Thread):
         town.people[(addr, port, guest_port)] = self
 
     def __str__(self) -> str:
-        return f"what to do {self.op}, loss {self.loss}, {len(self.out)} bytes out (end {self.end}, sent {self.said}, confirmed {self.acked}, allowed {self.limit}), " \
+        return f"port {self.port} of {self.addr[3]} {'to' if self.caller else 'from'} {self.guest_port}, what to do {self.op}, loss {self.loss}, {len(self.out)} bytes out (end {self.end}, sent {self.said}, confirmed {self.acked}, allowed {self.limit}), " \
                f"{len(self.want)} bytes in (got {self.got}, end {self.their_end}, allowed {self.edge})"
 
     # ---- segments ----
@@ -331,7 +337,9 @@ class Neighbour(threading.Thread):
         options, data = d[20:(offset >> 4) * 4], d[(offset >> 4) * 4:]
         if flags & SYN:
             if self.caller and (not flags & ACK or ack != (self.iss + 1) % WORD):
-                raise Wrong("the guest answered a call with a wrong number")
+                if self.irs is None:
+                    raise Wrong("the guest answered a call with a wrong number")
+                return                                  # the conversation is over for the guest, and it believed a stranger's new call
             if self.irs is not None and seq != self.irs:
                 if not self.caller:
                     raise Wrong("the guest began the same connection twice")
@@ -483,6 +491,9 @@ class Neighbour(threading.Thread):
             if rng.random() < 0.1:                      # the same answer several times looks like a lost packet
                 for _ in range(3):
                     self.acknowledge()
+        if now - self.last_news > 3 and now - self.last_question > 1:       # is the guest still there? It must answer, or refuse
+            self.last_question = now
+            self.send(self.acked - 1, ACK)
         if self.closed_until and now >= self.closed_until and self.edge < self.got + self.buffer:
             self.edge = self.got + self.buffer
             self.acknowledge()
@@ -529,6 +540,9 @@ class Neighbour(threading.Thread):
                 asked, complete = self.op & (BREAK | EARLY), self.want and self.got == len(self.want)
                 if self.outcome:
                     pass
+                elif self.vanish_at is not None and self.got + self.said >= self.vanish_at:
+                    self.town.gone.add((self.addr, self.port, self.guest_port))
+                    self.outcome = "vanished"
                 elif self.reset:
                     self.outcome = "whole" if asked or (complete and self.their_end is not None) else "broken"
                 elif self.guest != self.town.guest:
@@ -539,8 +553,10 @@ class Neighbour(threading.Thread):
                     self.outcome = "stuck"
                 else:
                     self.act()
-            if self.town.strict and self.outcome in ("broken", "stuck"):
-                raise Wrong(f"a conversation was {self.outcome} for no reason: {self}")
+            if self.outcome in ("broken", "stuck"):
+                self.town.notes.append(f"{time.monotonic() - self.town.began:.1f} s: {self.outcome} after {time.monotonic() - start:.1f} s: {self}\n")
+                if self.town.strict:
+                    raise Wrong(f"a conversation was {self.outcome} for no reason: {self}")
             if self.outcome == "broken as asked" or self.outcome == "stuck":
                 self.loss = 0
                 self.send(self.said, RST | ACK)
