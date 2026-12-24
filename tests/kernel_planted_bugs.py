@@ -359,6 +359,12 @@ M+=[("review35: send queue used with interrupts on","net_dev.c","    bool good =
 ("review35: the file manager forgets its 13th program",'user/applib.c','static int64_t started[16];','static int64_t started[12];','app-files-many'),
 ("review35: a failed save behind > goes unnoticed (program)",'user/sh.c','if (rc >= 0) status = saved(stage[i].out, status);','','disk-redirect-error'),
 ("review35: a failed save behind > goes unnoticed (command of the shell)",'user/sh.c','return saved(file, status);','return saved("", status);','disk-redirect-error'),
+("review35: a program next door answers DHCP questions",'net_udp.c','sport == 67 && !net_is_ours(src)','sport == 67',NET),
+("review35: a short DHCP option is read past the end of the packet",'net_dhcp.c','if (to && length < 4) return false;','',NET),
+("review35: a connection opens without SYN",'net_tcp.c','if (!(s->flags & SYN)) return;\n    c->irs','c->irs',NET),
+("review35: a ping for everybody is answered",'net_ip.c','if (broadcast || p[1]) return;','if ((broadcast && !n) || p[1]) return;',NET),
+("review35: a ping of an unknown kind is answered",'net_ip.c','if (broadcast || p[1]) return;','if (broadcast) return;',NET),
+("review35: frames for other machines are taken",'net_eth.c','if (!broadcast && !mac_equal(f, net_if.mac)) return;','',NET),
 ]
 if len(sys.argv)>1: M=[m for m in M if any(w in m[0]+' '+m[1] for w in sys.argv[1:])]     # optional: only names or files containing these
 if not M: raise SystemExit('no planted bug has a name or file like that')

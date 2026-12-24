@@ -31,7 +31,7 @@ void net_udp_input(uint32_t src, uint32_t dst, const uint8_t *p, size_t n, bool 
     uint16_t sport = get16(p), dport = get16(p + 2);
     p += UDP_HEAD;
     length -= UDP_HEAD;
-    if (dport == 68) { if (sport == 67) net_dhcp_input(p, length); return; }
+    if (dport == 68) { if (sport == 67 && !net_is_ours(src)) net_dhcp_input(p, length); return; }   /* never from a program next door */
     if (!broadcast && net_dns_input(src, sport, dport, p, length)) return;
     for (int i = 0; i < NET_UDP_SOCKETS; i++) {
         struct net_udp *u = &sockets[i];
