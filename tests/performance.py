@@ -87,7 +87,7 @@ def main() -> int:
     parser.add_argument("--new-baseline", action="store_true")
     args = parser.parse_args()
     now = measure(args.times, args.ticks)
-    if args.new_baseline:
+    if args.new_baseline and not compare(now, now):         # only if everything was measured
         BASELINE.write_text(json.dumps(now, indent=2) + "\n", encoding="utf-8")
     before = json.loads(BASELINE.read_text(encoding="utf-8"))
     problems = compare(now, before)

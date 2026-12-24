@@ -2,6 +2,9 @@
  *
  *   bench [TICKS]      each part takes 50 ticks of 10 ms unless told otherwise
  *
+ * It works in /home/.bench and removes that at the end. Stopped halfway, it leaves the file there; the
+ * next run removes it.
+ *
  * In QEMU the numbers say as much about the PC as about the system. The first line is plain
  * calculation; comparing the others with it takes most of the PC out again. */
 #include "../lib/tool.h"
