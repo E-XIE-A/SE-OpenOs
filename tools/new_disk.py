@@ -52,6 +52,10 @@ def refresh(disk: sefs.Image) -> list[str]:
             return None
         return disk.inode(ino)[0] if ino else None
     changed, first = [], not kind("/addons")
+    for old in MOVED:                               # first, because it makes room; a copy in /bin could not be switched off
+        if first and kind(old) == sefs.FILE:
+            disk.remove(old)
+            changed.append(old)
     for path, content in programs().items():
         folder = path.rsplit("/", 1)[0]
         addon = path.startswith("/addons/")

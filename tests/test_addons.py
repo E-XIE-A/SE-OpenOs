@@ -69,6 +69,17 @@ def test_a_strange_disk_can_still_be_listed(image, capsys):
     assert all(line.isprintable() and len(line) < 200 for line in lines) and "hidden" in lines[0] and lines[3].endswith("still shown")
 
 
+def test_games_of_an_older_disk_move_out_of_bin():
+    """A copy left in /bin would start even when the add-on is switched off."""
+    disk = sefs.Image.create(4 << 20)
+    disk.mkdir("/bin")
+    for name in (*OWN, "mine"):
+        disk.write(f"/bin/{name}", b"from an older build" * 1000)
+    new_disk.refresh(disk)
+    assert not any(disk.lookup(f"/bin/{name}")[3] for name in OWN) and disk.read("/bin/mine") == b"from an older build" * 1000
+    assert tuple(addon.switched_on(disk)) == OWN and disk.check()[0] == [] and new_disk.refresh(disk) == []
+
+
 def test_games_in_bin_of_an_older_disk_still_start():
     disk = new_disk.image(4)
     disk.write("/bin/lamps", b"from an older build")

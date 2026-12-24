@@ -10,7 +10,7 @@ This release is about trust. A laboratory now starts SE OpenOS on many different
 - **Add-ons.** Extra programs in `/addons` that you can switch on, off and remove with one command: `addons`. Two small games are included, `lamps` and `lantern`. `tools/addon.py` turns a program of your own into one. [How it works](documentation/ADD-ONS.md).
 - **[How to use SE OpenOS](documentation/USER-GUIDE.md)**, for beginners. A test runs every command in it.
 - **Speed test.** `bench` in the shell, and `tests/performance.py`, which compares the numbers with the last version.
-- **Release check.** `tools/check_release.py` checks a finished release: checksums, contents, papers, stored results, no private keys, and that building it again gives the same bytes.
+- **Release check.** `tools/check_release.py` checks a finished release: checksums, contents, papers, stored results, no private keys. With `--build` it also builds the kernel again and compares every byte. Only `--build` and `--boot` start anything from the ZIP.
 - **Less work for your PC.** A processor that SE OpenOS does not use now sleeps. Before, it could keep a whole core of your PC busy.
 
 ## If you come from 3.5
