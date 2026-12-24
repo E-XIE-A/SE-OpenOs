@@ -1,5 +1,5 @@
 # Programs for the disk: user/bin/NAME.c becomes bin/NAME. They are not part of kernel.elf.
-TOOLS = ls cp mv rm mkdir head tail grep sort uniq find hexdump date uptime calc edit addons tooltest
+TOOLS = ls cp mv rm mkdir head tail grep sort uniq find hexdump date uptime calc edit addons bench tooltest
 # The same, but as add-ons: addons/NAME/NAME, next to addons/NAME/about.
 ADDONS = lantern lamps
 ADDON_FILES = $(foreach a,$(ADDONS),addons/$(a)/$(a))

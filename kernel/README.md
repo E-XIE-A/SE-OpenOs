@@ -91,7 +91,7 @@ What each program may do, and how to run signed programs from the disk: [permiss
 
 ## Programs on the disk
 
-A new `disk.img` has these in `/bin`: `ls cp mv rm mkdir head tail grep sort uniq find hexdump date uptime calc edit addons`, and `tooltest`, which checks the library. `/apps` has `clock`, an example with a window. A wrong option prints how to use a program. The kernel starts them only if they come from the same build. `--interactive`, `--screen` and the Windows app therefore replace those on an older disk before each start; your own files stay.
+A new `disk.img` has these in `/bin`: `ls cp mv rm mkdir head tail grep sort uniq find hexdump date uptime calc edit addons bench`, and `tooltest`, which checks the library. `bench` measures how fast things are. `/apps` has `clock`, an example with a window. A wrong option prints how to use a program. The kernel starts them only if they come from the same build. `--interactive`, `--screen` and the Windows app therefore replace those on an older disk before each start; your own files stay.
 
 `date` prints UTC from the clock of the QEMU board; there are no time zones. `sort`, `tail` and `edit` hold text in memory, and a process has 4 MiB. If memory is short they say so and change nothing. `cp` and `edit` write a new file and then rename it; if they are killed in between, a file named `.new-` and a number stays behind.
 

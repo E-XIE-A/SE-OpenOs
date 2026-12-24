@@ -71,6 +71,7 @@ P(service,  0,                                 "",  0)
 /* tests: they try to break things, so they get what they need to try */
 P(tooltest, CONSOLE,                           "",  0)
 P(ipctest,  CONSOLE | SPAWN | INSPECT,         "",  0)
+P(bench,    CONSOLE | SPAWN | R | W,           "/", R | W)     /* it starts itself and writes one file */
 P(fstest,   CONSOLE | SPAWN | R | W,           "/", R | W)
 P(apptest,  HAND_ON,                           "/", R | W)     /* it checks that it cannot stop strangers */
 P(nettest,  CONSOLE | NETWORK | SPAWN | INSPECT, "", 0)

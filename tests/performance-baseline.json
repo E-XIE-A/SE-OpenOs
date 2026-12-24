@@ -1,0 +1,14 @@
+{
+  "calculate": 369520.0,
+  "copy": 341504.0,
+  "system-call": 700400.0,
+  "memory": 23584.0,
+  "pipe": 32424.0,
+  "talk": 19094.0,
+  "start": 628.0,
+  "write": 7529.0,
+  "read": 22016.0,
+  "files": 133.0,
+  "download": 14648.4,
+  "upload": 12207.0
+}

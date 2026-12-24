@@ -69,6 +69,7 @@ python3 -m pip install -r requirements-dev.txt
 python3 -m pytest -q
 bash kernel/run-qemu-test.sh
 node --test virtual-device-lab/core.test.js
+python3 tests/performance.py       # how fast it is, compared with the last measurement
 ```
 
 GitHub runs these on Linux, the launchers and most tests on real Windows, and the iPhone demo on a Mac when one is free. A branch called `planted/...` also runs the planted bugs: the kernel is broken on purpose in more than 200 ways, and a test must notice each one.

@@ -522,7 +522,7 @@ def test_random_arguments(programs, disk):
     for _ in range(400):
         name = r.choice(tool_build.names() + ["cat", "wc", "echo"])
         arg = " ".join(r.choice(pieces) for _ in range(r.randrange(5)))
-        if len(arg.encode()) > 255 or name == "tooltest":
+        if len(arg.encode()) > 255 or name in ("tooltest", "bench"):      # bench waits for the clock, which stands still here
             continue
         assert programs.run(name, arg, b"a\nb 1\n\xff\x00\n", disk.path)[0] in (0, 1, 2)
         disk.tree()
