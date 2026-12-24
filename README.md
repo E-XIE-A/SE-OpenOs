@@ -4,7 +4,7 @@ A small operating system, written from scratch. It runs in an emulator (QEMU) on
 
 **It cannot be installed on a phone, and nothing in this project writes to a phone.** See [iPhone status](#iphone-status-no-go).
 
-![The desktop](documentation/screenshots/alpha-3.5-desktop.png)
+![The desktop](documentation/screenshots/alpha-4.0-desktop.png)
 
 ## Try it on Windows 11
 
