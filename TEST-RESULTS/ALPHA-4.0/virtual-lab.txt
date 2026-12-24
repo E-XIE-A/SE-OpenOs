@@ -1,0 +1,52 @@
+TAP version 13
+# Subtest: clean boot starts every core service within RAM budget
+ok 1 - clean boot starts every core service within RAM budget
+  ---
+  duration_ms: 1.61095
+  type: 'test'
+  ...
+# Subtest: injected service failure enters safe recovery
+ok 2 - injected service failure enters safe recovery
+  ---
+  duration_ms: 0.329686
+  type: 'test'
+  ...
+# Subtest: shell reports status, services, memory and virtual files
+ok 3 - shell reports status, services, memory and virtual files
+  ---
+  duration_ms: 0.857831
+  type: 'test'
+  ...
+# Subtest: unknown service fault is rejected and reset is safe
+ok 4 - unknown service fault is rejected and reset is safe
+  ---
+  duration_ms: 0.196155
+  type: 'test'
+  ...
+# Subtest: cat never exposes JavaScript internals
+ok 5 - cat never exposes JavaScript internals
+  ---
+  duration_ms: 0.243162
+  type: 'test'
+  ...
+# Subtest: meminfo and free agree before and after boot
+ok 6 - meminfo and free agree before and after boot
+  ---
+  duration_ms: 0.368304
+  type: 'test'
+  ...
+# Subtest: recovery mode requires cleanup before the next boot
+ok 7 - recovery mode requires cleanup before the next boot
+  ---
+  duration_ms: 1.053525
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 90.861008

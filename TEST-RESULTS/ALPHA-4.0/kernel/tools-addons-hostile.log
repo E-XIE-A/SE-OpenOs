@@ -1,0 +1,44 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32475 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 8192 KiB, 5112 KiB free
+[ok] audit log: will be kept on the disk
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> mem
+total 524288 KiB, free 519056 KiB, page size 16 KiB
+openos> run sh
+SE OpenOS shell. Type 'help'.
+sh> addons
+off  lamps            nine lamps, nine switches and no plan, a game
+off  lantern          find the way out of a dark cave, a game
+on   dir              lists a folder
+on   odd              
+on   long             aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+off  last             still shown
+sh> dir
+sh: dir: not from this build, and not signed
+sh> /addons/dir/dir
+sh: /addons/dir/dir: not from this build, and not signed
+sh> mytool
+sh: mytool: not from this build, and not signed
+sh> cd /addons/dir
+sh> ./dir
+sh: ./dir: not from this build, and not signed
+sh> cat /home/note
+precious
+sh> exit 0
+Finished with status 0.
+openos> ps
+PID   PARENT  NAME        STATE     MEM KiB  CPU ms  SYSCALLS
+openos> mem
+total 524288 KiB, free 519056 KiB, page size 16 KiB
+openos> off
+Shutting down.

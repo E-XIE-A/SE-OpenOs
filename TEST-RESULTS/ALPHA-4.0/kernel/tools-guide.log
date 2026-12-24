@@ -1,0 +1,57 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32475 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 16384 KiB, 15732 KiB free
+[ok] audit log: will be kept on the disk
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> run sh
+SE OpenOS shell. Type 'help'.
+sh> ls /home
+welcome
+sh> cd /home
+sh> mkdir notes
+sh> echo buy milk > notes/list
+sh> echo buy bread >> notes/list
+sh> cat notes/list
+buy milk
+buy bread
+sh> sort notes/list | head -1
+buy bread
+sh> cp notes/list notes/copy
+sh> find /home copy
+/home/notes/copy
+sh> grep milk notes/list
+buy milk
+sh> calc 12*30
+360
+sh> date
+Thu 24 Dec 2026 04:25:40 UTC
+sh> rm -r notes
+sh> help
+PROGRAM [ARGUMENT] [| PROGRAM ...] [&]
+Programs: echo cat upper wc ps sleep log hello counter spin init sh, and those in /bin (ls /bin)
+Built in: help, cd, pwd, exit [STATUS], kill PID (programs started here), history, source FILE
+< FILE, > FILE, >> FILE; ONE ; TWO, ONE && TWO, ONE || TWO; 'text' and "text"; $? is the last status.
+!! repeats a line, !5 repeats line 5 of the history.
+Ctrl+C stops a program, Ctrl+D ends input, Ctrl+\ returns to the kernel console.
+sh> netstat
+no network device
+in 0 packets, out 0, bad 0, dropped 0, sent again 0
+PID  LOCAL  REMOTE  STATE  UNREAD  UNSENT
+sh> addons
+on   lamps            nine lamps, nine switches and no plan, a game
+on   lantern          find the way out of a dark cave, a game
+sh> addons off lamps
+sh> addons on lamps
+sh> exit $?
+Finished with status 0.
+openos> off
+Shutting down.

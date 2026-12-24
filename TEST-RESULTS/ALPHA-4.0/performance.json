@@ -1,0 +1,32 @@
+{
+  "version": "4.0",
+  "measured": {
+    "calculate": 463680.0,
+    "copy": 320000.0,
+    "system-call": 887800.0,
+    "memory": 61984.0,
+    "pipe": 42632.0,
+    "talk": 32760.0,
+    "start": 1250.0,
+    "write": 9728.0,
+    "read": 31744.0,
+    "files": 466.0,
+    "download": 17233.5,
+    "upload": 14648.4
+  },
+  "baseline": {
+    "calculate": 369520.0,
+    "copy": 341504.0,
+    "system-call": 700400.0,
+    "memory": 23584.0,
+    "pipe": 32424.0,
+    "talk": 19094.0,
+    "start": 628.0,
+    "write": 7529.0,
+    "read": 22016.0,
+    "files": 133.0,
+    "download": 14648.4,
+    "upload": 12207.0
+  },
+  "problems": []
+}

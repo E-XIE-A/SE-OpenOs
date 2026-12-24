@@ -1,0 +1,538 @@
+{
+ "schema": 1,
+ "version": "4.0",
+ "mode": "quick",
+ "seed": 1,
+ "date": "2026-12-23 21:34:30",
+ "minutes": 4.5,
+ "kernel": "67f43dd91a9019b6",
+ "qemu": "QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)",
+ "host": "Linux x86_64, 2 CPUs",
+ "load": 1.2,
+ "passed": 35,
+ "failed": 0,
+ "skipped": [],
+ "boots": 54,
+ "images": 165,
+ "metrics": {
+  "time: boot": 125965,
+  "time: 20000 pages": 169330,
+  "time: 10000 switches": 12577,
+  "time: 100 programs": 35155,
+  "time: 200000 calls": 77572,
+  "time: 20 pipes": 104184,
+  "time: selftest": 14091120,
+  "size: pages_total": 8192,
+  "size: pages_used": 314,
+  "size: kernel_kib": 2640,
+  "size: kernel.elf bytes": 1882880,
+  "count: self-tests": 192,
+  "desktop: boot": 178918,
+  "desktop: 20 programs from the disk": 63841,
+  "desktop: 20 pictures": 650007,
+  "desktop: 5 windows": 124757,
+  "size: pages_used with a screen": 1220,
+  "wall: seconds to the prompt": 0.2
+ },
+ "cases": [
+  {
+   "name": "measure:0",
+   "passed": true,
+   "problems": [],
+   "details": "boot 126.0 ms, self-tests 14.09 s of guest time, desktop ready after 179 ms",
+   "seconds": 20.6,
+   "boots": 5,
+   "images": 0,
+   "metrics": {
+    "time: boot": 125965,
+    "time: 20000 pages": 169330,
+    "time: 10000 switches": 12577,
+    "time: 100 programs": 35155,
+    "time: 200000 calls": 77572,
+    "time: 20 pipes": 104184,
+    "time: selftest": 14091120,
+    "size: pages_total": 8192,
+    "size: pages_used": 314,
+    "size: kernel_kib": 2640,
+    "size: kernel.elf bytes": 1882880,
+    "count: self-tests": 192,
+    "desktop: boot": 178918,
+    "desktop: 20 programs from the disk": 63841,
+    "desktop: 20 pictures": 650007,
+    "desktop: 5 windows": 124757,
+    "size: pages_used with a screen": 1220,
+    "wall: seconds to the prompt": 0.2
+   },
+   "shape": {}
+  },
+  {
+   "name": "stress:1:80",
+   "passed": true,
+   "problems": [],
+   "details": "80 steps, 64 MB, 4 CPU, with disk; started 99, clean 18, short 24, killed 57, refused 9, shortages 4, from disk 5, epochs 2",
+   "seconds": 3.2,
+   "boots": 1,
+   "images": 1,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "rights:1:80",
+   "passed": true,
+   "problems": [],
+   "details": "80 steps, 256 MB, 4 CPU, with disk; started 40, clean 33, short 5, killed 1, refused 9, shortages 1, from disk 7, epochs 2; 302 audit records, 44 lost, 3 programs compared with them",
+   "seconds": 2.8,
+   "boots": 1,
+   "images": 1,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "net:1:80",
+   "passed": true,
+   "problems": [],
+   "details": "41 calls out, 0 of 3 calls in, 36 datagrams, 4 broken off; started 65, clean 23, short 12, killed 30, refused 12, shortages 1, from disk 1, epochs 2",
+   "seconds": 6.7,
+   "boots": 1,
+   "images": 1,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "hostile:1:6",
+   "passed": true,
+   "problems": [],
+   "details": "48 calls, 32 datagrams, 1 discover, 5036 frames, 721 interference, 586 noise, 6 refused, 1 request, 62 whole; started 57, clean 26, short 28, killed 3, refused 124, shortages 0, from disk 1, epochs 1",
+   "seconds": 29.9,
+   "boots": 1,
+   "images": 1,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "windows:1:80",
+   "passed": true,
+   "problems": [],
+   "details": "80 steps, 128 MB, 1 CPU, with disk; started 21, clean 11, short 9, killed 1, refused 9, shortages 1, from disk 5, epochs 2, user 186, windows 38",
+   "seconds": 17.5,
+   "boots": 1,
+   "images": 1,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "desktop:1:10",
+   "passed": true,
+   "problems": [],
+   "details": "27 acts in 10 s, 256 MB, 0 more programs; started 102, clean 29, short 68, killed 5, refused 299, from disk 15, epochs 1",
+   "seconds": 12.1,
+   "boots": 1,
+   "images": 1,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "program:1:16",
+   "passed": true,
+   "problems": [],
+   "details": "16 files; signed 0, refused 16, stopped by a fault 0, ended 6, killed 1",
+   "seconds": 1.0,
+   "boots": 1,
+   "images": 1,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "audit:1:3",
+   "passed": true,
+   "problems": [],
+   "details": "3 records; noise: head, forged: log, cut: log",
+   "seconds": 2.5,
+   "boots": 4,
+   "images": 6,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "settings:1",
+   "passed": true,
+   "problems": [],
+   "details": "noise: 2962 bytes",
+   "seconds": 1.7,
+   "boots": 2,
+   "images": 1,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "wild:1:80",
+   "passed": true,
+   "problems": [],
+   "details": "80 steps, 64 MB, 1 CPU, with disk; started 19, clean 12, short 6, killed 1, refused 8, shortages 1, from disk 4, epochs 2, user 206, windows 50",
+   "seconds": 14.5,
+   "boots": 1,
+   "images": 1,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "io-error:1",
+   "passed": true,
+   "problems": [],
+   "details": "error at flush 21 (5); 2 saves worked",
+   "seconds": 0.4,
+   "boots": 2,
+   "images": 2,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "short-io:1",
+   "passed": true,
+   "problems": [],
+   "details": "short at write 125 (0); 1 saves worked",
+   "seconds": 0.3,
+   "boots": 2,
+   "images": 2,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "slow-io:1",
+   "passed": true,
+   "problems": [],
+   "details": "delay at write 45 (0.46), delay at write 48 (0.29), delay at write 63 (0.25) and 21 more; 14 saves worked",
+   "seconds": 7.3,
+   "boots": 2,
+   "images": 2,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "vanish:1",
+   "passed": true,
+   "problems": [],
+   "details": "vanish at flush 5; 0 saves worked",
+   "seconds": 0.4,
+   "boots": 2,
+   "images": 2,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "shrink:1",
+   "passed": true,
+   "problems": [],
+   "details": "cut to 1663 of 2048 KiB before the start; refused, then the whole disk came back",
+   "seconds": 0.4,
+   "boots": 2,
+   "images": 2,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "missing:1",
+   "passed": true,
+   "problems": [],
+   "details": "one start without the disk, one with it again",
+   "seconds": 0.4,
+   "boots": 2,
+   "images": 2,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "damage:1",
+   "passed": true,
+   "problems": [],
+   "details": "noise in the metadata; status 0, 6 saves worked",
+   "seconds": 0.3,
+   "boots": 2,
+   "images": 2,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "cut-kill:1",
+   "passed": true,
+   "problems": [],
+   "details": "killed after 42 saves",
+   "seconds": 0.5,
+   "boots": 2,
+   "images": 2,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "cut-log:1:40",
+   "passed": true,
+   "problems": [],
+   "details": "40 power cuts in a log of 1116 writes and flushes, saves",
+   "seconds": 1.6,
+   "boots": 3,
+   "images": 125,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "pause:1",
+   "passed": true,
+   "problems": [],
+   "details": "paused 18 times, up to 1.0 s; 80 steps, 64 MB, 4 CPU, with disk; started 22, clean 15, short 7, killed 0, refused 5, shortages 1, from disk 5, epochs 2, user 211, windows 39",
+   "seconds": 31.4,
+   "boots": 1,
+   "images": 1,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "freeze:1",
+   "passed": true,
+   "problems": [],
+   "details": "frozen 16 times, up to 1.0 s; 80 steps, 64 MB, 4 CPU, with disk; started 21, clean 13, short 8, killed 0, refused 3, shortages 0, from disk 4, epochs 2, user 195, windows 43",
+   "seconds": 31.1,
+   "boots": 1,
+   "images": 1,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "stall:1",
+   "passed": true,
+   "problems": [],
+   "details": "delay at write 99 (12.5); 1 saves worked",
+   "seconds": 12.9,
+   "boots": 2,
+   "images": 2,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "idle:0",
+   "passed": true,
+   "problems": [],
+   "details": "an idle machine uses 1.3% of one host core",
+   "seconds": 18.2,
+   "boots": 1,
+   "images": 0,
+   "metrics": {
+    "idle_host_cpu": 0.013
+   },
+   "shape": {}
+  },
+  {
+   "name": "shape:1",
+   "passed": true,
+   "problems": [],
+   "details": "96 MB, 4 CPU, cortex-a76, screen: selftest",
+   "seconds": 14.1,
+   "boots": 1,
+   "images": 0,
+   "metrics": {},
+   "shape": {
+    "ram": 96,
+    "cpus": 4,
+    "devices": [
+     "screen"
+    ],
+    "cpu": "cortex-a76",
+    "exact": false,
+    "work": "selftest"
+   }
+  },
+  {
+   "name": "shape:2",
+   "passed": true,
+   "problems": [],
+   "details": "128 MB, 7 CPU, cortex-a76, keyboard: prompt",
+   "seconds": 1.3,
+   "boots": 1,
+   "images": 0,
+   "metrics": {
+    "prompt_seconds": 0.27
+   },
+   "shape": {
+    "ram": 128,
+    "cpus": 7,
+    "devices": [
+     "keyboard"
+    ],
+    "cpu": "cortex-a76",
+    "exact": false,
+    "work": "prompt"
+   }
+  },
+  {
+   "name": "shape:3",
+   "passed": true,
+   "problems": [],
+   "details": "256 MB, 2 CPU, max, screen + keyboard: prompt",
+   "seconds": 1.9,
+   "boots": 1,
+   "images": 0,
+   "metrics": {
+    "prompt_seconds": 0.19
+   },
+   "shape": {
+    "ram": 256,
+    "cpus": 2,
+    "devices": [
+     "screen",
+     "keyboard"
+    ],
+    "cpu": "max",
+    "exact": false,
+    "work": "prompt"
+   }
+  },
+  {
+   "name": "shape:4",
+   "passed": true,
+   "problems": [],
+   "details": "512 MB, 5 CPU, max, disk: prompt",
+   "seconds": 0.5,
+   "boots": 1,
+   "images": 1,
+   "metrics": {
+    "prompt_seconds": 0.35
+   },
+   "shape": {
+    "ram": 512,
+    "cpus": 5,
+    "devices": [
+     "disk"
+    ],
+    "cpu": "max",
+    "exact": false,
+    "work": "prompt"
+   }
+  },
+  {
+   "name": "shape:5",
+   "passed": true,
+   "problems": [],
+   "details": "1024 MB, 8 CPU, max, screen + disk: prompt",
+   "seconds": 1.6,
+   "boots": 1,
+   "images": 1,
+   "metrics": {
+    "prompt_seconds": 1.29
+   },
+   "shape": {
+    "ram": 1024,
+    "cpus": 8,
+    "devices": [
+     "screen",
+     "disk"
+    ],
+    "cpu": "max",
+    "exact": false,
+    "work": "prompt"
+   }
+  },
+  {
+   "name": "shape:6",
+   "passed": true,
+   "problems": [],
+   "details": "2048 MB, 3 CPU, neoverse-n1, keyboard + disk: prompt",
+   "seconds": 3.6,
+   "boots": 1,
+   "images": 1,
+   "metrics": {
+    "prompt_seconds": 0.54
+   },
+   "shape": {
+    "ram": 2048,
+    "cpus": 3,
+    "devices": [
+     "keyboard",
+     "disk"
+    ],
+    "cpu": "neoverse-n1",
+    "exact": false,
+    "work": "prompt"
+   }
+  },
+  {
+   "name": "shape:7",
+   "passed": true,
+   "problems": [],
+   "details": "3072 MB, 6 CPU, neoverse-n1, screen + keyboard + disk: prompt",
+   "seconds": 5.3,
+   "boots": 1,
+   "images": 1,
+   "metrics": {
+    "prompt_seconds": 1.81
+   },
+   "shape": {
+    "ram": 3072,
+    "cpus": 6,
+    "devices": [
+     "screen",
+     "keyboard",
+     "disk"
+    ],
+    "cpu": "neoverse-n1",
+    "exact": false,
+    "work": "prompt"
+   }
+  },
+  {
+   "name": "shape:8",
+   "passed": true,
+   "problems": [],
+   "details": "4096 MB, 1 CPU, neoverse-n1, pointer: prompt",
+   "seconds": 0.3,
+   "boots": 1,
+   "images": 0,
+   "metrics": {
+    "prompt_seconds": 0.2
+   },
+   "shape": {
+    "ram": 4096,
+    "cpus": 1,
+    "devices": [
+     "pointer"
+    ],
+    "cpu": "neoverse-n1",
+    "exact": false,
+    "work": "prompt"
+   }
+  },
+  {
+   "name": "shortage:1:40",
+   "passed": true,
+   "problems": [],
+   "details": "40 steps, 64 MB, 4 CPU, without disk; started 18, clean 1, short 17, killed 0, refused 52, shortages 9, epochs 1",
+   "seconds": 0.9,
+   "boots": 1,
+   "images": 0,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "refuse:1",
+   "passed": true,
+   "problems": [],
+   "details": "a64fx has no 16 KiB pages: one clear message, then off",
+   "seconds": 0.1,
+   "boots": 1,
+   "images": 0,
+   "metrics": {},
+   "shape": {}
+  },
+  {
+   "name": "signed:1",
+   "passed": true,
+   "problems": [],
+   "details": "16 files; signed 10, refused 6, stopped by a fault 0, ended 3, killed 0",
+   "seconds": 23.3,
+   "boots": 1,
+   "images": 1,
+   "metrics": {},
+   "shape": {}
+  }
+ ],
+ "compared_with": null,
+ "changes": []
+}

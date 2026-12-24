@@ -97,7 +97,8 @@ def test_wrong_files_next_to_it_are_noticed(tmp_path):
     assert "expected one" in problems(tmp_path)[0]
 
 
-@pytest.mark.parametrize("name", ["../outside", "/etc/x", TOP + "../../x", "C:/x", TOP + "a\\b", "elsewhere/x"])
+@pytest.mark.parametrize("name", ["../outside", "/etc/x", TOP + "../../x", "C:/x", "elsewhere/x",
+    pytest.param(TOP + "a\\b", marks=pytest.mark.skipif(sys.platform == "win32", reason="Python for Windows reads and writes this as a folder"))])
 def test_nothing_is_unpacked_from_a_zip_that_leaves_its_folder(tmp_path, monkeypatch, name):
     folder = release(tmp_path / "r", extra=lambda zf: zf.writestr(name, b"x"))
     monkeypatch.setattr(ZipFile, "extractall", lambda *a, **k: pytest.fail("it was unpacked"))

@@ -1,0 +1,21 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32475 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+[ok] audit log: in memory only
+virtio slot 31: old interface, ignored
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> net
+No network device. Only connections inside this machine (127.0.0.1) work.
+received 0 packets, 0 bytes; sent 0 packets, 0 bytes
+refused as bad 0, dropped 0, sent again 0, resets sent 0
+openos> off
+Shutting down.

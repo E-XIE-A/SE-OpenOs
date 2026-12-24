@@ -1,0 +1,52 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32475 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+[ok] audit log: in memory only
+[ok] network: 52:54:00:12:34:56, asking for an address
+
+Type 'help' for commands.
+openos> run ping good.test 1
+93.184.216.34: answer after 0.8 ms
+1 of 1 answered
+Finished with status 0.
+openos> run ping alias.test 1
+93.184.216.34: answer after 0.1 ms
+1 of 1 answered
+Finished with status 0.
+openos> run ping none.test 1
+ping: none.test: no such name
+Finished with status 1.
+openos> run ping circle.test 1
+ping: circle.test: no answer
+Finished with status 1.
+openos> run ping 192.168.77.99 1
+192.168.77.99: no answer
+0 of 1 answered
+Finished with status 1.
+openos> run nettest udp-out good.test 7 20
+udp: all answers right
+Finished with status 0.
+openos> run ping slow.test 1
+93.184.216.34: answer after 0.2 ms
+1 of 1 answered
+Finished with status 0.
+openos> run ping bad..name
+ping: bad..name: not a usable address or name
+Finished with status 1.
+openos> net
+address  192.168.77.20
+mask     255.255.255.0
+gateway  192.168.77.1
+names    192.168.77.1
+lease    3584 seconds left
+received 112 packets, 14691 bytes; sent 40 packets, 2986 bytes
+refused as bad 60, dropped 1, sent again 0, resets sent 0
+openos> off
+Shutting down.

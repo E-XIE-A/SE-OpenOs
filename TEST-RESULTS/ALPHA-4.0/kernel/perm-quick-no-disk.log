@@ -1,0 +1,50 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 128 MiB, 7899 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+[ok] audit log: in memory only
+[--] no network device; only connections inside this machine
+PASS: crypto: SHA-256 and SHA-512 match the NIST examples
+PASS: crypto: Ed25519 accepts the RFC 8032 signatures
+PASS: crypto: Ed25519 refuses every changed signature, key and message
+PASS: crypto: Ed25519 refuses second forms of numbers and weak keys
+PASS: crypto: ChaCha20 matches RFC 8439
+PASS: random: numbers do not repeat
+PASS: random: the stack guard was replaced at start-up
+PASS: permissions: directories cover exactly what is inside them
+PASS: permissions: only a system-level right can change /bin and /apps
+PASS: permissions: a combined set never allows more than either one (20,000 random pairs)
+PASS: permissions: a combined set allows everything that both allow
+PASS: permissions: the kernel's own threads are not limited
+PASS: permissions: every system call has a rule, and the default is small
+PASS: permissions: with none, every protected system call is refused
+PASS: permissions: windows and the network do not show what other programs do
+unsigned: console only
+PASS: permissions: the minimal set is the console and nothing else
+PASS: permissions: giving some up is final, for a program and its children
+PASS: random: every start has another place for the stack and the heap
+PASS: random: programs get random numbers, and bad requests are refused
+PASS: random: strong numbers are promised only with an entropy device
+[permtest, pid 30] stopped: breakpoint (PC 0x4002c8)
+PASS: random: a program that overruns a stack buffer is stopped
+PASS: permissions: nothing is left behind
+PASS: programs: a file that is not from this build gets the minimal set, whatever its name
+PASS: programs: a damaged footer is refused and recorded, never treated as unsigned
+PASS: programs: every program in the kernel has a line in perm_programs.h
+PASS: limits: a program opened from the launcher is a family of its own
+PASS: audit: events are recorded in the chain
+PASS: audit: text that is too long is cut to fit
+PASS: audit: a change to any part of a record is noticed
+      5000 refusals became 10 records and 1 summaries
+PASS: audit: a flood of refusals is limited and its size is recorded
+[probe, pid 35] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400630)
+PASS: audit: kills and faults are recorded
+PASS: audit: old records make way and the chain still holds
+SKIP: permission tests for files: no disk to write to
+PERM-TEST: passed
