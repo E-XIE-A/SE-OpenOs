@@ -59,7 +59,6 @@ It found nine bugs, two of them serious, and no way around the permissions, the 
 8. **`ping` measures in microseconds.** The kernel hides its fine timer from programs, because it helps attacks that measure time. Programs with the network get a little of it back.
 9. **All packets are read inside the kernel.** A mistake there would bypass every permission. The code is tested with hostile packets and memory checks, but it is new.
 10. **The log shows that the network was used, not for what.** After data has left, the log cannot say where it went.
-
 11. **A file that the shell hands over counts against whoever opened it.** So a signed program that writes to its output can use more of the disk than its own limit allows.
 12. **One family of four programs can open all 15 windows.** The launcher then has to wait until one is closed. The keyboard can always close them.
 
