@@ -7,6 +7,8 @@
 
 FOLDER holds the three ZIP files that release-build.py makes, each with its .sha256 file.
 It checks that a release is complete and undamaged. It cannot tell who made it: the files are not signed.
+Without --build and --boot nothing from the ZIP is started. These two run its Makefile and its test
+program, so use them only for a release that you trust.
 """
 from __future__ import annotations
 import argparse
@@ -23,12 +25,14 @@ from zipfile import BadZipFile, ZipFile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import manifest  # noqa: E402
 import sign  # noqa: E402
+import version as labels  # noqa: E402
 
 BUILT = ("kernel/kernel.elf", "kernel/bin", "kernel/apps", "kernel/addons")
 BOOTS = ("selftest-512M", "whole-system")
 UNWANTED = re.compile(r"(^|/)(\.git|__pycache__|\.pytest_cache|keys)(/|$)|\.(pyc|pyo|o|stamp|img|key)$")
 PRIVATE_KEY = re.compile(re.escape(sign.KEY_HEADER.encode()) + rb"\s+[0-9a-f]{64}")
 MOST = 400 * 1024 * 1024                    # unpacked; far more than any release
+ENTRIES = 20_000                            # files in one ZIP
 
 
 def papers(version: str) -> list[str]:
@@ -52,7 +56,10 @@ def contents(zf: ZipFile, name: str, top: str = "") -> list[str]:
     problems = []
     if sum(entry.file_size for entry in zf.infolist()) > MOST:
         return [f"{name}: far too large when unpacked"]
-    names = [entry.filename for entry in zf.infolist()]
+    if len(zf.infolist()) > ENTRIES:
+        return [f"{name}: too many files"]
+    # As Windows sees them: no difference between capitals and small letters, and no dots or spaces at the end.
+    names = ["/".join(part.rstrip(". ") for part in entry.filename.lower().split("/")) for entry in zf.infolist()]
     if len(set(names)) != len(names):
         problems.append(f"{name}: a file is in it twice")
     for entry in zf.infolist():
@@ -67,7 +74,7 @@ def contents(zf: ZipFile, name: str, top: str = "") -> list[str]:
         return problems
     try:
         bad = zf.testzip()
-    except (BadZipFile, OSError, ValueError) as error:
+    except Exception as error:              # damaged, encrypted, or packed in a way that Python does not know
         return [f"{name}: damaged ({error})"]
     return [f"{name}: {bad} is damaged"] if bad else []
 
@@ -99,9 +106,12 @@ def engineering(root: Path, version: str) -> list[str]:
     except (manifest.ManifestError, OSError) as error:
         problems.append(f"{manifest.NAME}: {error}")
     problems += [f"{path.relative_to(root)}: holds a private key" for path in root.rglob("*") if path.is_file() and PRIVATE_KEY.search(path.read_bytes())]
-    if subprocess.run([sys.executable, str(root / "tools/version.py")], capture_output=True).returncode:
-        problems.append("the version labels do not agree")
-    return problems
+    labels.ROOT = root                      # our own check reads its files; nothing from the ZIP is started
+    try:
+        wrong = labels.problems()
+    except (OSError, ValueError) as error:
+        wrong = [str(error)]
+    return problems + (["the version labels do not agree: " + "; ".join(wrong)] if wrong else [])
 
 
 def tree(root: Path, name: str) -> dict[str, bytes]:
@@ -138,9 +148,10 @@ def check(folder: Path, with_build=False, with_boot=False):
     lab = found[0]
     version = lab.stem.removeprefix("SE-OpenOS-Engineering-Lab-")
     mobile, phone = folder / f"SE-OpenOS-Mobile-Install-Ready-{version}.zip", folder / f"SE-OpenOS-{version}.utm.zip"
-    missing = [f"{path.name}: missing" for path in (mobile, phone) if not path.is_file()]
-    yield "the files", missing
-    if missing:
+    wrong = [f"{path.name}: missing" for path in (mobile, phone) if not path.is_file()]
+    wrong = wrong or [f"{path.name}: far too large" for path in (lab, mobile, phone) if path.stat().st_size > MOST]
+    yield "the files", wrong
+    if wrong:
         return
     yield "checksums", [p for path in (lab, mobile, phone) for p in checksum(path)]
     top = f"SE-OpenOS-Engineering-Lab-{version}/"
@@ -158,7 +169,10 @@ def check(folder: Path, with_build=False, with_boot=False):
         with ZipFile(lab) as zf:
             zf.extractall(scratch)
         root = Path(scratch) / top
-        wrong = engineering(root, version)
+        try:
+            wrong = engineering(root, version)
+        except (ValueError, KeyError, TypeError, AttributeError, OSError, RecursionError) as error:
+            wrong = [f"cannot be read: {type(error).__name__}: {error}"]
         yield "papers, labels, stored results and keys", wrong
         if any(p.startswith("missing: ") for p in wrong):
             return
@@ -187,7 +201,8 @@ def main() -> int:
         print("PASS:" if not problems else "FAIL:", what)
         for problem in problems[:20]:
             print("     ", problem)
-    print("RELEASE:", "PASS" if good else "FAIL")
+    left = [what for what, done in (("not built again", args.build), ("not started", args.boot)) if not done]
+    print("RELEASE:", "PASS" if good else "FAIL", *([f"({', '.join(left)})"] if left else []))
     return not good
 
 
