@@ -7,6 +7,7 @@
 
 #define SHADOW     12
 #define ROUND      6
+#define FOOT       10                       /* rows at the bottom of a window with round corners or the mark for resizing */
 #define C_EDGE_ON  0x3b434au                /* edge of the front window */
 #define C_RAISED   0x171b1fu                /* messages lie above the windows */
 #define TOOL_W     28
@@ -66,7 +67,7 @@ static void draw_picture(const struct window *w) {
 }
 static void draw_window(const struct window *w, bool on, struct rect part) {
     struct rect f = frame_of(w);
-    if (covers((struct rect){ f.x + 1, f.y + TITLE_H + 1, w->w, w->h - ROUND }, part)) { draw_picture(w); return; }
+    if (covers((struct rect){ f.x + 1, f.y + TITLE_H + 1, w->w, w->h - FOOT }, part)) { draw_picture(w); return; }
     for (int i = SHADOW; i > 0; i--) {      /* falls downwards */
         unsigned alpha = (unsigned)(SHADOW + 1 - i) * 10;
         gfx_blend(&scene, (struct rect){ f.x - i, f.y + 4 + SHADOW - i, 1, f.h - 4 - SHADOW + 2 * i }, 0, alpha);
@@ -119,9 +120,9 @@ static void draw_toast(int i) {
 /* ---- the list of windows in the status bar ---- */
 static struct { int id, x, w; } tabs[APP_WINDOWS];
 static int tab_count;
-int app_tab_at(int x) {
+int app_tab_at(int x) {                     /* the window may have closed since the list was drawn */
     if (x < TABS_X - FONT_W) return APP_TAB_NAME;
-    for (int i = 0; i < tab_count; i++) if (x >= tabs[i].x && x < tabs[i].x + tabs[i].w) return tabs[i].id;
+    for (int i = 0; i < tab_count; i++) if (x >= tabs[i].x && x < tabs[i].x + tabs[i].w) return app_windows[tabs[i].id].used ? tabs[i].id : -1;
     return -1;
 }
 static const char *name_of(int id) { return app_windows[id].owner ? app_process_name(app_windows[id].owner) : "console"; }

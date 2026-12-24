@@ -282,6 +282,107 @@ static void test_input(void) {
     settle();
     check(pmm_free_count() == before && !app_pages, "windows: nothing is left behind after all that");
 }
+/* Found by the virtual laboratory (branch work/lab): each of these went wrong once. */
+static uint64_t sum_of_screen(void) {
+    const struct surface *f = screen_front();
+    uint64_t sum = 0;
+    for (int y = 0; y < SCREEN_H; y++) for (int x = 0; x < SCREEN_W; x++) sum = sum * 31 + f->px[y * f->stride + x];
+    return sum;
+}
+/* Only changes are drawn. Drawing everything, or any part of it once more, must give the same picture. */
+static bool screen_is_true(void) {
+    if (!screen_active()) return true;
+    app_lock();
+    app_toast_tick();
+    app_present();
+    uint64_t was = sum_of_screen();
+    app_damage((struct rect){ 0, 0, SCREEN_W, SCREEN_H });
+    app_present();
+    bool same = sum_of_screen() == was;
+    const struct window *w = &app_windows[app_order[app_open_count - 1]];
+    for (int corner = 0; corner < 4; corner++) for (int y = -14; y < 14; y++) for (int x = -14; x < 14; x += 2) {
+        app_damage((struct rect){ w->x + (corner & 1 ? APP_FRAME_W(w) : 0) + x, w->y + (corner & 2 ? APP_FRAME_H(w) : 0) + y, 3, 2 });
+        app_present();
+    }
+    same = (same && sum_of_screen() == was) || app_toasts_changed;      /* a new message is drawn with the next picture */
+    app_unlock();
+    return same;
+}
+static bool somebody_listens(void) {        /* a window that can be seen, and one of them has the keyboard */
+    bool visible = false;
+    for (int i = 0; i < APP_WINDOWS; i++) visible = visible || (app_windows[i].used && !app_windows[i].hidden);
+    return !visible || app_focused() >= 0;
+}
+static void test_rare_cases(void) {
+    enum { SHIFT = 42, ALT = 56, TAB = 15, M = 50, LEFT = 105, RIGHT = 106, DOWN = 108 };
+    struct keys k = {0};
+    size_t before = pmm_free_count();
+    int a = proc_spawn("apptest", "hold", 0), b = proc_spawn("apptest", "flood", 0), id = 0;
+    struct window *wa = shown(a, 1), *wb = shown(b, 1);
+    bool ok = wa && wb;
+    for (int i = 0; ok && i < 5; i++) { thread_sleep(3); ok = screen_is_true(); }       /* its title changes from "test" to "one" */
+    stop(b);
+    check(ok && screen_is_true(), "windows: the screen shows exactly what drawing everything again gives");
+
+    for (int i = 0; i < 500 && app_tabs_changed && screen_active(); i++) thread_sleep(1);
+    app_lock();
+    int x = -1;
+    for (int i = 0; wa && i < SCREEN_W && x < 0; i++) if (app_tab_at(i) == wa - app_windows) x = i;
+    ok = x >= 0 || !screen_active();
+    if (x >= 0) { wa->used = false; ok = app_tab_at(x) < 0; wa->used = true; }          /* as if it had closed since the list was drawn */
+    app_unlock();
+    check(ok, "windows: a click on the name of a window that has just closed does nothing");
+
+    b = proc_spawn("files", "", 0);
+    wb = shown(b, 1);
+    app_lock();
+    with(&k, ALT, M);
+    app_key(&k, SHIFT, 1); with(&k, ALT, TAB); app_key(&k, SHIFT, 0);
+    ok = wa && wb;
+    for (int i = 0; i < 3; i++) { ok = ok && somebody_listens(); with(&k, ALT, M); }
+    check(ok && somebody_listens(), "windows: with hidden ones in between, one that can be seen has the keyboard");
+    if (wb) with(&k, ALT, (unsigned)(wb - app_windows) + 2);
+    for (int i = 0; wb && i < 60; i++) with(&k, ALT, LEFT);
+    app_key(&k, SHIFT, 1);
+    for (int i = 0; wb && i < 20; i++) with(&k, ALT, LEFT);
+    app_key(&k, SHIFT, 0);
+    app_unlock();
+    for (int i = 0; wb && i < 500 && wb->w != 2 * APP_MIN_W; i++) thread_sleep(1);
+    check(wb && wb->w == 2 * APP_MIN_W && wb->x + APP_FRAME_W(wb) >= 96, "windows: one that is made narrower stays on the screen");
+    stop(b);
+
+    b = proc_spawn("editor", "", 0);        /* its picture does not fit into its memory at the largest size */
+    wb = shown(b, 1);
+    app_lock();
+    app_key(&k, SHIFT, 1);
+    for (int i = 0; wb && i < 20; i++) { with(&k, ALT, RIGHT); with(&k, ALT, DOWN); }
+    app_key(&k, SHIFT, 0);
+    app_unlock();
+    for (int i = 0; wb && i < 500 && wb->used && (wb->waiting >> APP_RESIZE & 1); i++) thread_sleep(1);
+    app_lock();
+    if (wb && wb->used) press(&k, 30);
+    app_unlock();
+    for (int i = 0; wb && i < 500 && wb->used && wb->count; i++) thread_sleep(1);       /* it has come back for the next event */
+    check(windows_of(b, &id) == 1, "windows: one that cannot get any larger keeps what is in it");
+    stop(b);
+    stop(a);
+
+    app_note(NULL, "A message with a coloured line.");
+    thread_sleep(3);
+    struct app_look was = app_look, other = { (was.accent + 1) % APP_ACCENTS, was.clock, was.speed, 0 };
+    app_lock();
+    app_look_set(&other);
+    app_look_changed();
+    app_unlock();
+    ok = screen_is_true();
+    app_lock();
+    app_look_set(&was);
+    app_look_changed();
+    for (int i = 0; i < APP_TOASTS; i++) app_toast_drop(0);
+    app_unlock();
+    check(ok, "settings: a new colour reaches everything on the screen");
+    check(pmm_free_count() == before && !app_pages, "windows: nothing is left behind after the rare cases");
+}
 static void test_pointer(void) {
     struct app_pointer_state s = { .max = { 32767, 32767 } };
     app_pointer_feed(&s, 3, 0, 32767, 3);
@@ -436,6 +537,7 @@ void selftest_app(void) {
     test_turns();
     test_attacks();
     test_input();
+    test_rare_cases();
     app_allowed = was;
     test_pointer();
     test_settings();

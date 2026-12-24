@@ -77,10 +77,11 @@ static bool take(const struct process *p, struct app_event *out) {     /* interr
     return false;
 }
 
-/* ---- order and focus: the front window that is not hidden has the keyboard ---- */
+/* ---- order and focus: the front window that is not hidden has the keyboard ----
+ * Going backwards through the windows puts a visible one behind hidden ones, so the last in the list may be hidden. */
 int app_focused(void) {
-    int top = app_open_count ? app_order[app_open_count - 1] : -1;
-    return top >= 0 && !app_windows[top].hidden ? top : -1;
+    for (int i = app_open_count - 1; i >= 0; i--) if (!app_windows[app_order[i]].hidden) return app_order[i];
+    return -1;
 }
 static void focus_moved(int before) {
     int now = app_focused();
@@ -118,12 +119,12 @@ static void hide(int id) {                  /* hidden windows are at the back, s
 static void next_window(bool backwards) {
     if (app_open_count < 2) { if (app_open_count) raise(app_order[0]); return; }
     if (!backwards) { raise(app_order[0]); return; }
-    int top = app_order[app_open_count - 1], under = app_order[app_open_count - 2];
-    move_in_order(top, 0);
-    app_damage_window(&app_windows[top]);
-    app_windows[under].hidden = false;
-    app_damage_window(&app_windows[under]);
-    focus_moved(top);
+    int before = app_focused();
+    if (before >= 0) { move_in_order(before, 0); app_damage_window(&app_windows[before]); }
+    int now = app_order[app_open_count - 1];
+    app_windows[now].hidden = false;
+    app_damage_window(&app_windows[now]);
+    focus_moved(before);
 }
 
 /* ---- opening and closing ---- */
@@ -199,7 +200,7 @@ static int64_t open_window(struct process *p, uint64_t in) {
             w->used = true;
             irq_restore(flags);
             app_order[app_open_count++] = id;
-            if (!front) move_in_order(id, app_open_count - 2);
+            if (!front) move_in_order(id, place_of(before));       /* right behind it */
             post_flag(w, APP_FOCUS);
             app_damage_window(w);
             focus_moved(before);
@@ -252,7 +253,7 @@ void app_console_window(uint32_t *px) {
 }
 void app_look_changed(void) {
     for (int i = 0; i < APP_WINDOWS; i++) if (app_windows[i].used) { post_flag(&app_windows[i], APP_LOOK); app_damage_window(&app_windows[i]); }
-    app_tabs_changed = true;
+    app_tabs_changed = app_toasts_changed = true;           /* both show the colour too */
 }
 
 /* ---- pictures ---- */
@@ -301,13 +302,18 @@ static int64_t draw(struct process *p, struct window *w, uint64_t in) {
     app_unlock();
     return rc;
 }
+static void move_to(struct window *w, int x, int y) {   /* enough of the title always stays on the screen to get it back */
+    app_damage_window(w);
+    w->x = clamp(x, 96 - APP_FRAME_W(w), SCREEN_W - 96);
+    w->y = clamp(y, BAR_H + 1, SCREEN_H - TITLE_H);
+    app_damage_window(w);
+}
 static int64_t resize(struct process *p, struct window *w, uint64_t width, uint64_t height) {
     if (width > APP_MAX_W || height > APP_MAX_H || !size_ok((int64_t)width, (int64_t)height)) return E_INVAL;
     app_lock();
     app_damage_window(w);
     int rc = new_picture(w, p, (int)width, (int)height);
-    w->y = clamp(w->y, BAR_H + 1, SCREEN_H - TITLE_H);
-    app_damage_window(w);
+    move_to(w, w->x, w->y);                 /* a narrower one could be off the screen altogether */
     app_unlock();
     return rc;
 }
@@ -376,7 +382,7 @@ int64_t app_syscall(struct process *p, uint64_t nr, uint64_t a0, uint64_t a1, ui
         if ((rc = copy_user_string(text, a1, APP_TITLE_MAX))) return rc;
         app_lock();
         set_title(w->title, text);
-        app_damage((struct rect){ w->x, w->y, APP_FRAME_W(w), TITLE_H });
+        app_damage((struct rect){ w->x, w->y, APP_FRAME_W(w), TITLE_H + 1 });      /* the line under it reaches one row further */
         app_unlock();
         return 0;
     case SYS_APP_CLOSE:
@@ -399,12 +405,6 @@ static void ask_to_close(int id) {
     }
     if (!(w->waiting >> APP_CLOSE & 1)) w->asked = ticks();
     post_flag(w, APP_CLOSE);
-}
-static void move_to(struct window *w, int x, int y) {   /* enough of the title always stays on the screen to get it back */
-    app_damage_window(w);
-    w->x = clamp(x, 96 - APP_FRAME_W(w), SCREEN_W - 96);
-    w->y = clamp(y, BAR_H + 1, SCREEN_H - TITLE_H);
-    app_damage_window(w);
 }
 static void ask_for_size(struct window *w, int width, int height) {
     if (!w->owner || !(w->flags & APP_RESIZABLE)) return;
