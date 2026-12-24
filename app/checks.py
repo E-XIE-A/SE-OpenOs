@@ -48,8 +48,11 @@ class Qemu:
 
 # ---- this PC ----
 def find_qemu() -> str | None:
-    if found := shutil.which("qemu-system-aarch64"):
-        return found
+    # Not shutil.which: on Windows it looks in the current folder first, and that can be a folder with downloads.
+    for folder in os.get_exec_path():
+        path = os.path.join(folder, "qemu-system-aarch64" + (".exe" if host.WINDOWS else ""))
+        if os.path.isabs(path) and os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
     places = [Path(base) / "qemu" for base in (os.environ.get("ProgramW6432"), os.environ.get("ProgramFiles")) if base]
     if host.WINDOWS:
         places += [Path(r"C:\msys64\ucrt64\bin"), Path(r"C:\msys64\mingw64\bin")]

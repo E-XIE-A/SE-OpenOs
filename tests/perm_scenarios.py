@@ -207,6 +207,13 @@ def blocked(path):
     image.save(path)
 
 
+def almost_full(path):
+    image = sefs.Image.create(1 << 20)
+    image.write("/big", bytes(600_000))
+    image.write("/flood", b"echo x > /bin/a\n" * 20)
+    image.save(path)
+
+
 def storage(size_mb):
     return lambda path: sefs.Image.create(size_mb << 20).save(path)
 
@@ -254,8 +261,12 @@ def scenarios(scenario, suite, forbid):
                                want=[r"\[!!\] audit log: BROKEN", "Disk:   complete and unchanged"])),
         scenario("perm-audit-noise", disk=noise, forbid=forbid, send=["audit verify", "ls /audit", "off"], after=audit_holds("broken"),
                  want=[r"\[!!\] audit log: BROKEN", "Disk:   complete and unchanged", "12345  bad.old"]),
+        # A program fills the disk and then causes more records than one log file holds: the log must still go on.
+        scenario("perm-audit-full-disk", ram="128M", cpus=1, disk=almost_full, forbid=forbid + ["cannot be written", "STOPPED"], after=audit_holds("address 0x8", first=False),
+                 send=["run sh", "cat /big > /fill", "exit 0"] + ["run sh /flood"] * 110 + ["audit verify", "write /note still room", "cat /note", "run probe null", "audit verify", "off"],
+                 want=["sh: cat: status 1", r"\nstill room\n", r"Disk:   complete and unchanged, [3-5]\d\d records"]),
         scenario("perm-audit-blocked", disk=blocked, forbid=forbid, send=["run probe null", "audit verify", "write /x fine", "cat /x", "off"],
-                 want=["audit: the log cannot be written to the disk", "Memory: complete and unchanged", r"\nfine\n"]),
+                 want=["audit: the log cannot be written to the disk", "Memory: complete and unchanged", "has STOPPED at record 0", r"\nfine\n"]),
     ] + [cut(scenario, n, forbid) for n in CUTS] + [cut(scenario, n, forbid, "late") for n in LATE_CUTS]
     persist = next(s for s in out if s["name"] == "perm-audit-persist")
     persist["after"] = with_hash(persist["then"])

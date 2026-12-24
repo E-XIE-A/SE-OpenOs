@@ -9,7 +9,6 @@ import argparse
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -134,9 +133,10 @@ SCENARIOS += app_scenarios.scenarios(CLEAN, FAULT)
 
 
 def find_qemu() -> str | None:
-    found = shutil.which("qemu-system-aarch64")
-    if found:
-        return found
+    for folder in os.get_exec_path():               # shutil.which would also take one from the current folder
+        path = os.path.join(folder, "qemu-system-aarch64" + (".exe" if sys.platform == "win32" else ""))
+        if os.path.isabs(path) and os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
     for base in filter(None, (os.environ.get("ProgramFiles"), os.environ.get("ProgramW6432"))):
         path = Path(base) / "qemu" / "qemu-system-aarch64.exe"
         if path.is_file():

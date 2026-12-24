@@ -42,6 +42,8 @@ static bool give(uint8_t buffer) {
     return id >= 0;
 }
 static bool collect_sent(void) {            /* false: broken */
+    /* Programs send from their own threads, so a switch in the middle of this would mix up the queue. */
+    if (!(read_sysreg(daif) & 0x80)) panic("the send queue was used with interrupts on");
     uint32_t id, n;
     enum virtq_result r;
     while ((r = virtq_poll(&tx, &id, &n)) == VIRTQ_DONE) { tx_busy[tx_of[id]] = false; tx_free++; }
@@ -88,9 +90,10 @@ static bool receive_one(void) {
         if (give(b)) virtq_notify(&rx);
         net_eth_input(frame, length);
     }
+    bool good = r != VIRTQ_BROKEN && (!working || collect_sent());
     irq_restore(flags);
-    if (r == VIRTQ_BROKEN || (working && !collect_sent())) { broken(); return false; }
-    return r == VIRTQ_DONE;
+    if (!good) broken();
+    return good && r == VIRTQ_DONE;
 }
 static void net_thread(void *arg) {
     (void)arg;

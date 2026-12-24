@@ -95,7 +95,7 @@ class Servers:
     def odd(conn):
         """Web answers that are wrong in different ways; the path chooses."""
         request = conn.recv(1000)
-        kind = request.split(b" ")[1]
+        kind = request.split(b" ")[1].split(b"?")[0]
         answer = {b"/short": b"HTTP/1.0 200 OK\r\nContent-Length: 100\r\n\r\nonly this", b"/noise": pattern(3, 5000), b"/empty": b"",
                   b"/endless": b"HTTP/1.0 200 OK\r\n" + b"X-A: b\r\n" * 5000, b"/long": b"HTTP/1.0 200 OK\r\nContent-Length: 4\r\n\r\nfourMORE",
                   b"/chunks": b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nabcd\r\n0\r\n\r\n",
@@ -740,9 +740,11 @@ def scenarios(scenario, suite, forbid, formatted) -> list[dict]:
                        r"(10\.0\.2\.2: answer after \d+\.\d ms\n){2}2 of 2 answered", "nothing here\n\nfetch: the server answered 404", "10.0.2.2: connection refused", "https needs encryption, which this system does not have",
                        r"(usage: fetch http(?s:.*)){2}", r"10\.0\.2\.99: no answer\n0 of 1 answered", r"\| wc\n\d+ \d+ 100000\n", r"address 10\.0\.2\.15", "Shutting down"]),
         scenario("net-odd-answers", net=slirp(), forbid=forbid,
-                 send=[f"run fetch http://{here}:{{ODD}}/{kind}" for kind in ("short", "noise", "empty", "endless", "long", "chunks", "plain", "length")] + ["off"],
+                 send=[f"run fetch http://{here}:{{ODD}}/{kind}" for kind in ("short", "noise", "empty", "endless", "long", "chunks", "plain", "length")]
+                 + ["run sh", f"fetch http://{here}:{{ODD}}/noise?" + "x" * 220, "exit 0", "off"],         # as long as a typed line can be
                  want=["only thisfetch: 10.0.2.2: the file is incomplete", "this is not an HTTP answer|endless header", "ends inside its header", "endless header", r"/long\nfourFinished with status 0",
-                       "encoding we do not know", r"no length, bare line ends\nFinished with status 0", "impossible length"]),
+                       "encoding we do not know", r"no length, bare line ends\nFinished with status 0", "impossible length",
+                       r"x{220}\nfetch: 10\.0\.2\.2: the answer ends inside its header"]),
         scenario("net-large", net=slirp(), forbid=forbid, send=[f"run nettest get {here} {{GET}} {len(BIG)}", f"run nettest put {here} {{PUT}} {len(BIG)}", "off"],
                  want=[f"got {len(BIG)} bytes, all right", f"partner says: OK {len(BIG)} bytes"]),
         scenario("net-many", net=slirp(), forbid=forbid, send=[f"run nettest many {here} {{MANY}} 300", f"run nettest udp-out {here} {{UDP}} 100", "mem", "off"],

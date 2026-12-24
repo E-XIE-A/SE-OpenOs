@@ -39,10 +39,11 @@ static bool show(struct app *a) {
     struct app_pixels p = { .pixels = (uintptr_t)a->s.px, .stride = a->w, .w = a->w, .h = a->h };
     return sys_app_draw(a->window, &p) == 0;
 }
-static int64_t started[12];
+static int64_t started[16];                /* at least as many as the kernel lets us start */
+#define STARTED ((int)(sizeof started / sizeof *started))
 int64_t app_start(const char *program, const char *arg) {
     int64_t pid = sys_spawn(program, arg);
-    for (int i = 0; pid > 0 && i < 12; i++) if (!started[i]) { started[i] = pid; break; }
+    for (int i = 0; pid > 0 && i < STARTED; i++) if (!started[i]) { started[i] = pid; break; }
     return pid;
 }
 int64_t app_start_file(const char *path) {
@@ -50,7 +51,7 @@ int64_t app_start_file(const char *path) {
     for (int i = 0; text[i]; i++) if (path[i] != text[i]) return app_start(path, "");
     return app_start("terminal", path);
 }
-static void collect(void) { for (int i = 0; i < 12; i++) if (started[i] && sys_wait_now(started[i]) != E_AGAIN) started[i] = 0; }
+static void collect(void) { for (int i = 0; i < STARTED; i++) if (started[i] && sys_wait_now(started[i]) != E_AGAIN) started[i] = 0; }
 
 bool app_next(struct app *a, uint64_t limit) {
     collect();

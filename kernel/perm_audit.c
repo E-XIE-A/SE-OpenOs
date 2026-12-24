@@ -440,6 +440,7 @@ void perm_audit_command(const char *arg) {
         if (state == AUDIT_OK) kprintf(", %lu records", records);
         if (bad) kprintf(" (first problem at record %lu)", bad);
         kprintf("\n");
+        if (can_check && !disk) kprintf("The log on the disk has STOPPED at record %lu; newer ones are only in memory.\n", on_disk);
     } else if (arg[0] == 'f' && arg[1] == 'i' && arg[2] == 'n' && arg[3] == 'd' && arg[4] == ' ') {
         find(arg + 5);
     } else if (!*arg) {
