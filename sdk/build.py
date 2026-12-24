@@ -26,11 +26,14 @@ LINK = ["-nostdlib", "-s", "-z", "max-page-size=64", "-T", str(USER / "lib" / "t
 def find(name: str, variable: str) -> str:
     """The tool from the environment variable, the PATH or the usual place on Windows."""
     wanted = os.environ.get(variable) or name
-    places = [None] + [str(Path(base) / "LLVM" / "bin") for base in (os.environ.get("ProgramFiles"), os.environ.get("ProgramW6432")) if base]
+    # Not shutil.which: on Windows it looks in the current folder first, and that can be a folder with downloads.
+    places = [""] if os.path.dirname(wanted) else [folder for folder in os.get_exec_path() if os.path.isabs(folder)]
+    places += [str(Path(base) / "LLVM" / "bin") for base in (os.environ.get("ProgramFiles"), os.environ.get("ProgramW6432")) if base]
     for place in places:
-        found = shutil.which(wanted, path=place)
-        if found:
-            return found
+        for ending in ((".exe", "") if os.name == "nt" else ("",)):
+            path = os.path.join(place, wanted + ending)
+            if os.path.isfile(path) and os.access(path, os.X_OK):
+                return path
     raise SystemExit(f"{wanted} was not found. Linux: install the packages clang and lld. Windows: install LLVM from https://releases.llvm.org "
                      f"and choose to add it to the PATH. Or set {variable}.")
 

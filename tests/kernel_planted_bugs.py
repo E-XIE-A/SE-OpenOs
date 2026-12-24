@@ -316,6 +316,7 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("net: no fast repair","net_tcp.c","++c->dupacks == 3","++c->dupacks == 300",NET),
 ("net: only the first hole repaired fast","net_tcp.c","if (c->recovering && before(ack, c->recover))","if (0)",NET),
 ("net: their window ignored","net_tcp.c","allowed = less(c->wnd, c->cwnd);","allowed = c->cwnd;",NET),
+("net: new confirmation with old room (found by the virtual laboratory)","net_tcp.c","&& (news || before(c->wl1, s->seq)","&& (before(c->wl1, s->seq)",NET),
 ("net: network flooded at the start","net_tcp.c","c->cwnd = 4u * c->mss;","c->cwnd = NET_BUFFER;",NET),
 ("net: closed window given up","net_tcp.c","if (!s->wnd) c->retries = 0;","if (0) c->retries = 0;",NET),
 ("net: answer to unsent data believed","net_tcp.c","if (before(c->max, s.ack) ||","if (",NET),
@@ -354,7 +355,7 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("net: receive buffers not given back","net_dev.c","        if (give(b)) virtq_notify(&rx);\n","","net-large"),
 ("net: sent buffers not given back","net_dev.c","{ tx_busy[tx_of[id]] = false; tx_free++; }","{ }","net-large"),
 ("net: frame taken for longer than it is","net_dev.c","size_t length = n > VNET_HEAD ? n - VNET_HEAD : 0;","size_t length = n;","net-noise"),
-("net: device interrupts never switched on","net_dev.c","if (working) virtq_interrupts(&rx, true);","","net-large"),
+("net: device interrupts never switched on","net_dev.c","if (working) virtq_interrupts(&rx, true);","","net-wire"),
 ("net: device interrupt not quieted","virtio.c","{ REG(d, INTERRUPT_ACK) = REG(d, INTERRUPT_STATUS); }","{ (void)d; }","net-fetch"),
 ("net: the web server shows any file","user/serve.c",'static char path[PATH_MAX] = "/www";','static char path[PATH_MAX] = "////";',"net-serve-files"),
 ("net: a silent visitor blocks the web server","user/serve.c","sys_net_control(0, NET_SET_TIMEOUT, (uint64_t)left);","","net-crowd"),
@@ -369,6 +370,16 @@ M+=[("review35: send queue used with interrupts on","net_dev.c","    bool good =
 ("review35: a stopped audit log looks complete",'perm_audit.c','if (can_check && !disk) kprintf(','if (0) kprintf(','perm-audit-blocked'),
 ("review35: a full editor never ends a tab",'user/app_editor.c','while (!problem && column_of(caret) % TAB);','while (column_of(caret) % TAB);','app-editor-full'),
 ("review35: the file manager forgets its 13th program",'user/applib.c','static int64_t started[16];','static int64_t started[12];','app-files-many'),
+("review35: a failed save behind > goes unnoticed (program)",'user/sh.c','if (rc >= 0) status = saved(stage[i].out, status);','','disk-redirect-error'),
+("review35: a failed save behind > goes unnoticed (command of the shell)",'user/sh.c','return saved(file, status);','return saved("", status);','disk-redirect-error'),
+("review35: a program next door answers DHCP questions",'net_udp.c','sport == 67 && !net_is_ours(src)','sport == 67',NET),
+("review35: a short DHCP option is read past the end of the packet",'net_dhcp.c','if (to && length < 4) return false;','',NET),
+("review35: a connection opens without SYN",'net_tcp.c','if (!(s->flags & SYN)) return;\n    c->irs','c->irs',NET),
+("review35: a ping for everybody is answered",'net_ip.c','if (broadcast || p[1]) return;','if ((broadcast && !n) || p[1]) return;',NET),
+("review35: a ping of an unknown kind is answered",'net_ip.c','if (broadcast || p[1]) return;','if (broadcast) return;',NET),
+("review35: frames for other machines are taken",'net_eth.c','if (!broadcast && !mac_equal(f, net_if.mac)) return;','',NET),
+("review35: the console is lent to a program that does not exist",'proc.c','if (!child || child->parent != self->pid) return E_CHILD;\n    if (!alive(child) || child->job','if (!alive(child) || child->job','selftest-512M'),
+("review35: strong random numbers are promised without a device",'perm.c','if ((flags & PERM_RANDOM_STRONG) && !perm_random_strong()) return E_AGAIN;','','selftest-512M'),
 ]
 if len(sys.argv)>1: M=[m for m in M if any(w in m[0]+' '+m[1] for w in sys.argv[1:])]     # optional: only names or files containing these
 if not M: raise SystemExit('no planted bug has a name or file like that')
@@ -401,7 +412,8 @@ for name,f,a,b,*how in M:
             if not lines: caught='the test program itself stopped: '+(r.stderr.strip().splitlines() or ['?'])[-1][:150]; break
             caught=lines[0]; name_=caught.split()[1]
             log=W/f'TEST-RESULTS/ALPHA-{VERSION}/kernel/{name_}.log'
-            why=[l for l in log.read_text().splitlines() if l.startswith(('FAIL','KERNEL PANIC','Cause'))] if name_.startswith('self') else []
+            text=log.read_text().splitlines()       # with the line before a failed check: the kernel says there what it saw
+            why=[(text[i-1].strip()+' | ' if i and l.startswith('FAIL') and text[i-1].startswith('      ') else '')+l for i,l in enumerate(text) if l.startswith(('FAIL','KERNEL PANIC','Cause'))] if name_.startswith('self') else []
             why=why or [l.strip() for l in r.stdout.splitlines() if l.startswith('      ')]
             caught+=' | '+(why[0] if why else 'hang or missing output'); break
     if not name:

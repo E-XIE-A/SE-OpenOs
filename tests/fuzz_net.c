@@ -77,9 +77,10 @@ bool net_dev_send(const uint8_t *frame, size_t n) {
     if (sent_n - sent_at < SENT) { sent[sent_n % SENT].n = n; memcpy(sent[sent_n % SENT].f, frame, n); sent_n++; }
     return true;
 }
+static const uint8_t *to_mac = my_mac;
 static void ip_in(uint32_t src, uint32_t dst, uint8_t protocol, const uint8_t *data, size_t n) {
     uint8_t f[4096] = {0};
-    memcpy(f, my_mac, 6); memcpy(f + 6, peer_mac, 6); put16(f + 12, 0x0800);
+    memcpy(f, to_mac, 6); memcpy(f + 6, peer_mac, 6); put16(f + 12, 0x0800);
     uint8_t *p = f + 14;
     p[0] = 0x45; put16(p + 2, (uint32_t)(20 + n)); p[8] = 9; p[9] = protocol; put32(p + 12, src); put32(p + 16, dst);
     put16(p + 10, net_sum_end(net_sum(0, p, 20)));
@@ -251,7 +252,8 @@ static void rules_open(void) {
     seg_in(81, o.sport, 0, o.seq + 2, RST | ACK, 0, NULL, 0, 0); MUST(net_tcp_connected(c) == NET_WAIT);
     seg_in(81, o.sport, 0, 0, RST, 0, NULL, 0, 0); MUST(net_tcp_connected(c) == NET_WAIT);
     seg_in(81, o.sport, 9, o.seq + 2, SYN | ACK, 0, NULL, 0, 0); { uint32_t a = o.seq; OUT(o.flags == RST && o.seq == a + 2); o.seq = a; }
-    MUST(net_tcp_connected(c) == NET_WAIT);
+    seg_in(81, c->lport, 9, c->iss + 1, ACK, 1000, NULL, 0, 0); seg_in(81, c->lport, 9, 0, 0, 1000, "x", 1, 0); SILENT();     /* neither yes nor no */
+    MUST(net_tcp_connected(c) == NET_WAIT && c->state == NET_SYN_SENT);
     seg_in(81, c->lport, 0, c->iss + 1, RST | ACK, 0, NULL, 0, 0); MUST(net_tcp_connected(c) == E_REFUSED && !pages); net_tcp_release(c);
     MUST(!net_tcp_connect(1, PEER, 82, &c)); OUT(o.flags == SYN);
     my_seq = o.seq + 1;
@@ -349,6 +351,16 @@ static void rules_window(void) {
     MUST(net_tcp_receive(c, buf, 5000) == 5000); OUT(o.flags == ACK && o.wnd == 5099);
     MUST(reads(c, bytes + 5100, NET_BUFFER - 5099)); OUT(o.wnd == NET_BUFFER);
     MUST(net_tcp_receive(c, buf, 1) == NET_WAIT);
+    net_tcp_release(c);
+    /* The room that comes with a newer confirmation counts, also if its segment was overtaken by a later one
+     * (found by the virtual laboratory). Before, we went on with the old room and sent more than was allowed. */
+    reset_all(); listener = NULL;
+    c = call_in(1000);
+    seg_in(peer_port, my_port, peer_seq + 500, my_seq, ACK, 2000, bytes + 500, 10, 0); OUT(o.ack == peer_seq);
+    MUST(net_tcp_send(c, bytes, 5000) == 5000);
+    OUT(o.seq == my_seq && o.n == 1000); OUT(o.seq == my_seq + 1000 && o.n == 1000); SILENT();
+    my_seq += 2000; seg_in(peer_port, my_port, peer_seq, my_seq, ACK, 0, NULL, 0, 0); SILENT();
+    seg_in(peer_port, my_port, peer_seq, my_seq, ACK, 1000, NULL, 0, 0); OUT(o.seq == my_seq && o.n == 1000); SILENT();
     net_tcp_release(c);
 }
 static void rules_order(void) {
@@ -547,6 +559,13 @@ static void rules_dhcp(void) {
     static const uint32_t odd[] = {0xff00ff00, 0xffffff01, 0x7fffff00, 0};      /* ones, then zeros; nothing else is a mask */
     for (int i = 0; i < 4; i++) { uint64_t bad = net_count.bad; dhcp_mask = odd[i]; dhcp_in(2, ME, GATE, 3600); MUST(!dhcp_out(3) && net_count.bad == bad + 1); }
     dhcp_mask = 0xffffff00;
+    uint8_t m[256] = {2, 1, 6};             /* an offer whose last option is too short, and one that a program of our own made up */
+    memcpy(m + 4, dhcp_sent + 4, 4); put32(m + 16, ME); memcpy(m + 28, my_mac, 6); put32(m + 236, 0x63825363);
+    memcpy(m + 240, "\x35\1\2\x36\4\n\0\0\1\1\0", 11); udp_in(GATE, 67, 0xffffffff, 68, m, 251); MUST(!dhcp_out(3));
+    memcpy(m + 249, "\1\4\xff\0\0\0\xff", 7);
+    struct net_udp *u;
+    MUST(!net_udp_open(1, 67, 0, 0, &u) && net_udp_send(u, NET_LOCALHOST, 68, m, 256) == 256); while (net_loop_step()) { } MUST(!dhcp_out(3)); net_udp_release(u);
+    udp_in(GATE, 67, 0xffffffff, 68, m, 256); MUST(dhcp_out(3)); net_dhcp_start(); MUST(dhcp_out(1));     /* it was a good one */
     dhcp_in(2, ME, GATE, 3600); MUST(dhcp_out(3) && dhcp_sent[243] == 50 && get32(dhcp_sent + 245) == ME && !net_if.addr);
     dhcp_in(5, ME + 1, GATE, 3600); MUST(!net_if.addr); dhcp_in(5, ME, GATE + 7, 3600); MUST(!net_if.addr);
     dhcp_in(5, ME, GATE, 3600); MUST(net_if.addr == ME && net_if.mask == 0xffffff00 && net_if.gateway == GATE && net_if.dns == GATE + 2 && net_lease_left() == 3600);
@@ -605,6 +624,14 @@ static void rules_dns(void) {
     for (size_t cut = 0; cut < whole; cut++) { uint8_t *exact = malloc(cut ? cut : 1); memcpy(exact, m, cut); MUST(net_dns_input(GATE, 53, dns_port, exact, cut)); free(exact); MUST(!q->done); }
     udp_in(GATE, 53, ME, dns_port, m, whole); MUST(q->done && !q->error && q->addr == 0x09080706); q->used = false;
     MUST(!net_dns_input(GATE, 53, dns_port, m, whole));
+}
+static bool echoed(const uint8_t *mac, uint32_t dst, uint8_t code) {    /* is this ping answered? */
+    uint8_t m[8] = {8, code};
+    put16(m + 2, net_sum_end(net_sum(0, m, 8)));
+    sent_at = sent_n; to_mac = mac; ip_in(PEER, dst, 1, m, 8); to_mac = my_mac;
+    bool found = false;
+    for (; sent_at != sent_n; sent_at++) found |= get16(sent[sent_at % SENT].f + 12) == 0x0800 && sent[sent_at % SENT].f[23] == 1;
+    return found;
 }
 static int icmp_out(int kind, uint8_t *copy) {          /* how many ICMP messages of this kind left, and the last one (64 bytes) */
     int n = 0;
@@ -667,6 +694,11 @@ static void rules_ip(void) {
     put16(d + 6, sum ^ 1u); ip_in(PEER, ME, 17, d, 12); MUST(!u->count && net_count.bad == bad + 1);
     put16(d + 6, sum); ip_in(PEER, ME, 17, d, 12); put16(d + 6, 0); ip_in(PEER, ME, 17, d, 12); MUST(u->count == 2);
     net_udp_release(u); net_udp_release(v); MUST(!pages);
+    /* Frames for another machine are not ours, and nobody can make us shout: no answer to a ping for everybody. */
+    static const uint8_t other_mac[6] = {2, 0, 0, 0, 0, 9}, all_mac[6] = {255, 255, 255, 255, 255, 255};
+    echoed(my_mac, ME, 0); work();          /* the first one only asks who the visitor is */
+    MUST(echoed(my_mac, ME, 0) && !echoed(my_mac, ME, 1) && !echoed(other_mac, ME, 0) && !echoed(my_mac, ME | 255, 0));
+    MUST(!echoed(all_mac, ME, 0) && !echoed(all_mac, ME | 255, 0) && !echoed(all_mac, 0xffffffff, 0) && echoed(my_mac, ME, 0));
     /* A packet to ourselves never touches the cable, and one from the cable may not claim to come from us. */
     sent_at = sent_n; struct net_ping *p = net_ping_start(ME); while (net_loop_step()) { } MUST(p->answered && sent_at == sent_n); p->used = false;
     uint64_t was = net_count.bad;
