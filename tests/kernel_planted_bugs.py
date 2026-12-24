@@ -410,7 +410,8 @@ for name,f,a,b,*how in M:
             if not lines: caught='the test program itself stopped: '+(r.stderr.strip().splitlines() or ['?'])[-1][:150]; break
             caught=lines[0]; name_=caught.split()[1]
             log=W/f'TEST-RESULTS/ALPHA-{VERSION}/kernel/{name_}.log'
-            why=[l for l in log.read_text().splitlines() if l.startswith(('FAIL','KERNEL PANIC','Cause'))] if name_.startswith('self') else []
+            text=log.read_text().splitlines()       # with the line before a failed check: the kernel says there what it saw
+            why=[(text[i-1].strip()+' | ' if i and l.startswith('FAIL') and text[i-1].startswith('      ') else '')+l for i,l in enumerate(text) if l.startswith(('FAIL','KERNEL PANIC','Cause'))] if name_.startswith('self') else []
             why=why or [l.strip() for l in r.stdout.splitlines() if l.startswith('      ')]
             caught+=' | '+(why[0] if why else 'hang or missing output'); break
     if not name:

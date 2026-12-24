@@ -219,12 +219,14 @@ static void test_programs(void) {
     expect("no-inspect", &no_inspect, "permissions: windows and the network do not show what other programs do");
     expect("minimal", perm_minimal(), "permissions: the minimal set is the console and nothing else");
     expect("drop", perm_full(), "permissions: giving some up is final, for a program and its children");
-    int places[2] = { 0, 0 };
-    for (int kind = 0; kind < 2; kind++) {
-        int first = run(kind ? "heap-place" : "stack-place", NULL);
-        for (int i = 0; i < 8; i++) places[kind] += run(kind ? "heap-place" : "stack-place", NULL) != first;
+    int place[2][9], others[2] = { 0, 0 };
+    for (int kind = 0; kind < 2; kind++) for (int i = 0; i < 9; i++) {
+        place[kind][i] = run(kind ? "heap-place" : "stack-place", NULL);
+        others[kind] += place[kind][i] >= 0 && place[kind][i] != place[kind][0];
     }
-    check(places[0] >= 6 && places[1] >= 6, "random: every start has another place for the stack and the heap");
+    bool moved = others[0] >= 6 && others[1] >= 6;
+    for (int kind = 0; !moved && kind < 2; kind++) for (int i = 0; i < 9; i++) kprintf("%s%d%s", i ? " " : "      ", place[kind][i], i == 8 ? "\n" : "");
+    check(moved, "random: every start has another place for the stack and the heap");
     expect("random", &none, "random: programs get random numbers, and bad requests are refused");
     expect(perm_random_strong() ? "random-strong" : "random-weak", &none, "random: strong numbers are promised only with an entropy device");
     check(run("smash", NULL) == STATUS_FAULT, "random: a program that overruns a stack buffer is stopped");
