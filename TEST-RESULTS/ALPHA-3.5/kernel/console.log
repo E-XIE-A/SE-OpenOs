@@ -1,0 +1,54 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32485 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+[ok] audit log: in memory only
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> help
+help      this list
+version   kernel version
+mem       memory use
+ticks     time since boot
+threads   running threads
+selftest  run every kernel test
+log       kernel messages
+crash     cause a real fault to see the report
+off       shut down
+perms     permissions of programs; also: run-unsigned, audit
+ls [DIR]  list files
+cat FILE  show a file
+write FILE TEXT
+rm PATH   delete a file or an empty directory
+mkdir DIR
+df        disk space
+net       network address and connections
+openos> version
+SE OpenOS Alpha 3.5 (generic QEMU kernel, not iPhone firmware)
+openos> mem
+total 524288 KiB, free 519232 KiB, page size 16 KiB
+openos> ticks
+5 ticks, 0.05 seconds
+openos> threads
+ID  NAME        STATE       SWITCHES
+ 0  main        running     6
+ 1  idle        ready       5
+ 2  reaper      blocked     1
+ 3  input       sleeping    6
+ 4  audit       blocked     1
+ 5  network     blocked     1
+openos> bogus
+bogus: command not found
+openos> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: command not found
+openos> tickz s
+20 ticks, 0.20 seconds
+openos> off
+Shutting down.

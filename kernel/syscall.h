@@ -3,6 +3,7 @@
 #ifndef SE_OPENOS_SYSCALL_H
 #define SE_OPENOS_SYSCALL_H
 #include <stdint.h>
+#include "perm_abi.h"
 
 enum syscall_number {
     SYS_EXIT,       /* exit(code): never returns; code is kept as 0-255 */
@@ -42,8 +43,23 @@ enum syscall_number {
     SYS_APP_NOTES,  /* app_notes(number, struct app_note *): like log_read */
     SYS_APP_LOOK,   /* app_look(new, current): struct app_look pointers, 0 = none */
     SYS_APP_STOP,   /* app_stop(pid, below): below 1 = whatever a child of ours started, not the child itself: how many;
-                     * below 0 = any program, only for the built-in monitor */
+                     * below 0 = any program: needs PERM_SYSTEM */
     SYS_TIME,       /* time(): seconds since the start of 1970, UTC, from the clock of the QEMU board */
+    SYS_RANDOM,     /* random(buf, len, flags): len, at most PERM_RANDOM_MAX; PERM_RANDOM_STRONG refuses a weak source */
+    SYS_PERM_GET,   /* perm_get(struct perm_info *): own permissions and use of the limits */
+    SYS_PERM_DROP,  /* perm_drop(keep, path or NULL, PERM_DROP_ who): give up permissions for ever */
+    /* Network. Times are in ticks. Details: documentation/NETWORKING.md */
+    SYS_NET_CONNECT, /* net_connect(address, port, timeout): handle of a TCP connection; timeout 0 = 20 seconds */
+    SYS_NET_LISTEN, /* net_listen(port): handle that can only be accepted from */
+    SYS_NET_ACCEPT, /* net_accept(handle, struct net_addr *from or 0): handle of the next connection */
+    SYS_NET_UDP,    /* net_udp(own port or 0, address or 0, port): handle; with an address, only for that partner */
+    SYS_NET_SEND,   /* net_send(handle, data, length, struct net_addr *to): one UDP datagram */
+    SYS_NET_RECEIVE, /* net_receive(handle, data, length, struct net_addr *from or 0): one UDP datagram */
+    SYS_NET_RESOLVE, /* net_resolve(name, timeout): IPv4 address; timeout 0 = 10 seconds */
+    SYS_NET_PING,   /* net_ping(address, timeout): microseconds */
+    SYS_NET_CONTROL, /* net_control(handle, NET_SET_ or NET_FINISH, value) */
+    SYS_NET_STATUS, /* net_status(struct net_status *) */
+    SYS_NET_LIST,   /* net_list(index, struct net_entry *): E_NOENT = empty slot, E_INVAL = past the last */
     SYS_COUNT
 };
 enum syscall_error {
@@ -61,6 +77,13 @@ enum syscall_error {
     E_IO = -12,     /* device or filesystem damage */
     E_NOSPC = -13,  /* disk full */
     E_PIPE = -14,   /* nobody is reading */
+    E_PERM = -15,   /* the program does not have that permission */
+    E_NOSIG = -16,  /* the program file is not from this build, and not signed */
+    E_BADSIG = -17, /* the program file has a wrong signature, or one by an unknown key */
+    E_NONET = -20,  /* no network device, no address yet, or it was lost */
+    E_TIMEDOUT = -21, /* no answer in time */
+    E_REFUSED = -22, /* nothing listens on that port */
+    E_RESET = -23,  /* the other side broke off the connection */
 };
 /* Exit status: 0-255 from exit(), or one of these. */
 #define STATUS_FAULT  256
@@ -99,6 +122,19 @@ struct proc_entry {
     uint32_t finished, foreground;
     char name[NAME_MAX];
 };
+
+/* Network. An IPv4 address is one number: 10.0.2.2 is 0x0a000202. */
+#define NET_DATAGRAM_MAX 1472
+#define NET_HOST_MAX 254                    /* a name to resolve, including the end marker */
+enum net_control { NET_SET_TIMEOUT, /* ticks that one read, write or accept may wait; 0 = no limit */
+                   NET_FINISH };    /* TCP: we send nothing more, but still read */
+enum net_state { NET_CLOSED, NET_SYN_SENT, NET_SYN_RECEIVED, NET_ESTABLISHED, NET_FIN_WAIT_1, NET_FIN_WAIT_2,
+                 NET_CLOSE_WAIT, NET_CLOSING, NET_LAST_ACK, NET_TIME_WAIT, NET_LISTENING, NET_UDP_OPEN };
+struct net_addr { uint32_t addr; uint16_t port, reserved; };
+struct net_entry { uint64_t owner; struct net_addr local, remote; uint32_t state, handles, receive_queue, send_queue; };
+struct net_counters { uint64_t frames_in, frames_out, bytes_in, bytes_out, bad, dropped, resent, resets; };
+struct net_status { uint32_t device, addr, mask, gateway, dns, reserved; uint64_t lease_seconds; uint8_t mac[8]; struct net_counters count; };
+
 struct log_entry { uint64_t number, ticks; char text[LOG_TEXT]; };
 
 /* ---- windows ---- */

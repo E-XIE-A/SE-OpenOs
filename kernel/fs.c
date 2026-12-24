@@ -30,6 +30,8 @@ static struct sefs_super sb;
 static bool mounted, read_only, data_waiting;
 static uint32_t free_blocks, free_inodes, block_hint, inode_count;
 static uint32_t saved_blocks, saved_inodes;
+static uint32_t floor_blocks, floor_inodes;    /* quotas: perm.c sets them around each operation */
+static bool floor_hit;
 static uint8_t opens[MAX_INODE_BLOCKS * INODES_PER_BLOCK];
 
 uint32_t crc32(uint32_t crc, const void *data, size_t n) {
@@ -186,6 +188,7 @@ static int check_block(uint32_t p) {        /* a pointer read from the disk */
     return b->u.word[p % BITS_PER_BLOCK / 32] >> p % 32 & 1 ? 0 : E_IO;
 }
 static int alloc_block(uint32_t *out) {
+    if (floor_blocks && free_blocks <= floor_blocks) { floor_hit = true; return E_NOSPC; }
     uint32_t first = block_hint / BITS_PER_BLOCK, w = block_hint % BITS_PER_BLOCK / 32;
     for (uint32_t k = 0; k <= sb.bitmap_blocks; k++, w = 0) {
         struct buffer *b;
@@ -252,6 +255,7 @@ static int load_open(uint32_t ino, struct sefs_inode *n) {
     return rc ? rc : n->type == FILE_REGULAR ? 0 : E_IO;
 }
 static int create_inode(uint16_t type, uint32_t *ino) {
+    if (floor_inodes && free_inodes <= floor_inodes) { floor_hit = true; return E_NOSPC; }
     for (uint32_t i = SEFS_ROOT + 1; i < inode_count; i++) {
         struct buffer *b;
         int rc = get(sb.inodes + i / INODES_PER_BLOCK, &b);
@@ -618,6 +622,13 @@ int fs_rename(const char *from, const char *to) {
 }
 int fs_sync(void) { return read_only && mounted ? 0 : commit(); }
 bool fs_mounted(void) { return mounted; }
+bool fs_set_floor(uint32_t blocks, uint32_t inodes) {
+    bool hit = floor_hit;
+    floor_blocks = blocks;
+    floor_inodes = inodes;
+    floor_hit = false;
+    return hit;
+}
 void fs_usage(struct fs_usage *out) {
     *out = mounted ? (struct fs_usage){ sb.blocks - sb.data, free_blocks, inode_count - 2, free_inodes } : (struct fs_usage){ 0 };
 }

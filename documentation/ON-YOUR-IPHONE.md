@@ -16,7 +16,7 @@ An iPhone or iPad with iOS 14 or later, and about 2 GB of free space for the app
 2. Get the file that ends in `.utm.zip` onto the phone. It comes with each release of SE OpenOS. You can also make it on a PC, as shown at the end, and send it to yourself by e-mail or iCloud Drive.
 3. Save it to the Files app and tap it there. A file called `SE-OpenOS` appears next to it.
 4. Tap `SE-OpenOS`. It opens in UTM.
-5. UTM warns about custom QEMU arguments. It says that about every machine with extra settings. These connect the disk, the keyboard and touch to SE OpenOS, and nothing else. You can read them in `tools/make_utm.py`.
+5. UTM warns about custom QEMU arguments. It says that about every machine with extra settings. These connect the disk, the keyboard, touch and a source of random numbers to SE OpenOS, and nothing else. There is no network. You can read them in `tools/make_utm.py`.
 6. Tap the play button and turn the phone sideways.
 
 ## Using it

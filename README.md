@@ -1,10 +1,10 @@
-# SE OpenOS Engineering Lab 3.0
+# SE OpenOS Engineering Lab 3.5
 
-A small operating system, written from scratch. It runs in an emulator (QEMU) on your PC and has windows, files, a command shell and programs. The long-term goal is an open system for the iPhone SE (2nd generation, `iPhone12,8`, A13).
+A small operating system, written from scratch. It runs in an emulator (QEMU) on your PC and has windows, files, a command shell, programs with permissions, and an internet connection. The long-term goal is an open system for the iPhone SE (2nd generation, `iPhone12,8`, A13).
 
 **It cannot be installed on a phone, and nothing in this project writes to a phone.** See [iPhone status](#iphone-status-no-go).
 
-![The desktop](documentation/screenshots/alpha-3.0-desktop.png)
+![The desktop](documentation/screenshots/alpha-3.5-desktop.png)
 
 ## Try it on Windows 11
 
@@ -34,6 +34,7 @@ In the desktop, `Alt+Space` or `F1` opens the launcher. In the console, type `he
 | Part | Folder | Guide |
 | --- | --- | --- |
 | The operating system | `kernel/` | [Kernel](kernel/README.md), [windows and programs](documentation/APPLICATIONS.md), [shell and services](documentation/IPC-AND-SHELL.md) |
+| Permissions, signed programs and the network | `kernel/perm.c`, `kernel/net.c`, `tools/sign.py` | [Permissions and signing](documentation/PERMISSIONS-AND-SIGNING.md), [networking](documentation/NETWORKING.md) |
 | Kit for writing programs | `sdk/` | [Write a program](sdk/README.md) |
 | Windows app and launchers | `app/`, `windows/` | Above |
 | Demo of a phone interface as a web app | `install-site/`, source in `ui-pwa/` | [Put it on your Home Screen](install-site/INSTALL-ON-IPHONE.md) |
@@ -59,7 +60,7 @@ There is no way to install SE OpenOS on an iPhone, and the project contains no s
 - Orchard, the closest project, says on its iPhone SE 2020 page: should work, untested, make a backup first. It changes the partitions of the phone.
 - Dopamine lists A12 and A13 devices on iOS 15.0 to 18.7.1. It changes a running iOS and does not start another system. Nothing here runs a jailbreak.
 
-Before any test on a real phone, the project would need a proven boot route, a recovery plan and the owner's consent. See `DEVICE-READINESS.md`.
+Before any test on a real phone, the project would need a proven boot route, a recovery plan and the owner's consent. See `DEVICE-READINESS.md`, and [what would have to happen first](documentation/A13-FEASIBILITY.md).
 
 ## Tests
 
@@ -74,7 +75,7 @@ GitHub runs these on Linux, the launchers and most tests on real Windows, and th
 
 ## Version
 
-Alpha 3.0: windows, applications and a Windows app. See [what changed and what is known not to work](RELEASE-NOTES-ALPHA-3.0.md) and the [security review](SECURITY-REVIEW-ALPHA-3.0.md). Results are in `TEST-RESULTS/ALPHA-3.0/`. Files for earlier versions are kept as history.
+Alpha 3.5: internet and permissions. See [what changed and what is known not to work](RELEASE-NOTES-ALPHA-3.5.md) and the [security review](SECURITY-REVIEW-ALPHA-3.5.md). Results are in `TEST-RESULTS/ALPHA-3.5/`. Files for earlier versions are kept as history.
 
 `VERSION` holds the only version number. After changing it, run `python tools/version.py --write` and rebuild the kernel.
 

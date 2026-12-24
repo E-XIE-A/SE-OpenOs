@@ -1,6 +1,7 @@
 /* Self-tests for windows, the pointer, messages, settings and programs from the disk. They work
  * with or without a screen, and next to the screen thread. */
 #include "app.h"
+#include "perm.h"
 #include "file.h"
 #include "fs.h"
 #include "theme.h"
@@ -281,6 +282,121 @@ static void test_input(void) {
     settle();
     check(pmm_free_count() == before && !app_pages, "windows: nothing is left behind after all that");
 }
+/* Found by the virtual laboratory (branch work/lab): each of these went wrong once. */
+static uint64_t sum_of_screen(void) {
+    const struct surface *f = screen_front();
+    uint64_t sum = 0;
+    for (int y = 0; y < SCREEN_H; y++) for (int x = 0; x < SCREEN_W; x++) sum = sum * 31 + f->px[y * f->stride + x];
+    return sum;
+}
+/* Only changes are drawn. Drawing everything, or any part of it once more, must give the same picture. */
+static bool screen_is_true(void) {
+    if (!screen_active()) return true;
+    app_lock();
+    app_toast_tick();
+    app_present();
+    uint64_t was = sum_of_screen();
+    app_damage((struct rect){ 0, 0, SCREEN_W, SCREEN_H });
+    app_present();
+    bool same = sum_of_screen() == was;
+    const struct window *w = &app_windows[app_order[app_open_count - 1]];
+    for (int corner = 0; corner < 4; corner++) for (int y = -14; y < 14; y++) for (int x = -14; x < 14; x += 2) {
+        app_damage((struct rect){ w->x + (corner & 1 ? APP_FRAME_W(w) : 0) + x, w->y + (corner & 2 ? APP_FRAME_H(w) : 0) + y, 3, 2 });
+        app_present();
+    }
+    same = (same && sum_of_screen() == was) || app_toasts_changed;      /* a new message is drawn with the next picture */
+    app_unlock();
+    return same;
+}
+static bool somebody_listens(void) {        /* a window that can be seen, and one of them has the keyboard */
+    bool visible = false;
+    for (int i = 0; i < APP_WINDOWS; i++) visible = visible || (app_windows[i].used && !app_windows[i].hidden);
+    return !visible || app_focused() >= 0;
+}
+static void test_rare_cases(void) {
+    enum { SHIFT = 42, ALT = 56, TAB = 15, M = 50, LEFT = 105, RIGHT = 106, DOWN = 108 };
+    struct keys k = {0};
+    size_t before = pmm_free_count();
+    int a = proc_spawn("apptest", "hold", 0), b = proc_spawn("apptest", "flood", 0), id = 0;
+    struct window *wa = shown(a, 1), *wb = shown(b, 1);
+    bool ok = wa && wb;
+    for (int i = 0; ok && i < 5; i++) { thread_sleep(3); ok = screen_is_true(); }       /* its title changes from "test" to "one" */
+    stop(b);
+    check(ok && screen_is_true(), "windows: the screen shows exactly what drawing everything again gives");
+
+    b = proc_spawn("apptest", "rename", 0);
+    wb = shown(b, 1);
+    for (int i = 0; wb && i < 500 && wb->title[0] != 'a'; i++) thread_sleep(1);
+    app_lock();
+    if (screen_active()) app_present();     /* the long title is on the screen now */
+    if (wb) press(&k, 30);
+    app_unlock();
+    for (int i = 0; wb && i < 500 && wb->title[0] != 'b'; i++) thread_sleep(1);
+    check(wb && wb->title[0] == 'b' && screen_is_true(), "windows: a shorter title leaves nothing of the old one");
+    stop(b);
+
+    for (int i = 0; i < 500 && app_tabs_changed && screen_active(); i++) thread_sleep(1);
+    app_lock();
+    int x = -1;
+    for (int i = 0; wa && i < SCREEN_W && x < 0; i++) if (app_tab_at(i) == wa - app_windows) x = i;
+    ok = x >= 0 || !screen_active();
+    if (x >= 0) { wa->used = false; ok = app_tab_at(x) < 0; wa->used = true; }          /* as if it had closed since the list was drawn */
+    app_unlock();
+    check(ok, "windows: a click on the name of a window that has just closed does nothing");
+
+    b = proc_spawn("files", "", 0);
+    wb = shown(b, 1);
+    app_lock();
+    with(&k, ALT, M);
+    app_key(&k, SHIFT, 1); with(&k, ALT, TAB); app_key(&k, SHIFT, 0);
+    ok = wa && wb;
+    for (int i = 0; i < 3; i++) { ok = ok && somebody_listens(); with(&k, ALT, M); }
+    check(ok && somebody_listens(), "windows: with hidden ones in between, one that can be seen has the keyboard");
+    if (wb) with(&k, ALT, (unsigned)(wb - app_windows) + 2);
+    for (int i = 0; wb && i < 60; i++) with(&k, ALT, LEFT);
+    app_key(&k, SHIFT, 1);
+    for (int i = 0; wb && i < 20; i++) with(&k, ALT, LEFT);
+    app_key(&k, SHIFT, 0);
+    app_unlock();
+    for (int i = 0; wb && i < 500 && wb->w != 2 * APP_MIN_W; i++) thread_sleep(1);
+    app_lock();                             /* its size and its place change together */
+    ok = wb && wb->w == 2 * APP_MIN_W && wb->x + APP_FRAME_W(wb) >= 96;
+    app_unlock();
+    check(ok, "windows: one that is made narrower stays on the screen");
+    stop(b);
+
+    b = proc_spawn("editor", "", 0);        /* its picture does not fit into its memory at the largest size */
+    wb = shown(b, 1);
+    app_lock();
+    app_key(&k, SHIFT, 1);
+    for (int i = 0; wb && i < 20; i++) { with(&k, ALT, RIGHT); with(&k, ALT, DOWN); }
+    app_key(&k, SHIFT, 0);
+    app_unlock();
+    for (int i = 0; wb && i < 500 && wb->used && (wb->waiting >> APP_RESIZE & 1); i++) thread_sleep(1);
+    app_lock();
+    if (wb && wb->used) press(&k, 30);
+    app_unlock();
+    for (int i = 0; wb && i < 500 && wb->used && wb->count; i++) thread_sleep(1);       /* it has come back for the next event */
+    check(windows_of(b, &id) == 1, "windows: one that cannot get any larger keeps what is in it");
+    stop(b);
+    stop(a);
+
+    app_note(NULL, "A message with a coloured line.");
+    thread_sleep(3);
+    struct app_look was = app_look, other = { (was.accent + 1) % APP_ACCENTS, was.clock, was.speed, 0 };
+    app_lock();
+    app_look_set(&other);
+    app_look_changed();
+    app_unlock();
+    ok = screen_is_true();
+    app_lock();
+    app_look_set(&was);
+    app_look_changed();
+    for (int i = 0; i < APP_TOASTS; i++) app_toast_drop(0);
+    app_unlock();
+    check(ok, "settings: a new colour reaches everything on the screen");
+    check(pmm_free_count() == before && !app_pages, "windows: nothing is left behind after the rare cases");
+}
 static void test_pointer(void) {
     struct app_pointer_state s = { .max = { 32767, 32767 } };
     app_pointer_feed(&s, 3, 0, 32767, 3);
@@ -354,6 +470,8 @@ static void test_settings(void) {
 
 /* ---- programs from the disk ---- */
 #define PATH "/apptest-prog"
+/* These files are not from this build, so the kernel's console has to insist (run-unsigned). */
+static int run_file(const char *path, const char *arg) { return finish(proc_spawn_unsigned(path, arg)); }
 /* Writes n bytes at a place in the file, which is emptied first if fresh is set. */
 static bool store(bool fresh, uint64_t place, const void *data, size_t n) {
     uint32_t ino;
@@ -376,32 +494,33 @@ static void test_disk_programs(void) {
     struct app_image good;
     if (!storage_ready() || !app_builtin("probe", &good) || !put(good.data, good.size)) { kprintf("SKIP: programs from the disk: no writable disk\n"); return; }
     size_t before = pmm_free_count();
-    bool ok = run(PATH, "exit-7") == 7 && run(PATH, "registers") == 0;
-    ok = ok && run("/missing", "") == E_NOENT && run("/", "") < 0 && run("//", "") < 0;
+    bool ok = run_file(PATH, "exit-7") == 7 && run_file(PATH, "registers") == 0;
+    ok = ok && run_file("/missing", "") == E_NOENT && run_file("/", "") < 0 && run_file("//", "") < 0;
     check(ok && pmm_free_count() == before, "disk programs: a file runs like a built-in program");
+    check(run(PATH, "exit-7") == E_NOSIG && pmm_free_count() == before, "disk programs: a file that is not from this build needs an explicit command");
 
-    int pid = proc_spawn(PATH, "sleep-forever", 0);
+    int pid = proc_spawn_unsigned(PATH, "sleep-forever");
     struct proc_row row = {0};
     for (int i = 0; i < MAX_PROCS; i++) if (proc_row(i, &row) && row.pid == (uint64_t)pid) break;
     ok = pid > 0 && streq(row.name, "apptest-prog");
     stop(pid);
-    pid = proc_spawn(PATH, "nap", 0);
+    pid = proc_spawn_unsigned(PATH, "nap");
     static uint8_t junk[2048];
     memset(junk, 0xd4, sizeof junk);
     ok = ok && put(junk, sizeof junk) && proc_wait((uint64_t)pid, 0) == 0;
     check(ok, "disk programs: changing the file does not touch a running program");
 
-    ok = run(PATH, "") == E_BADELF;
-    for (size_t n = 0; n < 700; n += 63) ok = ok && put(good.data, n) && run(PATH, "exit-7") == E_BADELF;   /* cut short */
+    ok = run_file(PATH, "") == E_BADELF;
+    for (size_t n = 0; n < 700; n += 63) ok = ok && put(good.data, n) && run_file(PATH, "exit-7") == E_BADELF;   /* cut short */
     struct elf_image image;
     size_t end = 0;                         /* of the contents that are needed; section names may follow */
     ok = ok && elf_parse(good.data, good.size, &image);
     for (int i = 0; i < image.count; i++)
         if (image.seg[i].filesz && image.seg[i].offset + image.seg[i].filesz > end) end = image.seg[i].offset + image.seg[i].filesz;
-    for (size_t i = 1; i <= 16; i++) ok = ok && put(good.data, i < 16 ? end * i / 16 : end - 1) && run(PATH, "exit-7") == E_BADELF;
-    ok = ok && put(good.data, end) && run(PATH, "exit-7") == 7;
-    ok = ok && put(good.data, good.size) && stretch(APP_PROGRAM_MAX) && run(PATH, "exit-7") == 7;
-    ok = ok && stretch(APP_PROGRAM_MAX + 1) && run(PATH, "exit-7") == E_BADELF;     /* one byte too large, and otherwise good */
+    for (size_t i = 1; i <= 16; i++) ok = ok && put(good.data, i < 16 ? end * i / 16 : end - 1) && run_file(PATH, "exit-7") == E_BADELF;
+    ok = ok && put(good.data, end) && run_file(PATH, "exit-7") == 7;
+    ok = ok && put(good.data, good.size) && stretch(APP_PROGRAM_MAX) && run_file(PATH, "exit-7") == 7;
+    ok = ok && stretch(APP_PROGRAM_MAX + 1) && run_file(PATH, "exit-7") == E_BADELF;     /* one byte too large, and otherwise good */
     check(ok && pmm_free_count() == before, "disk programs: files that are cut short, too large or not programs are refused");
 
     /* Damage in the headers: refused, or run as whatever it says, but never the kernel's problem. */
@@ -413,7 +532,7 @@ static void test_disk_programs(void) {
         copy[i * 37 % 232] ^= (uint8_t)(1u << i % 8);
         if (i % 3 == 0) copy[64 + i * 5 % 168] = 0xff;
         ok = (i || put(good.data, good.size)) && store(false, 0, copy, sizeof copy);
-        int status = run(PATH, "");
+        int status = run_file(PATH, "");
         if (status < 0) refused++; else others++;
         ok = ok && status != -100 && pmm_free_count() == before;
     }
@@ -432,6 +551,7 @@ void selftest_app(void) {
     test_turns();
     test_attacks();
     test_input();
+    test_rare_cases();
     app_allowed = was;
     test_pointer();
     test_settings();

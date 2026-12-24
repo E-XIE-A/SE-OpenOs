@@ -1,4 +1,5 @@
 """The developer kit in sdk/, the programs in kernel/bin and the images made from them."""
+import os
 import re
 import shutil
 import subprocess
@@ -9,6 +10,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "sdk"), str(ROOT / "tools")]
+import build  # noqa: E402
 import make_syscalls  # noqa: E402
 import run_kernel_qemu as runner  # noqa: E402
 import sefs  # noqa: E402
@@ -20,6 +22,22 @@ BUILD = [sys.executable, str(ROOT / "sdk" / "build.py")]
 
 def has_llvm():
     return shutil.which("clang") and shutil.which("ld.lld")
+
+
+@pytest.mark.parametrize("path", [".", os.pathsep])
+def test_a_compiler_in_the_current_folder_is_never_started(tmp_path, monkeypatch, path):
+    """Python's own search looks there first on Windows, and people build examples in the folder they came in."""
+    for name in ("clang", "clang.exe"):
+        (tmp_path / name).write_text("not a compiler")
+        (tmp_path / name).chmod(0o755)
+    monkeypatch.chdir(tmp_path)
+    for name in ("CLANG", "ProgramFiles", "ProgramW6432"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("PATH", path)
+    with pytest.raises(SystemExit):
+        build.find("clang", "CLANG")
+    monkeypatch.setenv("PATH", str(tmp_path))               # a folder that the user put there on purpose is fine
+    assert Path(build.find("clang", "CLANG")).parent == tmp_path
 
 
 def test_system_call_reference_is_up_to_date():
@@ -40,6 +58,7 @@ def test_system_call_reference_has_the_numbers_of_the_compiler(tmp_path):
 def test_a_change_makes_the_reference_out_of_date(tmp_path):
     text = (ROOT / "kernel" / "syscall.h").read_text()
     header = tmp_path / "syscall.h"
+    shutil.copy(ROOT / "kernel" / "perm_abi.h", tmp_path)       # syscall.h includes it
 
     def made(old, new):
         assert old in text
@@ -86,7 +105,7 @@ int main(int n, char **names) {
     return 0;
 }''')
     subprocess.run([gcc, "-w", "-I", str(ROOT / "kernel"), "-include", "string.h", str(check), str(ROOT / "kernel" / "elf.c"), "-o", str(tmp_path / "check")], check=True)
-    files = [str(p) for p in (ROOT / "kernel" / "bin").iterdir()] + [str(tmp_path / "greet")]
+    files = [str(p) for folder in ("bin", "apps") for p in (ROOT / "kernel" / folder).iterdir()] + [str(tmp_path / "greet")]
     result = subprocess.run([str(tmp_path / "check"), *files], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout
 

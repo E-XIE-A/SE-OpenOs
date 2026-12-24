@@ -133,6 +133,13 @@ static int listen(void) {                   /* the kernel types this */
     STEP(23, next(&e, APP_CLOSE));
     return 0;
 }
+static int rename_window(void) {            /* a long title, and a short one after a key */
+    struct app_event e;
+    int64_t win = window(W, H, 0);
+    STEP(1, win > 0 && sys_app_title(win, "a title with many letters") == 0);
+    STEP(2, next(&e, APP_KEY) && sys_app_title(win, "b") == 0);
+    for (;;) sys_sleep(1000);
+}
 static int deaf(void) {                     /* reads nothing until it has been flooded */
     struct app_event e;
     STEP(1, window(W, H, APP_RESIZABLE) > 0);
@@ -206,7 +213,7 @@ static int stop(void) {
     for (int tries = 0; tries < 1000 && !found; tries++, sys_sleep(1))
         for (uint64_t i = 0; i < 16; i++) if (sys_procs(i, &e) == 0 && e.parent == (uint64_t)child) found = (int64_t)e.pid;
     STEP(2, found);
-    STEP(3, sys_app_stop(found, 0) == E_CHILD && sys_app_stop(child, 0) == E_CHILD);     /* only the monitor may do that */
+    STEP(3, sys_app_stop(found, 0) == E_PERM && sys_app_stop(child, 0) == E_PERM);       /* only the monitor may do that */
     STEP(4, sys_app_stop(found, 1) == E_CHILD && sys_app_stop(sys_getpid(), 1) == E_CHILD && sys_app_stop(99999, 1) == E_CHILD);
     STEP(5, sys_app_stop(child, 1) == 1);
     STEP(6, sys_wait(child) == 42);         /* it saw its own child killed */
@@ -216,7 +223,7 @@ int main(const char *arg, uint64_t leftovers) {
     (void)leftovers;
     static const struct { const char *name; int (*run)(void); } tests[] = {
         { "hold", hold }, { "sizes", sizes }, { "outside", outside }, { "partial", partial }, { "pointers", pointers }, { "exhaust", exhaust },
-        { "fill", fill_table }, { "flood", flood }, { "die", die }, { "listen", listen }, { "deaf", deaf }, { "second", second }, { "waits", waits },
+        { "fill", fill_table }, { "flood", flood }, { "die", die }, { "listen", listen }, { "rename", rename_window }, { "deaf", deaf }, { "second", second }, { "waits", waits },
         { "notes", notes }, { "look", look }, { "stop", stop } };
     for (unsigned i = 0; i < sizeof tests / sizeof *tests; i++) if (same(arg, tests[i].name)) return tests[i].run();
     if (same(arg, "spinner")) return sys_wait(sys_spawn("spin", "")) == STATUS_KILLED ? 42 : 1;

@@ -1,6 +1,8 @@
 /* Serial diagnostic console. */
 #include "kernel.h"
 #include "file.h"
+#include "perm.h"
+#include "net.h"
 
 static bool prefix(const char *s, const char *p) {
     while (*p) if (*s++ != *p++) return false;
@@ -39,7 +41,7 @@ static void collect_background(void) {
     }
 }
 /* run PROGRAM [ARGUMENT] [&] */
-static void run_program(char *line) {
+static void run_program(char *line, bool unsigned_too) {
     size_t n = 0;
     while (line[n]) n++;
     bool background = n && line[n - 1] == '&';
@@ -48,9 +50,11 @@ static void run_program(char *line) {
     char *arg = line;
     while (*arg && *arg != ' ') arg++;
     if (*arg) *arg++ = '\0';
-    int pid = proc_spawn(line, arg, 0);
+    int pid = unsigned_too ? proc_spawn_unsigned(line, arg) : proc_spawn(line, arg, 0);
     if (pid == E_NOENT) { kprintf("No program called '%s'. Try 'programs'.\n", line); return; }
     if (pid == E_BADELF) { kprintf("%s: not a program this system can run\n", line); return; }
+    if (pid == E_NOSIG) { kprintf("%s: not from this build, and not signed. 'run-unsigned' starts it with the console and nothing else.\n", line); return; }
+    if (pid == E_BADSIG) { kprintf("%s: REFUSED. Its signature is wrong, or its key is not trusted. 'perms %s' says more.\n", line, line); return; }
     if (pid < 0) { kprintf("Could not start it (error %d).\n", pid); return; }
     if (background) { note_background((uint64_t)pid); kprintf("Started as pid %d.\n", pid); return; }
     proc_foreground((uint64_t)pid);         /* Ctrl+C now stops it */
@@ -70,7 +74,9 @@ void console_run(void) {
             kprintf("help      this list\nversion   kernel version\nmem       memory use\n"
                     "ticks     time since boot\nthreads   running threads\nselftest  run every kernel test\n"
                     "log       kernel messages\ncrash     cause a real fault to see the report\noff       shut down\n");
+            perm_help();
             file_help();
+            net_command(NULL);
         } else if (streq(line, "version")) {
             kprintf("SE OpenOS Alpha " OPENOS_VERSION " (generic QEMU kernel, not iPhone firmware)\n");
         } else if (streq(line, "mem")) {
@@ -87,7 +93,9 @@ void console_run(void) {
         } else if (streq(line, "ps")) {
             proc_list();
         } else if (prefix(line, "run ")) {
-            run_program(line + 4);
+            run_program(line + 4, false);
+        } else if (prefix(line, "run-unsigned ")) {
+            run_program(line + 13, true);
         } else if (prefix(line, "kill ")) {
             uint64_t pid;
             if (!number(line + 5, &pid) || !pid || proc_kill(pid, 0)) kprintf("No such pid.\n");
@@ -100,10 +108,11 @@ void console_run(void) {
         } else if (streq(line, "crash")) {
             *(volatile uint64_t *)8 = 1;
         } else if (streq(line, "off")) {
+            perm_audit_flush();
             storage_sync();
             kprintf("Shutting down.\n");
             power_off();
-        } else if (!file_command(line)) {
+        } else if (!perm_command(line) && !net_command(line) && !file_command(line)) {
             kprintf("%s: command not found\n", line);
         }
     }

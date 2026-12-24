@@ -13,6 +13,7 @@ void app_image_free(struct app_image *image);
 const char *app_base_name(const char *path);
 
 /* proc.c */
+bool app_owns_window(uint64_t pid);         /* app_window.c, for tests */
 bool app_builtin(const char *name, struct app_image *out);      /* for tests: read-only, never to be freed */
 uint64_t app_process_pid(const struct process *p);
 uint64_t app_process_started(const struct process *p);          /* in ticks */

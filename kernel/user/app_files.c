@@ -66,7 +66,7 @@ static void open_item(int i) {
     if (h >= 0) sys_close(h);
     if (n < 0) { problem = app_reason(n); return; }
     bool program = n == 4 && start[0] == 0x7f && start[1] == 'E' && start[2] == 'L' && start[3] == 'F';
-    int64_t pid = program ? app_start(path, "") : app_start("editor", path);
+    int64_t pid = program ? app_start_file(path) : app_start("editor", path);
     if (pid < 0) problem = app_reason(pid);
 }
 static void finish(int64_t rc, const char *what, const char *name) {

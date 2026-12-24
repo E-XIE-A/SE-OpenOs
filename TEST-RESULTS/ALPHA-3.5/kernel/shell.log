@@ -1,0 +1,95 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-3.5
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32485 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+[ok] audit log: in memory only
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> run sh
+SE OpenOS shell. Type 'help'.
+sh> help
+PROGRAM [ARGUMENT] [| PROGRAM ...] [&]
+Programs: echo cat upper wc ps sleep log hello counter spin init sh, and those in /bin (ls /bin)
+Built in: help, cd, pwd, exit [STATUS], kill PID (programs started here), history, source FILE
+< FILE, > FILE, >> FILE; ONE ; TWO, ONE && TWO, ONE || TWO; 'text' and "text"; $? is the last status.
+!! repeats a line, !5 repeats line 5 of the history.
+Ctrl+C stops a program, Ctrl+D ends input, Ctrl+\ returns to the kernel console.
+sh> echo one two | cat | upper | wc
+1 2 8
+sh> echo quiet  words | upper
+QUIET  WORDS
+sh> cat | upper
+typxed    ed line
+TYED LINE
+sh> spin
+^C
+sh: spin: killed
+sh> cat | spin
+^C
+sh: cat: killed
+sh: spin: killed
+sh> spin &
+[pid 13] started
+sh> sleep 0 &
+[pid 14] started
+sh> sleep 1
+[pid 14] ended
+sh> ps
+  PID PARENT    JOB  MEM KiB   CPU ms  NAME
+    1      0      1      256       32  sh
+   13      1     13      192     1038  spin
+   16      1     16      208        4  ps *
+sh> kill 13
+[pid 13] ended
+sh: background program: killed
+sh> kill 1
+sh: kill: not a program started here
+sh> nothing | wc
+sh: nothing: no such program
+sh> probe null
+[probe, pid 17] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400630)
+sh: probe: stopped by a fault
+sh> spin | nothing
+sh: nothing: no such program
+sh> echo a | | wc
+sh: syntax: a program name is missing
+sh> ps
+  PID PARENT    JOB  MEM KiB   CPU ms  NAME
+    1      0      1      256       43  sh
+   19      1     19      208        0  ps *
+sh> half a li^C
+sh> echo still here
+still here
+sh> log
+0  boot: SE OpenOS Alpha 3.5
+0  boot: memory 512 MiB, 32458 pages free
+0  boot: scheduler, timer, console input and processes started
+158  kill: spin, pid 10, by pid 0
+209  kill: cat, pid 11, by pid 0
+209  kill: spin, pid 12, by pid 0
+317  kill: spin, pid 13, by pid 1
+322  fault: probe, pid 17, ESR 0x92000047, address 0x8, PC 0x400630
+323  kill: spin, pid 18, by pid 1
+sh> exit
+Finished with status 0.
+openos> ps
+PID   PARENT  NAME        STATE     MEM KiB  CPU ms  SYSCALLS
+openos> log
+[   0.00] boot: SE OpenOS Alpha 3.5
+[   0.00] boot: memory 512 MiB, 32458 pages free
+[   0.00] boot: scheduler, timer, console input and processes started
+[   1.58] kill: spin, pid 10, by pid 0
+[   2.09] kill: cat, pid 11, by pid 0
+[   2.09] kill: spin, pid 12, by pid 0
+[   3.17] kill: spin, pid 13, by pid 1
+[   3.22] fault: probe, pid 17, ESR 0x92000047, address 0x8, PC 0x400630
+[   3.23] kill: spin, pid 18, by pid 1
+openos> off
+Shutting down.

@@ -24,7 +24,7 @@ MACHINE, KERNEL, DISK = (str(uuid.uuid5(uuid.NAMESPACE_URL, f"https://github.com
                          for part in ("machine", "kernel", "disk"))
 # UTM would attach these to PCI, which this kernel does not read.
 DEVICES = ["-global", "virtio-mmio.force-legacy=false", "-device", f"virtio-blk-device,drive=drive{DISK}",
-           "-device", "virtio-keyboard-device", "-device", "virtio-tablet-device"]
+           "-device", "virtio-keyboard-device", "-device", "virtio-tablet-device", "-device", "virtio-rng-device"]
 
 
 def config(version: str) -> dict:

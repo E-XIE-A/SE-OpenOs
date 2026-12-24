@@ -1,6 +1,7 @@
 """Windows and programs, driven like a person would: real key presses and pointer moves through QEMU,
 checked by reading the pixels. For run_kernel_qemu.py."""
 from __future__ import annotations
+import re
 import struct
 import sys
 import time
@@ -81,6 +82,13 @@ def text(where, words, ink="text", ground="panel"):
     return "see", check
 
 
+def nothing(where, n):
+    def check(p, _version):
+        found = p.read(*where, n, GROUND["panel"]).strip()
+        return f"there is {found!r} at {where}" if found else None
+    return "see", check
+
+
 def pixel(x, y, color):
     return "see", lambda p, _v: None if p.at(x, y) == color else f"the pixel at {x},{y} is {p.at(x, y):06x}, not {color:06x}"
 
@@ -118,6 +126,14 @@ def tabs(words):
     return "see", check
 
 
+def windows(count):
+    """So many windows are open, by the numbers in the status bar (names do not fit when there are many)."""
+    def check(p, _version):
+        found = {int(n) for n in re.findall(r"\d+", p.read(T["GAP"] + 26 + 24 * 8, 12, 63, T["C_PANEL"]))}
+        return None if found == set(range(1, count + 1)) else f"the status bar lists the windows {sorted(found)}, not 1 to {count}"
+    return "see", check
+
+
 def launch(name):
     """The launcher, a few letters and Enter; the next window takes the lowest free slot."""
     return [combo("alt", "spc"), ("see", launcher_open), ("keys", name + "\n")]
@@ -128,6 +144,7 @@ def launcher_open(p, _version):
     return None if p.drawn(x + 16, y + 11, "launcher", T["C_TEXT"], RAISED) else "the launcher is not open"
 
 
+FULL = "The file cannot get any larger than 256 KiB."
 LAST = [combo("alt", "1"), ("keys", "off\n")]
 QUIT = [("serial", "off\r")]
 
@@ -199,6 +216,17 @@ def scenarios(clean: list[str], fault: list[str]) -> list[dict]:
             text(at(2, 28, 423), "That file exists. Once more replaces it.", "alert", "raised"), ("keys", "2"), ("keys", "\n"),
             text(at(2, 16, 14), "/home/note2", "bright"), ("keys", "x"), combo("alt", "w"), ("keys", "\t\n"), tabs("1 console 2 files"),
             *LAST], after=left_on_disk({"/home/note": b"one\ntwo!\nthree\n", "/home/note2": b"new"})),
+        # A file of the largest size: there is no room for a tab, and the editor must say so and go on.
+        app("app-editor-full", [
+            ("keys", "run editor /home/full\n"), tabs("1 console 2 editor"), ("keys", ["right"]), text(at(1, 16, 470), "line 1, column 2", "dim"),
+            ("keys", "\t"), text(at(1, 720 - 16 - len(FULL) * 8, 470), FULL, "alert"), ("keys", ["right"]), text(at(1, 16, 470), "line 1, column 3", "dim"),
+            combo("alt", "w"), tabs("1 console"), ("keys", "off\n")], files=[("/home/full", b"a" * 262144)], after=left_on_disk({"/home/full": b"a" * 262144})),
+        # As many programs as the system can hold, all from the file manager: it notices when the last one ends.
+        app("app-files-many", [
+            ("keys", "run files &\n"), tabs("1 console 2 files"), ("keys", ["down"]), ("keys", "\n"), text(at(1, 16, 14), "/home", "bright"),
+            *[step for i in range(13) for step in (("keys", "\n"), windows(3 + i), combo("alt", "2"))],
+            combo("alt", "shift", "tab"), combo("alt", "w"), windows(14), ("pause", 2), ("serial", "ps\r"), ("wait", "editor +alive"), ("serial", "off\r")],
+            forbid=clean + ["editor +finished"], want=[r"(?s)(editor +alive.*){12}", "Shutting down"]),
         app("app-terminal", [
             *launch("terminal"), tabs("1 console 2 terminal"), text(at(1, 14, 10), "SE OpenOS shell. Type 'help'."), text(at(1, 14, 28), "sh>", "accent"),
             ("keys", "echo from a window | upper\n"), text(at(1, 14, 46), "FROM A WINDOW"),
@@ -232,7 +260,7 @@ def scenarios(clean: list[str], fault: list[str]) -> list[dict]:
             devices=MOUSE, want=[r"\[ok\] pointer: mouse", "Shutting down"], after=left_on_disk({"/etc/settings": b"accent=copper\nclock=uptime\npointer=5\n"})),
         app("app-settings", [
             title.keep(), *launch("settings"), text(at(1, 24, 24), "Accent colour", "bright"), ("keys", ["right", "right"]), ("keys", "\n"),
-            text(at(1, 24, 320), "Saved in /etc/settings.", "dim"), pixel(24, 13, STEEL), text((40, 349), "openos>", "steel"), ("keys", "\t\t\t\t"), ("keys", "\n"),
+            text(at(1, 24, 320), "Saved in /etc/settings.", "dim"), pixel(24, 13, STEEL), text((40, 403), "openos>", "steel"), ("keys", "\t\t\t\t"), ("keys", "\n"),
             shows(r"utc \d\d:\d\d$", "bar"), ("keys", ["right"]), ("keys", "\n"), shows(r"utc [ 1]\d:\d\d [ap]m$", "bar"),
             combo("alt", "w"), tabs("1 console"), pixel(24, 13, STEEL), *LAST],
             after=left_on_disk({"/etc/settings": b"accent=steel\nclock=12\npointer=3\n"})),
@@ -253,21 +281,26 @@ def scenarios(clean: list[str], fault: list[str]) -> list[dict]:
             *launch("/apps/bad"), text((964 + 14, 776 - 4 - 80 + 28), "This is not a program that can", "text", "raised"),
             ("keys", "run /apps/none\n"), ("wait", "No program called '/apps/none'"), ("keys", "off\n")],
             files=[*clock, ("/apps/bad", b"\x7fELF" + bytes(500))]),
-        # A command prints text, so it opens in a terminal: from the launcher, and from the file manager with a name that would confuse a shell.
+        # A command prints text, so it opens in a terminal: from the launcher and from the file manager.
         app("app-commands", [
             *launch("uptime"), tabs("1 console 2 terminal"), text(at(1, 14, 28), "sh>", "accent"), text(at(1, 14 + 4 * 8, 28), "/bin/uptime", "bright"),
             text(at(1, 14, 46), "up 0 days 00:0"), text(at(1, 14, 64), "sh>", "accent"), ("keys", "echo still here\n"), text(at(1, 14, 82), "still here"),
-            *launch("files"), tabs("1 console 2 terminal 3 files"), ("keys", ["down"]), text(at(2, 44, 78), "bin", "bright", "chosen"), ("keys", "\n"),
-            text(at(2, 44, 54), "a b;c 'd", "bright", "chosen"), ("keys", "\n"), tabs("1 console 2 terminal 3 files 4 terminal"),
-            text(at(3, 14 + 4 * 8, 28), "/bin/a\\ b\\;c\\ \\'d", "bright"), text(at(3, 14, 46), "up 0 days 00:0"), text(at(3, 14, 64), "sh>", "accent"),
+            *launch("files"), tabs("1 console 2 terminal 3 files"), ("keys", ["down", "down"]), text(at(2, 44, 102), "bin", "bright", "chosen"), ("keys", "\n"),
+            text(at(2, 44, 54), "uptime", "bright", "chosen"), ("keys", "\n"), tabs("1 console 2 terminal 3 files 4 terminal"),
+            text(at(3, 14 + 4 * 8, 28), "/bin/uptime", "bright"), text(at(3, 14, 46), "up 0 days 00:0"), text(at(3, 14, 64), "sh>", "accent"),
             ("keys", "exit\n"), tabs("1 console 2 terminal 3 files"), *LAST],
-            files=[("/bin", None), *((f"/bin/{name}", UPTIME.read_bytes() if UPTIME.is_file() else b"missing") for name in ("uptime", "a b;c 'd"))]),
-        # A file called monitor is not the monitor: it cannot stop other programs.
+            files=[("/bin", None), ("/bin/uptime", UPTIME.read_bytes() if UPTIME.is_file() else b"missing")]),
+        # A copy of the monitor that is not from this build. tests/perm_scenarios.py has signed ones.
         app("app-impostor", [
-            ("keys", "run spin &\n"), ("wait", "Started as pid 1"), ("keys", "run /apps/monitor\n"), tabs("1 console 2 monitor"), text(at(1, 76, 54), "spin", "bright", "chosen"),
-            ("keys", "\t\n"), ("keys", "\t\n"), text(at(1, 20, 368), "It could not be stopped.", "dim"), combo("alt", "w"),
-            ("wait", "status 0"), ("keys", "off\n")],
+            ("keys", "run /apps/monitor\n"), ("wait", "/apps/monitor: not from this build"), ("keys", "run-unsigned /apps/monitor\n"), ("wait", "status 1"), tabs("1 console"),
+            *launch("/apps/monitor"), text((964 + 14, 776 - 4 - 80 + 28), "Not from this build, so not", "text", "raised"), ("keys", "off\n")],
             files=[("/apps/monitor", built_in(b"It could not be stopped."))]),
+        # Text programs get a terminal, where the shell starts them. A name that means more to the shell is not typed.
+        app("app-text-program", [
+            *launch("zz"), tabs("1 console 2 terminal"), text(at(1, 14, 10), "That file name has unusual characters"), text(at(1, 14, 46), "sh>", "accent"),
+            ("pause", 0.5), nothing(at(1, 14 + 5 * 8, 46), 40),
+            combo("alt", "w"), tabs("1 console"), ("keys", "off\n")],
+            files=[("/bin", None), ("/bin/zz;rm -r home", b"\x7fELF")], after=left_on_disk({"/home/note": b"one\ntwo\n"})),
         app("app-messages", [
             ("keys", "run apptest die\n"), ("wait", "Stopped by a fault"), text((964 + 14, 776 - 4 - 80 + 28), "apptest stopped because of a", "text", "raised"),
             text((964 + 14, 776 - 4 - 80 + 46), "fault.", "text", "raised"), pixel(1100, 700, RAISED), combo("alt", "n"), tabs("1 console 2 notices"),

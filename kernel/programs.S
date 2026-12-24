@@ -29,6 +29,12 @@ PROGRAM init
 PROGRAM service
 PROGRAM ipctest
 PROGRAM fstest
+PROGRAM permtest
+PROGRAM ping
+PROGRAM fetch
+PROGRAM serve
+PROGRAM netstat
+PROGRAM nettest
 /* Programs with a window: user/app_NAME.c */
 .macro APP name
 .section .rodata.programs, "a"

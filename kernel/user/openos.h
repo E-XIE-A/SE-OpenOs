@@ -40,6 +40,10 @@ static inline int64_t sys_mkdir(const char *path) { return syscall(SYS_MKDIR, (u
 static inline int64_t sys_rename(const char *from, const char *to) { return syscall(SYS_RENAME, (uintptr_t)from, (uintptr_t)to); }
 static inline int64_t sys_stat(const char *path, struct file_stat *s) { return syscall(SYS_STAT, (uintptr_t)path, (uintptr_t)s); }
 
+static inline int64_t sys_random(void *p, size_t n, uint64_t flags) { return syscall4(SYS_RANDOM, (uintptr_t)p, n, flags, 0); }
+static inline int64_t sys_perm_get(struct perm_info *i) { return syscall(SYS_PERM_GET, (uintptr_t)i, 0); }
+static inline int64_t sys_perm_drop(uint64_t keep, const char *path, uint64_t who) { return syscall4(SYS_PERM_DROP, keep, (uintptr_t)path, who, 0); }
+
 static inline bool same(const char *a, const char *b) {
     while (*a && *a == *b) { a++; b++; }
     return *a == *b;
@@ -65,6 +69,19 @@ static inline int64_t sys_wait_now(int64_t pid) { return syscall(SYS_WAIT, (uint
 static inline int64_t sys_procs(uint64_t index, struct proc_entry *e) { return syscall(SYS_PROCS, index, (uintptr_t)e); }
 static inline int64_t sys_log_read(uint64_t number, struct log_entry *e) { return syscall(SYS_LOG_READ, number, (uintptr_t)e); }
 static inline int64_t sys_foreground(int64_t pid) { return syscall(SYS_FOREGROUND, (uint64_t)pid, 0); }
+
+/* Network. An address is one number; helpers for text are in netlib.h. */
+static inline int64_t sys_net_connect(uint32_t addr, uint16_t port, uint64_t wait) { return syscall4(SYS_NET_CONNECT, addr, port, wait, 0); }
+static inline int64_t sys_net_listen(uint16_t port) { return syscall(SYS_NET_LISTEN, port, 0); }
+static inline int64_t sys_net_accept(int64_t h, struct net_addr *from) { return syscall(SYS_NET_ACCEPT, (uint64_t)h, (uintptr_t)from); }
+static inline int64_t sys_net_udp(uint16_t own, uint32_t addr, uint16_t port) { return syscall4(SYS_NET_UDP, own, addr, port, 0); }
+static inline int64_t sys_net_send(int64_t h, const void *p, size_t n, const struct net_addr *to) { return syscall4(SYS_NET_SEND, (uint64_t)h, (uintptr_t)p, n, (uintptr_t)to); }
+static inline int64_t sys_net_receive(int64_t h, void *p, size_t n, struct net_addr *from) { return syscall4(SYS_NET_RECEIVE, (uint64_t)h, (uintptr_t)p, n, (uintptr_t)from); }
+static inline int64_t sys_net_resolve(const char *name, uint64_t wait) { return syscall(SYS_NET_RESOLVE, (uintptr_t)name, wait); }
+static inline int64_t sys_net_ping(uint32_t addr, uint64_t wait) { return syscall(SYS_NET_PING, addr, wait); }
+static inline int64_t sys_net_control(int64_t h, uint64_t what, uint64_t value) { return syscall4(SYS_NET_CONTROL, (uint64_t)h, what, value, 0); }
+static inline int64_t sys_net_status(struct net_status *s) { return syscall(SYS_NET_STATUS, (uintptr_t)s, 0); }
+static inline int64_t sys_net_list(uint64_t index, struct net_entry *e) { return syscall(SYS_NET_LIST, index, (uintptr_t)e); }
 
 static inline bool write_all(int64_t h, const char *p, size_t n) {
     while (n) {

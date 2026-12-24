@@ -2,6 +2,9 @@
 #include "handle.h"
 #include "file.h"
 #include "app.h"
+#include "fs.h"
+#include "net.h"
+#include "perm.h"
 
 enum proc_state { FREE, LOADING, RUNNING, ZOMBIE };
 #define ORPHAN UINT64_MAX
@@ -18,9 +21,11 @@ struct process {
     uint64_t job, outer;                    /* console job, and the job that lent it the console */
     bool shell;                             /* gives every child its own job */
     int pipes;
-    char label[NAME_MAX];                   /* the name of a program from the disk */
-    bool built_in;                          /* part of the kernel's image, so its name can be trusted */
+    char own_name[NAME_MAX];                /* its name, also when it came from the disk */
+    bool built_in;                          /* part of the kernel's image: only then does the name say what it is */
     uint64_t started;
+    struct perm_state perms;
+    uint64_t heap_base, stack_top;          /* random for every process */
 };
 struct program { const char *name; const uint8_t *start, *end; };
 extern const struct program programs[];     /* programs.S, ends with a null name */
@@ -40,6 +45,19 @@ static uint64_t new_pid(void) {
     do if (proc_next_pid > INT32_MAX) proc_next_pid = 1; while (find(proc_next_pid++));
     return proc_next_pid - 1;
 }
+/* Random places for the stack and the heap. Each stays inside one 32 MiB page table, so that
+ * the memory a program is charged for does not depend on luck. */
+#define REGION (1UL << 25)
+static void choose_layout(struct process *p) {
+    uint64_t r = perm_random64();
+    p->heap_base = p->heap_next = USER_HEAP_BASE + r % 256 * REGION + (r >> 8) % 512 * PAGE_SIZE;
+    p->stack_top = USER_STACK_LOW + (r >> 20) % ((USER_STACK_TOP - USER_STACK_LOW) / REGION) * REGION
+                   + (8 + (r >> 32) % 2041) * PAGE_SIZE;
+}
+struct perm_state *process_perms(struct process *p) { return &p->perms; }
+uint64_t process_tree(struct process *p) { return p->tree; }
+uint64_t process_pid(struct process *p) { return p->pid; }
+const char *process_name(struct process *p) { return p->name; }
 static uint64_t asid_of(const struct process *p) { return (uint64_t)(p - procs) + 1; }
 
 uint64_t process_root(struct process *p) { return p->root; }
@@ -83,10 +101,10 @@ static int load(struct process *p, const struct program *prog, const char *arg) 
         }
     }
     for (unsigned i = USER_STACK_PAGES; i > 0; i--)     /* the page below stays unmapped */
-        if ((rc = add_page(p, USER_STACK_TOP - i * PAGE_SIZE, VM_DATA, &pa))) return rc;
+        if ((rc = add_page(p, p->stack_top - i * PAGE_SIZE, VM_DATA, &pa))) return rc;
     char *top = (char *)P2V(pa) + PAGE_SIZE - ARG_MAX;
     for (int i = 0; i < ARG_MAX - 1 && arg[i]; i++) top[i] = arg[i];
-    p->user_sp = USER_STACK_TOP - ARG_MAX;
+    p->user_sp = p->stack_top - ARG_MAX;
     p->entry = image.entry;
     return 0;
 }
@@ -112,36 +130,33 @@ static bool may_spawn(const struct process *self) {
     }
     return !self->killed && used < MAX_PROCS - PROC_RESERVED && tree < PROC_TREE_LIMIT;
 }
-int proc_spawn_io(const char *name, const char *arg, uint64_t parent, uint64_t in, uint64_t out) {
-    const struct program *prog = programs;
-    struct program loaded;
-    struct app_image file = {0};
-    if (name[0] == '/') {                   /* our own copy: later changes to the file mean nothing to us */
-        int bad = app_image_read(name, &file);
-        if (bad) return bad;
-        loaded = (struct program){ app_base_name(name), file.data, file.data + file.size };
-        prog = &loaded;
-    } else while (prog->name && !streq(prog->name, name)) prog++;
-    if (!prog->name) return E_NOENT;
-
+/* What the user opens from the launcher or the file manager is a family of its own, as if it had
+ * been started at the console: one program cannot use up the limits of another. */
+static bool opens_for_user(const struct process *p) { return app_process_is(p, "launcher") || app_process_is(p, "files"); }
+/* limit: the most it may do. built_in: the program is part of the kernel. */
+static int start(const struct program *prog, const char *arg, uint64_t parent, uint64_t in, uint64_t out,
+                 const struct perm_set *limit, bool built_in) {
     uint64_t flags = irq_save();
     struct process *p = NULL, *self = parent ? current_process() : NULL;
     if (!self || may_spawn(self))
         for (int i = 0; i < MAX_PROCS && !p; i++) if (procs[i].state == FREE) p = &procs[i];
     if (p) *p = (struct process){ .state = LOADING, .pid = new_pid(), .parent = parent, .tid = -1,
-                                  .name = prog->name, .heap_next = USER_HEAP_BASE };
+                                  .built_in = built_in };
     if (p) {
-        p->tree = self ? self->tree : p->pid;
+        for (int i = 0; i < NAME_MAX - 1 && prog->name[i]; i++) p->own_name[i] = prog->name[i];
+        p->name = p->own_name;
+        p->tree = self && !opens_for_user(self) ? self->tree : p->pid;
         p->job = self && !self->shell ? self->job : p->pid;
         p->outer = !self ? 0 : self->shell ? self->job : self->outer;
-        p->built_in = prog != &loaded;
-        if (!p->built_in) {
-            for (int i = 0; i < NAME_MAX - 1 && loaded.name[i]; i++) p->label[i] = loaded.name[i];
-            p->name = p->label;
-        }
+        perm_tree_enter(p->tree);
     }
     irq_restore(flags);
-    if (!p) { app_image_free(&file); return E_AGAIN; }
+    if (!p) return E_AGAIN;
+    /* Never more than the parent may give, and never more than the limit. */
+    p->perms.own = self ? self->perms.children : *perm_full();
+    perm_intersect(&p->perms.own, limit);
+    p->perms.children = p->perms.own;
+    choose_layout(p);
 
     int rc = E_NOMEM;
     p->root = uvm_create();
@@ -159,10 +174,51 @@ int proc_spawn_io(const char *name, const char *arg, uint64_t parent, uint64_t i
         }
         if (rc) uvm_destroy(p->root, asid_of(p));
     }
-    app_image_free(&file);
-    if (rc) { p->state = FREE; return rc; }
+    if (rc) { perm_tree_leave(p->tree); p->state = FREE; return rc; }
     return (int)p->pid;
 }
+static const struct program *find_program(const char *name) {
+    const struct program *prog = programs;
+    while (prog->name && !streq(prog->name, name)) prog++;
+    return prog->name ? prog : NULL;
+}
+static int start_builtin(const char *name, const char *arg, uint64_t parent, uint64_t in, uint64_t out, const struct perm_set *limit) {
+    const struct program *prog = find_program(name);
+    if (!prog) return E_NOENT;
+    struct perm_set most;
+    perm_builtin(name, &most);
+    if (limit) perm_intersect(&most, limit);
+    return start(prog, arg, parent, in, out, &most, true);
+}
+/* A program file. It is read once into kernel memory; the checks and the start both use that copy,
+ * so later changes to the file mean nothing to us. */
+static int start_file(const char *path, const char *arg, uint64_t parent, uint64_t in, uint64_t out, bool unsigned_too) {
+    struct app_image file;
+    struct perm_manifest m;
+    if (!fs_path_ok(path)) return E_INVAL;
+    if (parent && !perm_check_path(path, PERM_FILES_READ)) return E_PERM;
+    int rc = app_image_read(path, &file);
+    if (rc) return rc;
+    struct elf_image layout;
+    rc = perm_check_program(file.data, file.size, app_base_name(path), &m);
+    if (rc == E_NOSIG && !elf_parse(file.data, file.size, &layout)) rc = E_BADELF;     /* say what is really wrong */
+    if (rc == E_NOSIG && unsigned_too) rc = 0;
+    if (rc == E_NOSIG) perm_audit_refused(m.name);
+    if (!rc) {
+        struct program prog = { m.name, file.data, file.data + file.size };
+        rc = start(&prog, arg, parent, in, out, &m.wants, false);
+        if (rc > 0 && !m.known) perm_audit_start(m.name, rc, &m.wants);
+    }
+    app_image_free(&file);
+    return rc;
+}
+int proc_spawn_io(const char *name, const char *arg, uint64_t parent, uint64_t in, uint64_t out) {
+    return name[0] == '/' ? start_file(name, arg, parent, in, out, false) : start_builtin(name, arg, parent, in, out, NULL);
+}
+int proc_spawn_limited(const char *name, const char *arg, const struct perm_set *limit) {
+    return start_builtin(name, arg, 0, ~0UL, ~0UL, limit);
+}
+int proc_spawn_unsigned(const char *path, const char *arg) { return start_file(path, arg, 0, ~0UL, ~0UL, true); }
 int proc_spawn_detached(const char *name, const char *arg) {
     int pid = proc_spawn(name, arg, 0);
     uint64_t flags = irq_save();
@@ -173,10 +229,9 @@ int proc_spawn_detached(const char *name, const char *arg) {
     return pid;
 }
 bool app_builtin(const char *name, struct app_image *out) {
-    const struct program *prog = programs;
-    while (prog->name && !streq(prog->name, name)) prog++;
-    if (prog->name) *out = (struct app_image){ (uint8_t *)(uintptr_t)prog->start, (size_t)(prog->end - prog->start) };
-    return prog->name;
+    const struct program *prog = find_program(name);
+    if (prog) *out = (struct app_image){ (uint8_t *)(uintptr_t)prog->start, (size_t)(prog->end - prog->start) };
+    return prog;
 }
 uint64_t app_process_pid(const struct process *p) { return p->pid; }
 uint64_t app_process_started(const struct process *p) { return p->started; }
@@ -205,6 +260,7 @@ static void proc_exit(int status) {
 static int reap(struct process *p) {
     int status = p->status;
     thread_join(p->tid);
+    perm_tree_leave(p->tree);
     p->state = FREE;
     return status;
 }
@@ -232,6 +288,7 @@ int proc_kill(uint64_t pid, uint64_t parent) {
     int rc = E_CHILD;
     if (p && (!parent || p->parent == parent)) {
         if (p->state != ZOMBIE && !p->killed) klog("kill: %s, pid %lu, by pid %lu", p->name, pid, parent);
+        if (p->state != ZOMBIE && !p->killed) perm_audit(AUDIT_KILL, parent ? current_process()->tree : 0, parent, "stops pid %lu, %s", pid, p->name);
         if (p->state != ZOMBIE && !p->killed) { p->killed = STATUS_KILLED; thread_interrupt(p->tid); }
         rc = 0;
     }
@@ -280,11 +337,16 @@ bool proc_row(int slot, struct proc_row *out) {
     const struct process *p = &procs[slot];
     bool ok = slot >= 0 && slot < MAX_PROCS && p->state != FREE;
     if (ok) {
-        *out = (struct proc_row){ .pid = p->pid, .pages = p->pages, .tid = p->tid };
+        *out = (struct proc_row){ .pid = p->pid, .pages = p->pages, .family = p->tree, .tid = p->tid };
         for (size_t i = 0; i < sizeof out->name - 1 && p->name[i]; i++) out->name[i] = p->name[i];
     }
     irq_restore(flags);
     return ok;
+}
+const char *proc_program(int i) {
+    const struct program *p = programs;
+    while (i-- && p->name) p++;
+    return p->name;
 }
 void proc_programs(void) {
     for (const struct program *p = programs; p->name; p++) kprintf("%s\n", p->name);
@@ -326,6 +388,7 @@ static int64_t sys_write(struct process *p, uint64_t h, uint64_t buf, uint64_t l
     char chunk[HANDLE_IO_MAX];
     struct handle *handle = handle_get(p, h);
     if (!handle || !handle->ops->write) return E_BADH;
+    if (handle->ops == &console_ops && !perm_check(PERM_CONSOLE)) return E_PERM;
     uint64_t done = 0;
     if (len > IO_MAX) len = IO_MAX;
     while (done < len) {
@@ -343,6 +406,7 @@ static int64_t sys_read(struct process *p, uint64_t h, uint64_t buf, uint64_t le
     char chunk[HANDLE_IO_MAX];
     struct handle *handle = handle_get(p, h);
     if (!handle || !handle->ops->read) return E_BADH;
+    if (handle->ops == &console_ops && !perm_check(PERM_CONSOLE)) return E_PERM;
     size_t n = len < sizeof chunk ? len : sizeof chunk;
     uint64_t pa;                            /* refuse a bad buffer before taking any data */
     for (size_t i = 0; i < n; i++) if ((i == 0 || !((buf + i) & PAGE_MASK)) && !uvm_lookup(p->root, buf + i, true, &pa)) return E_FAULT;
@@ -361,7 +425,7 @@ static int64_t sys_spawn(struct process *p, uint64_t uname, uint64_t uarg, uint6
     return rc ? rc : proc_spawn_io(name, arg, p->pid, in, out);
 }
 static int64_t sys_unmap(struct process *p, uint64_t va, uint64_t n) {
-    if ((va & PAGE_MASK) || va < USER_HEAP_BASE || va >= p->heap_next || !n || n > (p->heap_next - va) / PAGE_SIZE) return E_INVAL;
+    if ((va & PAGE_MASK) || va < p->heap_base || va >= p->heap_next || !n || n > (p->heap_next - va) / PAGE_SIZE) return E_INVAL;
     for (uint64_t i = 0; i < n; i++) {
         uint64_t pa = uvm_unmap(p->root, va + i * PAGE_SIZE);
         if (pa) { pmm_free(pa); p->pages--; }   /* already unmapped pages are skipped */
@@ -483,6 +547,7 @@ bool proc_interrupt(bool everything) {
 }
 static void user_fault_log(const struct process *p, const struct trapframe *f) {
     klog("fault: %s, pid %lu, ESR 0x%lx, address 0x%lx, PC 0x%lx", p->name, p->pid, f->esr, f->far, f->elr);
+    perm_audit(AUDIT_FAULT, p->tree, p->pid, "%s: ESR 0x%lx, address 0x%lx", p->name, f->esr, f->far);
 }
 static int64_t sys_procs(struct process *self, uint64_t index, uint64_t out) {
     if (index >= MAX_PROCS) return E_INVAL;
@@ -528,6 +593,8 @@ static int64_t sys_foreground(struct process *p, uint64_t pid) {
 
 int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3) {
     struct process *p = current_process();
+    int refused = perm_syscall(nr);
+    if (refused) return refused;
     switch (nr) {
     case SYS_EXIT:   proc_exit((int)(a0 & 0xff));
     case SYS_WRITE:  return sys_write(p, a0, a1, a2);
@@ -551,6 +618,9 @@ int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2, uin
     case SYS_OPEN: case SYS_LIST: case SYS_REMOVE: case SYS_MKDIR: case SYS_RENAME: case SYS_STAT:
                      return file_syscall(nr, a0, a1, a2);
     case SYS_APP_OPEN ... SYS_APP_STOP: return app_syscall(p, nr, a0, a1, a2);
+    case SYS_NET_CONNECT ... SYS_NET_LIST: return net_syscall(p, p->pid, nr, a0, a1, a2, a3);
+    case SYS_RANDOM: case SYS_PERM_GET: case SYS_PERM_DROP:
+                     return perm_sys(nr, a0, a1, a2);
     default:         return E_NOSYS;
     }
 }

@@ -243,10 +243,11 @@ static int hammer(uint8_t who, int64_t end) {
     }
     return 0;
 }
-/* A family of these opens as many files as it can and keeps them. */
+/* A family of these opens as many files as it can and keeps them. Whoever has no handle left starts the next one. */
 static int hog(void) {
-    while (sys_open(T "/hog", OPEN_READ | OPEN_WRITE | OPEN_CREATE) >= 0) { }
-    sys_spawn("fstest", "hog");
+    int64_t h, last = 0;
+    while ((h = sys_open(T "/hog", OPEN_READ | OPEN_WRITE | OPEN_CREATE)) >= 0) last = h;
+    if (last == 7) sys_spawn("fstest", "hog");
     for (;;) sys_sleep(100);
 }
 /* Random mixtures of files, pipes, children and kills. Only the kernel can judge the result:

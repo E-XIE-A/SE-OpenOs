@@ -1,7 +1,9 @@
 /* Kernel self-tests. They run inside the booted kernel, on the real code paths. */
 #include "kernel.h"
 #include "file.h"
+#include "perm.h"
 #include "screen.h"
+#include "net.h"
 
 static int passed, failed;
 static void check(bool ok, const char *name) {
@@ -377,9 +379,13 @@ int selftest_run(void) {
     test_process_calls();
     test_process_control();
     selftest_ipc();
+    selftest_perm(check);
+    perm_audit_pause(true);                 /* it would change the free space that is counted here */
     test_storage(check);
+    perm_audit_pause(false);
     selftest_gfx(check);
     selftest_app();
+    selftest_net(check);
 #ifdef INJECT_TEST_FAILURE
     check(false, "injected failure (proves the runner notices)");
 #endif

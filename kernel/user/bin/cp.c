@@ -7,6 +7,11 @@ static char target[PATH_MAX];
 static int status;
 
 static void problem(const char *path, int64_t rc) { tool_complain("cp", path, rc); status = 1; }
+/* Which of the two is the reason? */
+static const char *culprit(const char *from, const char *to, int64_t rc) {
+    struct file_stat s;
+    return rc == E_NOSPC || (rc == E_PERM && !sys_stat(from, &s)) ? to : from;
+}
 static int64_t make(const char *path) {
     int64_t rc = sys_mkdir(path);
     return rc == E_EXIST && tool_is_directory(path) ? 0 : rc;
@@ -35,7 +40,7 @@ int main(const char *arg, uint64_t leftovers) {
         if (!copy_target(target, from, to)) problem(from, E_LIMIT);
         else if (!tool_is_directory(from)) {
             if (copy_same(from, target)) { tool_printf("cp: %s: this is the same file\n", from); status = 1; }
-            else if ((rc = copy_file(from, target))) problem(rc == E_NOSPC ? target : from, rc);
+            else if ((rc = copy_file(from, target))) problem(culprit(from, target, rc), rc);
         }
         else if (!deep) { tool_printf("cp: %s: is a directory; use -r\n", from); status = 1; }
         else if (copy_inside(target, from)) { tool_printf("cp: %s: cannot copy a directory into itself\n", from); status = 1; }

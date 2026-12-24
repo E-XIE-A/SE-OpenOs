@@ -50,7 +50,11 @@ void vmm_map(uint64_t va, enum vm_kind kind) {
         kernel_root[va >> 25 & (ENTRIES - 1)] = table | PTE_VALID;
         pte = lookup(kernel_root, va);
     }
-    if (*pte & 1) { *pte = 0; flush(va); }  /* break before make */
+    if (*pte & 1) {                         /* break before make */
+        if (kind == VM_DEVICE) panic("device page 0x%lx is mapped already", va);    /* its driver would lose it for a moment */
+        *pte = 0;
+        flush(va);
+    }
     *pte = V2P(va) | PTE_VALID | PTE_AF | bits[kind];
     flush(va);
 }
