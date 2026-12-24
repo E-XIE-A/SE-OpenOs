@@ -381,6 +381,12 @@ M+=[("review35: send queue used with interrupts on","net_dev.c","    bool good =
 ("review35: the console is lent to a program that does not exist",'proc.c','if (!child || child->parent != self->pid) return E_CHILD;\n    if (!alive(child) || child->job','if (!alive(child) || child->job','selftest-512M'),
 ("review35: strong random numbers are promised without a device",'perm.c','if ((flags & PERM_RANDOM_STRONG) && !perm_random_strong()) return E_AGAIN;','','selftest-512M'),
 ]
+# Independent review of 4.0
+M+=[
+("review40: a script from somebody else's /addons runs",'user/sh.c','tool_starts(path, "/bin/") || tool_starts(path, TOOL_ADDONS "/")','tool_starts(path, "/bin/")','app-addons-script'),
+("review40: a script from somebody else's /bin runs",'user/sh.c','tool_starts(path, "/bin/") || tool_starts(path, TOOL_ADDONS "/")','tool_starts(path, TOOL_ADDONS "/")','tools-addons-hostile'),
+("review40: a strange description hides the other add-ons",'user/bin/addons.c','    int length = 0;\n','    if (handle < 0) return;\n    int length = 0;\n','tools-addons-hostile'),
+]
 if len(sys.argv)>1: M=[m for m in M if any(w in m[0]+' '+m[1] for w in sys.argv[1:])]     # optional: only names or files containing these
 if not M: raise SystemExit('no planted bug has a name or file like that')
 part,parts=map(int,os.environ.get('PART','1/1').split('/')); M=M[part-1::parts]     # PART=1/2 runs every second bug

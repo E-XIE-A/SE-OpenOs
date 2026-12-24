@@ -135,6 +135,9 @@ static int64_t start_program(const char *name, const char *arg, int64_t in, int6
     if (n < 0) return n;
     if (n == 4 && !tool_compare_bytes(head, "\177ELF", 4)) return sys_spawn_io(path, arg, in, out);
     if (!tool_starts(head, "#!") && !tool_ends(path, ".sh")) return E_BADELF;
+    /* Names are looked up in these folders and the launcher lists them, but the kernel cannot check a
+     * script. One that came with somebody else's disk must not start with all that a shell may do. */
+    if (tool_starts(path, "/bin/") || tool_starts(path, TOOL_ADDONS "/")) return E_NOSIG;
     return start_shell(path, arg, in, out);
 }
 

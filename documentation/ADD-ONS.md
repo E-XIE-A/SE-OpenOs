@@ -25,7 +25,7 @@ A new disk has two: `lamps` and `lantern`, both small games.
 
 ## What keeps this safe
 
-- The kernel checks the signature at **every** start. A changed or unsigned add-on does not run.
+- The kernel checks the signature at **every** start. A changed or unsigned add-on does not run. A script cannot be an add-on, because nobody could check it.
 - An add-on gets the permissions in its signature and nothing more. `lamps` can only use the console.
 - Being on the list is not a permission. The list decides what you see, the kernel decides what runs.
 - Add-ons run as ordinary programs. None of their code gets into the kernel.
