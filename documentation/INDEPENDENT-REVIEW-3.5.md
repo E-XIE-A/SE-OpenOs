@@ -61,7 +61,15 @@ All patterns in the lists of planted bugs still match. Six match more than once,
 
 ## What was run at the end
 
-@@FINAL@@
+On commit `dff582b`, which contains `alpha-3.5` up to `e844e9e`:
+
+| Test | Result |
+| --- | --- |
+| All scenarios: `python3 tests/run_kernel_qemu.py` | 155 of 155 passed |
+| The 16 planted bugs of this review | 16 of 16 caught |
+| `python3 -m pytest -q` | 422 passed, 3 skipped, and 69 subtests |
+
+After merging the last small test change (`204c71b`), the self-tests with and without a disk and the permission scenarios were run once more: all passed. The other planted bugs, more than 450, were not run here. They were only checked for whether the code they change still exists.
 
 The cryptography was also compared with OpenSSL and with Python's own integers, twice with different random numbers. There was no unexpected difference:
 
@@ -72,7 +80,7 @@ The cryptography was also compared with OpenSSL and with Python's own integers, 
 
 ## Suspected or known, not fixed
 
-- **"The bytes that are checked are the bytes that run"** is true by design: the file is copied once and only the copy is used. The self-review calls it tested, but no test changes a file at that moment.
+- **"The bytes that are checked are the bytes that run"** is true by design: the file is copied once and only the copy is used. No test changes a file at that moment. The self-review called it tested and now says that it is not.
 - **"607 power cuts"** for the audit log was a single run. The project has no command to repeat it. The 26 cuts of every test run were repeated.
 - **Some checks were only tried against part of the tests.** Without them the full self-test still passes, and the longer audit scenarios were not tried: four for damaged audit files, and one that keeps the limits of one family apart when another ends (`perm_audit.c`, `perm_audit_tree_ended`). They look right.
 - **A file handed over by the shell uses the disk limit of whoever opened it.** So a signed program that writes to its output can make the disk fuller than its own limit allows.
