@@ -596,6 +596,7 @@ def audit(lab: Lab, seed: int, rounds: int = 4) -> None:
         if noticed != bool(expected):
             lab.result.problems.append(f"{done[-1]}: the kernel {'complains' if noticed else 'has noticed nothing'}, the host says: {'; '.join(expected) or 'nothing is wrong'}")
         image = content.sefs.Image.load(path)
+        lab.result.images += 2                          # before and after the start
         after = [p for p in content.audit(image)[0] if "found its own log damaged" not in p]
         lab.result.problems += [f"after {done[-1]}: {p}" for p in [*after, *image.check()[0]]]
         if noticed:
