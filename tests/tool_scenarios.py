@@ -1,11 +1,15 @@
 """The programs in /bin and the shell, for run_kernel_qemu.py. The programs come from kernel/bin and are on the disk."""
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import storage_scenarios
 from storage_scenarios import sefs
 import new_disk
 
 CTRL_C = "\x03"
+GUIDE = re.findall(r"^sh> (.+)$", (Path(__file__).resolve().parents[1] / "documentation" / "USER-GUIDE.md").read_text(encoding="utf-8"), re.M)
 
 
 def with_programs(size_mb, files=()):
@@ -63,6 +67,10 @@ def scenarios(scenario, forbid):
               [r"\n      2 1\n      1 2\n      2 10\n", r"\n2 2 9\n", r"tail -2 /list\n10\n1\n", r"head -1\n10\n", r"00000000  31 30 0a 32 0a {38}|10\.2\.\|", r"grep -c bin/\n\d\d\n", r"cat /list \| head -1\n10\n",
                r"\n4611686018427387903\n", r"calc: the result is too large, at character 22", r"\n1024\n", r"calc: division by zero", r"\nThu 29 Feb 2024 23:59:\d\d UTC\n|\nFri 1 Mar 2024 00:0\d:\d\d UTC\n", r"up 0 days 00:0\d:\d\d\.\d\d", r"\nstatus 1\n"],
               disk=with_programs(1, [("/list", b"10\n2\n1\n10\n1\n")]), extra=("-rtc", "base=2024-02-29T23:59:00")),
+        # Every command that the guide for beginners shows, in its order, on a disk as the app makes it.
+        scenario("tools-guide", send=["run sh", *GUIDE, "exit $?", "off"], disk=lambda path: new_disk.image(16).save(path), after=storage_scenarios.clean,
+                 forbid=forbid + ["not found", "no such", "not allowed", "usage:", r": status \d", r"sh: "], patience=40,
+                 want=[r"cat notes/list\nbuy milk\nbuy bread\n", r"head -1\nbuy bread\n", r"\n/home/notes/copy\n", r"grep milk notes/list\nbuy milk\n", r"\n360\n", "Built in: help", r"addons off lamps\n", "Finished with status 0"]),
         # Only that every part works and tidies up. tests/performance.py looks at the numbers.
         tools("bench", ["bench 2", "bench 0", "bench 2 3", "ls -l /home"], [r"calculate \d+ .*(\n(copy|system-call|memory|pipe|talk|start|write|read|files) \d+ \S+/s){9}\nsh> bench 0\n", r"(?s)(usage: bench \[TICKS\].*){2}"], never=[r"\.bench", r"\nbench: "],
               disk=with_programs(4, [("/home", None)])),

@@ -13,6 +13,8 @@ A small operating system, written from scratch. It runs in an emulator (QEMU) on
 3. The app says what is missing (Python and QEMU) and where to get it. It downloads and installs nothing itself.
 4. Press Start.
 
+**[How to use it](documentation/USER-GUIDE.md)**: the desktop, commands, your files, the internet, and what to do when something goes wrong.
+
 The app also looks after your virtual disks. They are kept in `SE OpenOS` in your user folder, so a new release does not touch them. The `Alt` key with 1 to 4 changes the page. Windows screen readers cannot read this app yet.
 
 Without the app: `windows/Run-Desktop.bat` for the desktop, `windows/Run-Kernel.bat` for text only.
