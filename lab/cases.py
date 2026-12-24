@@ -8,6 +8,7 @@ import signal
 import tempfile
 import threading
 import time
+import traceback
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -67,8 +68,9 @@ class Lab:
             KINDS[kind](self, *map(int, numbers))
         except Trouble as trouble:
             self.result.problems.append(str(trouble))
-        except OSError as error:
-            self.result.problems.append(f"the lab itself failed: {error}")
+        except Exception as error:                          # one broken case must not cost the report of all the others
+            self.result.problems.append(f"the laboratory itself failed: {type(error).__name__}: {error}")
+            self.logs.append(traceback.format_exc())
         self.result.passed = not self.result.problems
         self.result.seconds = round(time.monotonic() - start, 1)
         self.out.mkdir(parents=True, exist_ok=True)

@@ -57,6 +57,8 @@ FAULTS = [
      "TITLE_H + 1 });      /* the line under it reaches one row further */\n        static int n; if (++n % 40) app_unlock();", ["windows:1:80"], "hang"),
     ("window: a program gives up and takes the text with it", "user/applib.c", " &&\n            (sys_app_size(a->window, w, h) || !new_picture(a, w, h))) return false;",
      ") return false;\n        (void)w; (void)h;", ["windows:%d:160" % i for i in range(1, 13)], "nobody closed it"),
+    ("window: a program stays after its window has gone", "user/app_files.c", "    app_shut(&a);\n    return 0;", "    app_shut(&a);\n    for (;;) sys_sleep(100);",
+     ["windows:1:160"], "without its window"),
     ("devices: the keyboard stops after a while", "kbd.c", "    give((unsigned)id);\n    REG(NOTIFY) = 0;", "    static int n; if (++n < 400) give((unsigned)id);\n    REG(NOTIFY) = 0;",
      ["desktop:1:10", "desktop:2:10"], "keyboard no longer"),
     ("devices: the pointer stops after a while", "app_pointer.c", "        if (!give(buffer_of[id])) {", "        static int n; if (++n < 60 && !give(buffer_of[id])) {",

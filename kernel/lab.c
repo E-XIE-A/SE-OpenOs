@@ -351,6 +351,25 @@ static void open_books(void) {
     for (unsigned i = 0; i < BOOKS; i++) before[i] = books[i].now();
     if (disk) folders(true);
 }
+/* A user has started programs that never end, such as spin in a terminal: they are stopped. But a program
+ * with a window that has lost its window must end by itself. */
+static void stop_what_is_left(void) {
+    static const char *const with_window[] = { "launcher", "terminal", "files", "editor", "monitor", "settings", "notices", "clock" };
+    struct proc_row p;
+    for (int round = 0; round < 20; round++) {
+        int stuck = 0;
+        for (int i = 0; i < MAX_PROCS; i++) {
+            bool window = false;
+            if (!proc_row(i, &p)) continue;
+            for (unsigned k = 0; k < sizeof with_window / sizeof *with_window; k++) window = window || streq(p.name, with_window[k]);
+            if (window) stuck++; else proc_kill(p.pid, 0);
+            if (window && round == 19) { kprintf("      %s, pid %lu\n", p.name, p.pid); proc_kill(p.pid, 0); }
+        }
+        if (!stuck) return;
+        thread_sleep(100);
+    }
+    expect(false, "a program without its window does not end", proc_count());
+}
 /* Stop everything and count what is left. */
 static void close_books(void) {
     if (screen_active() && mode >= WINDOWS) lab_user_close_all();
@@ -359,11 +378,8 @@ static void close_books(void) {
         if ((jobs[i].kind & ENDLESS) || !below(5)) kill(&jobs[i]);
         finish(&jobs[i], "a program never ended");
     }
+    if (mode >= WINDOWS) stop_what_is_left();
     for (int i = 0; i < 1000 && proc_count(); i++) thread_sleep(1);         /* orphans finish by themselves */
-    if (anything_goes() || mode == WINDOWS) {                               /* except those that a user has started */
-        for (int i = 0; i < MAX_PROCS; i++) { struct proc_row p; if (proc_row(i, &p)) proc_kill(p.pid, 0); }
-        for (int i = 0; i < 1000 && proc_count(); i++) thread_sleep(1);
-    }
     bool alive = disk && storage_ready();
     if (alive) {
         int status = run("lab_work", "sweep");
