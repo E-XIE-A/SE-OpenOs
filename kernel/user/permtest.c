@@ -256,6 +256,8 @@ int main(const char *arg, uint64_t leftovers) {
         return n == 2 ? 0 : 1;
     }
     if (same(arg, "random")) return random_numbers();
+    if (same(arg, "random-strong")) return sys_random((char[8]){0}, 8, PERM_RANDOM_STRONG) != 8;
+    if (same(arg, "random-weak")) return sys_random((char[8]){0}, 8, PERM_RANDOM_STRONG) != E_AGAIN;
     if (same(arg, "stack-place")) return (int)((uintptr_t)arg >> 14 & 0xff);
     if (same(arg, "heap-place")) return (int)(sys_map(1) >> 14 & 0xff);
     if (same(arg, "smash")) { volatile size_t n = 48; overrun(&n); return 0; }

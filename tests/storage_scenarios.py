@@ -69,6 +69,10 @@ def broken_disks(scenario, forbid):
     if sys.platform == "win32":                     # QEMU's error injection cannot take a path with a drive letter
         return []
     first = sefs.Image.create(MB).first             # the data of the first file; its neighbour is the root directory
+    # The third flush is the first one of the close; creating the file took two.
+    third_flush = ('[set-state]\nstate = "1"\nevent = "flush_to_disk"\nnew_state = "2"\n'
+                   '[set-state]\nstate = "2"\nevent = "flush_to_disk"\nnew_state = "3"\n'
+                   '[inject-error]\nstate = "3"\nevent = "flush_to_disk"\nerrno = "5"\nonce = "off"\n')
     return [
         scenario("disk-read-error", disk=formatted(1, [("/note", b"text\n"), ("/fine", b"ok\n")]), forbid=forbid,
                  errors=f'[inject-error]\nevent = "read_aio"\nerrno = "5"\nsector = "{first * 8}"\nonce = "off"\n',
@@ -76,12 +80,13 @@ def broken_disks(scenario, forbid):
         scenario("disk-flush-error", disk=formatted(1), after=consistent, forbid=forbid,
                  errors='[inject-error]\nevent = "flush_to_disk"\nerrno = "5"\nonce = "off"\n',
                  send=["write /note x", "ls", "off"], want=["filesystem: disk error, files are off", "/note: no usable disk", "/: no usable disk"]),
-        # The third flush is the first one of the close; creating the file took two.
-        scenario("disk-close-error", disk=formatted(1), after=consistent, forbid=forbid,
-                 errors='[set-state]\nstate = "1"\nevent = "flush_to_disk"\nnew_state = "2"\n'
-                        '[set-state]\nstate = "2"\nevent = "flush_to_disk"\nnew_state = "3"\n'
-                        '[inject-error]\nstate = "3"\nevent = "flush_to_disk"\nerrno = "5"\nonce = "off"\n',
+        scenario("disk-close-error", disk=formatted(1), after=consistent, forbid=forbid, errors=third_flush,
                  send=["run fstest close-error", "off"], want=["filesystem: disk error, files are off", "Finished with status 0"]),
+        # The same moment, when a program or a command of the shell has written the file with ">".
+        scenario("disk-redirect-error", disk=formatted(1), after=consistent, forbid=forbid + [r"\nCOPIED"], errors=third_flush,
+                 send=["run sh", "echo hello > /note && echo COPIED", "exit 0", "off"], want=["filesystem: disk error, files are off", "sh: /note: damaged or read-only disk"],
+                 then=scenario("command", after=consistent, forbid=forbid + [r"\nCOPIED"], errors=third_flush, send=["run sh", "pwd > /other && echo COPIED", "exit 0", "off"],
+                               want=["filesystem: disk error, files are off", "sh: /other: damaged or read-only disk"])),
     ]
 
 

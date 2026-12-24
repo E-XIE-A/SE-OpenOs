@@ -324,6 +324,17 @@ static void test_rare_cases(void) {
     stop(b);
     check(ok && screen_is_true(), "windows: the screen shows exactly what drawing everything again gives");
 
+    b = proc_spawn("apptest", "rename", 0);
+    wb = shown(b, 1);
+    for (int i = 0; wb && i < 500 && wb->title[0] != 'a'; i++) thread_sleep(1);
+    app_lock();
+    if (screen_active()) app_present();     /* the long title is on the screen now */
+    if (wb) press(&k, 30);
+    app_unlock();
+    for (int i = 0; wb && i < 500 && wb->title[0] != 'b'; i++) thread_sleep(1);
+    check(wb && wb->title[0] == 'b' && screen_is_true(), "windows: a shorter title leaves nothing of the old one");
+    stop(b);
+
     for (int i = 0; i < 500 && app_tabs_changed && screen_active(); i++) thread_sleep(1);
     app_lock();
     int x = -1;
@@ -348,7 +359,10 @@ static void test_rare_cases(void) {
     app_key(&k, SHIFT, 0);
     app_unlock();
     for (int i = 0; wb && i < 500 && wb->w != 2 * APP_MIN_W; i++) thread_sleep(1);
-    check(wb && wb->w == 2 * APP_MIN_W && wb->x + APP_FRAME_W(wb) >= 96, "windows: one that is made narrower stays on the screen");
+    app_lock();                             /* its size and its place change together */
+    ok = wb && wb->w == 2 * APP_MIN_W && wb->x + APP_FRAME_W(wb) >= 96;
+    app_unlock();
+    check(ok, "windows: one that is made narrower stays on the screen");
     stop(b);
 
     b = proc_spawn("editor", "", 0);        /* its picture does not fit into its memory at the largest size */

@@ -248,6 +248,14 @@ static int64_t open_file(const char *path, uint64_t flags) {
 static int64_t open_output(const struct stage *t) {
     return open_file(t->out, OPEN_WRITE | OPEN_CREATE | (t->append ? OPEN_APPEND : OPEN_TRUNCATE));
 }
+/* A file is saved when its last user closes it, mostly when a program ends, and nobody tells that
+ * program if the disk fails then. After such an error the disk stays off, so we can still see it. */
+static int saved(const char *out, int status) {
+    struct file_stat s;
+    if (!out[0] || sys_stat(out, &s) != E_IO) return status;
+    show_file_error(out, E_IO);
+    return status ? status : 1;
+}
 /* quiet: somebody will look at the status, so do not print it. */
 static int run_pipeline(const char *text, bool background, bool quiet) {
     static struct stage stage[MAX_STAGES];
@@ -269,14 +277,15 @@ static int run_pipeline(const char *text, bool background, bool quiet) {
     for (int i = 0; i < count; i++) for (int k = 0; k < count; k++)
         if (stage[i].in[0] && !stage[k].append && same(stage[i].in, stage[k].out)) return syntax(": > would empty the file before < reads it");
     if (is_builtin(stage[0].name) && count == 1 && !background) {
-        char name[16], arg[ARG_MAX];        /* "source" comes back here and uses the stages again */
+        char name[16], arg[ARG_MAX], file[PATH_MAX];    /* "source" comes back here and uses the stages again */
         int64_t out = stage[0].out[0] ? open_output(&stage[0]) : 1;
         if (out < 0) return 1;
+        tool_copy(file, sizeof file, stage[0].out);
         tool_copy(name, sizeof name, stage[0].name);
         tool_copy(arg, sizeof arg, stage[0].arg);
         status = builtin(name, arg, out);
         if (out != 1) sys_close(out);
-        return status;
+        return saved(file, status);
     }
     for (int i = 0; i < count; i++) if (is_builtin(stage[i].name)) return syntax(": a command of the shell cannot be in a pipeline or in the background");
 
@@ -312,6 +321,7 @@ static int run_pipeline(const char *text, bool background, bool quiet) {
         if (rc >= 0 && (!quiet || ended > 255)) show(stage[i].name, ended);
         if (ended == STATUS_KILLED && rc >= 0) stopped = true;
         status = ended == STATUS_FAULT ? 139 : ended == STATUS_KILLED ? 137 : (int)ended;
+        if (rc >= 0) status = saved(stage[i].out, status);
     }
     sys_foreground(sys_getpid());
     return rc < 0 ? 127 : status;
