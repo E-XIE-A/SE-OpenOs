@@ -244,7 +244,7 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("app: a tap on the name does nothing","app_window.c","toggle(\"launcher\");\n        else if",";\n        else if","app-pointer"),
 ("add-on: found although switched off","user/sh.c","tool_addon_is_on(name) && ","","tools-addons"),
  ("add-on: a window gets a terminal","user/applib.c","!inside(second + 1, \"window\")","1","app-addons"),
- ("app: a command gets no terminal","user/applib.c","return text ? app_start(\"terminal\", path) : app_start(path, \"\");","return app_start(path, \"\");","app-commands"),
+ ("app: a command gets no terminal","user/applib.c","return text ? app_start(\"terminal\", path) : app_start(path, \"\");","(void)text; return app_start(path, \"\");","app-commands"),
 ("app: a file name reaches the shell as it is","user/app_terminal.c","plain(arg) ? arg","plain(arg) || 1 ? arg","app-text-program"),
 # Independent review of 2.5
 ("review: a busy program keeps the disk","file.c","if (waiting) thread_yield();","(void)waiting;","selftest-disk"),
