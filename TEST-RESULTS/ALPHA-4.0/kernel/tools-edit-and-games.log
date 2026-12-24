@@ -1,0 +1,106 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32475 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 4096 KiB, 3548 KiB free
+[ok] audit log: will be kept on the disk
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> mem
+total 524288 KiB, free 519056 KiB, page size 16 KiB
+openos> run sh
+SE OpenOS shell. Type 'help'.
+sh> edit /bin
+edit: /bin: bad path (they start with /), or the wrong kind of file
+sh: edit: status 1
+sh> edit /text
+New file.
+/text: 0 lines. h for help.
+* a
+Type lines; a line with only a dot ends this.
+first line
+second
+.
+* s 1 first 'the 1st'
+    1  the 1st line
+* q
+There are changes that are not saved. w saves them, q! drops them.
+* w
+Saved 2 lines, 20 bytes.
+* q
+sh> cat /text
+the 1st line
+second
+sh> edit /text
+/text: 2 lines. h for help.
+* d 1
+* ^C
+sh: edit: killed
+sh> wc /text
+2 4 20 /text
+sh> lantern 5
+LANTERN, cave 5. Find the three crystals (*) and return to the rope (R) before the oil is gone.
+Type n s e w to walk, several at once if you like: eess. l listens (3 oil), q gives up.
+####                           
+#@..                           
+###.                           
+#.#.                           
+                               
+                               
+                               
+                               
+                               
+                               
+                               
+                               
+                               
+Oil 159, crystals to find 3
+> eess l
+A crystal hums 22 steps away.
+######                         
+#R..#.                         
+###.##                         
+#.#@..                         
+ .#.#.                         
+ .....                         
+                               
+                               
+                               
+                               
+                               
+                               
+                               
+Oil 152, crystals to find 3
+> q
+You climb out with 0 of 3 crystals.
+sh: lantern: status 1
+sh> lamps 5
+LAMPS, house 5. Put out every lamp in 4 rooms. Type the numbers of switches, such as 3 or 1 4 9.
+n shows what you have found out, q goes home.
+
+Room 1. It can be done with 2 switches.
+
+switch  1 2 3 4 5 6 7 8 9
+lamp    . . . . . O O . .
+> 1 2 n
+1 changes 1 6
+2 changes 2 8
+
+switch  1 2 3 4 5 6 7 8 9
+lamp    O O . . . . O O .
+> 
+sh: lamps: status 1
+sh> exit 0
+Finished with status 0.
+openos> ps
+PID   PARENT  NAME        STATE     MEM KiB  CPU ms  SYSCALLS
+openos> mem
+total 524288 KiB, free 519056 KiB, page size 16 KiB
+openos> off
+Shutting down.

@@ -430,6 +430,34 @@ def test_edit_with_random_keys(programs, disk):
         Disk(disk.path, FILES)
 
 
+# ---- add-ons ----
+ADDONS = {"/addons": None, "/addons/on": "lamps\n\nmineral\nlantern\r\n", "/addons/lamps": None, "/addons/lamps/lamps": "p", "/addons/lamps/about": "a light game\nmore",
+          "/addons/lantern": None, "/addons/lantern/lantern": "p", "/addons/empty": None, "/addons/dir": None, "/addons/dir/dir": None, "/addons/mine": None, "/addons/mine/mine": "p"}
+
+
+def test_addons(programs, tmp_path):
+    disk = Disk(tmp_path / "disk.img", ADDONS)
+
+    def run(arg):
+        return text(programs.run("addons", arg, image=disk.path))
+    assert run("") == (0, "on   lamps            a light game\non   lantern          \noff  mine             \n")
+    assert run("off lamps") == (0, "") and disk.tree()["/addons/on"] == b"mineral\nlantern\n"
+    assert run("on mine lamps mine") == (0, "") and disk.tree()["/addons/on"] == b"mineral\nlantern\nlamps\nmine\n"
+    before = disk.tree()
+    for bad in ("on none", "on empty", "on dir", "on lamps/lamps", "on ../addons/lamps", "on ''", "remove none", "off " + "x" * 60, "on on"):
+        status, out = run(bad)
+        assert status == 1 and "not found" in out, bad
+    for bad in ("on", "remove", "lamps", "on 'lamps"):
+        assert run(bad)[0] == 2, bad
+    assert disk.tree() == before
+    assert run("remove lamps none mine")[0] == 1
+    left = disk.tree()
+    assert left["/addons/on"] == b"mineral\nlantern\n" and "/addons/lamps" not in left and "/addons/mine" not in left and "/addons/lantern/lantern" in left
+    assert text(programs.run("addons", "", image=Disk(tmp_path / "none.img", {"/a": "x"}).path)) == (0, "There are no add-ons on this disk.\n")
+    Disk(tmp_path / "long.img", {**ADDONS, "/addons/on": "x" * 5000 + "\nlamps\n"})          # a damaged list does no harm
+    assert text(programs.run("addons", "", image=tmp_path / "long.img"))[1].startswith("on   lamps")
+
+
 # ---- games ----
 def test_games_survive_any_input(programs):
     r = random.Random(6)
@@ -448,12 +476,14 @@ def test_games_survive_any_input(programs):
 FAILURES = [
     ("ls", "-l /d /a", ""), ("cat", "/a /big", ""), ("wc", "/a /b", ""), ("cp", "/big /old", ""), ("cp", "-r /d /e", ""), ("mv", "/a /d", ""), ("rm", "-r /d", ""), ("mkdir", "-p /p/q", ""),
     ("head", "-1 /a /big", ""), ("tail", "-1 /a /big", ""), ("grep", "n /a /big", ""), ("sort", "-n /a /big", ""), ("uniq", "/a", ""), ("find", "/", ""),
-    ("hexdump", "/a", ""), ("calc", "", "1+1\n2\n"), ("edit", "/a", "a\nnew\n.\nw\nq\n"), ("lamps", "1", "1\nq\n"), ("lantern", "1", "e\nq\n"), ("echo", "x", "")]
+    ("hexdump", "/a", ""), ("calc", "", "1+1\n2\n"), ("edit", "/a", "a\nnew\n.\nw\nq\n"), ("lamps", "1", "1\nq\n"), ("lantern", "1", "e\nq\n"), ("echo", "x", ""),
+    ("addons", "", ""), ("addons", "off q", ""), ("addons", "remove q", "")]
 
 
 @pytest.mark.parametrize("name, arg, stdin", FAILURES, ids=[f"{n} {a}" for n, a, _ in FAILURES])
 def test_failures_are_reported_and_do_no_harm(programs, tmp_path, name, arg, stdin):
-    files = {"/a": "one\ntwo\n", "/b": "b", "/d": None, "/d/x": "x", "/d/e": None, "/d/e/y": "y", "/big": b"0123456\n" * 700, "/old": "old contents"}
+    files = {"/a": "one\ntwo\n", "/b": "b", "/d": None, "/d/x": "x", "/d/e": None, "/d/e/y": "y", "/big": b"0123456\n" * 700, "/old": "old contents",
+             "/addons": None, "/addons/on": "q\nother\n", "/addons/q": None, "/addons/q/q": "program", "/addons/q/about": "words\n"}
     path = tmp_path / "disk.img"
     good = Disk(path, files)
     before = good.tree()
@@ -492,7 +522,7 @@ def test_random_arguments(programs, disk):
     for _ in range(400):
         name = r.choice(tool_build.names() + ["cat", "wc", "echo"])
         arg = " ".join(r.choice(pieces) for _ in range(r.randrange(5)))
-        if len(arg.encode()) > 255 or name == "tooltest":
+        if len(arg.encode()) > 255 or name in ("tooltest", "bench"):      # bench waits for the clock, which stands still here
             continue
         assert programs.run(name, arg, b"a\nb 1\n\xff\x00\n", disk.path)[0] in (0, 1, 2)
         disk.tree()

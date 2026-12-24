@@ -80,7 +80,8 @@ def test_every_program_is_in_the_folder_and_in_the_table():
     names = tool_build.names()
     assert sorted(p.name for p in (ROOT / "kernel" / "bin").iterdir()) == sorted(names)
     assert [p.name for p in (ROOT / "kernel" / "apps").iterdir()] == ["clock"]                   # user/app_clock.c
-    assert sorted(p.stem for p in (ROOT / "kernel" / "user" / "bin").glob("*.c")) == sorted(names)
+    assert sorted(p.stem for p in (ROOT / "kernel" / "user" / "bin").glob("*.c")) == sorted([*names, *tool_build.addons()])
+    assert sorted(p.name for p in (ROOT / "kernel" / "addons").iterdir()) == sorted(tool_build.addons())
     assert (ROOT / "kernel" / "kernel.elf").stat().st_size < 2 << 20
 
 
@@ -150,6 +151,7 @@ def test_new_disks_have_the_programs(tmp_path):
     image = sefs.Image.load(path)
     assert image.check() == ([], []) and path.stat().st_size == 16 << 20
     assert [name for name, _, _ in image.listing("/bin")] == sorted(tool_build.names()) and [name for name, _, _ in image.listing("/apps")] == ["clock"]
+    assert [name for name, _, _ in image.listing("/addons")] == [*sorted(tool_build.addons()), "on"]
     assert image.read("/home/welcome") == new_disk.WELCOME and image.read("/bin/ls") == (ROOT / "kernel" / "bin" / "ls").read_bytes()
     # An older disk gets them with putdir; what is there already stays.
     old = sefs.Image.create(1 << 20)

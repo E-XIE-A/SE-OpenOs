@@ -1,0 +1,15 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32475 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+[ok] audit log: in memory only
+[--] no network device; only connections inside this machine
+
+KERNEL PANIC: unknown boot argument 'test=nonsense'
+System halted.

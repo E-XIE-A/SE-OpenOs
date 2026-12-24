@@ -1,0 +1,20 @@
+Could not open option rom 'vgabios-ramfb.bin': No such file or directory
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32475 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 4096 KiB, 3944 KiB free
+[ok] audit log: will be kept on the disk
+[--] no network device; only connections inside this machine
+[ok] screen: 1280x800
+[ok] keyboard
+[ok] pointer: tablet
+
+Type 'help' for commands.
+openos> off
+Shutting down.

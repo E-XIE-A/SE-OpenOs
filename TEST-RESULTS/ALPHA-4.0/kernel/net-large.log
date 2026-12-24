@@ -1,0 +1,23 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32475 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+[ok] audit log: in memory only
+[ok] network: 52:54:00:12:34:56, asking for an address
+
+Type 'help' for commands.
+openos> run nettest get 10.0.2.2 34169 3000000
+got 3000000 bytes, all right, ticks 13
+Finished with status 0.
+openos> run nettest put 10.0.2.2 38929 3000000
+partner says: OK 3000000 bytes
+ticks 11
+Finished with status 0.
+openos> off
+Shutting down.

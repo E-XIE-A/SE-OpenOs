@@ -1,0 +1,26 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 128 MiB, 7899 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 1024 KiB, 900 KiB free
+[ok] audit log: will be kept on the disk
+[--] no network device; only connections inside this machine
+POWER CUT after 260 sectors
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 128 MiB, 7899 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 1024 KiB, 884 KiB free
+[ok] audit log: complete and unchanged, 0 records
+[--] no network device; only connections inside this machine
+AUDIT-CHECK: state 0, 0 records

@@ -1,0 +1,13 @@
+                 measured  unit              compared with the baseline
+calculate         463,680  thousand steps/s  (the measure for the others)
+copy              320,000  KiB/s             0.75 times as fast
+system-call       887,800  calls/s           1.01 times as fast
+memory             61,984  pages/s           2.09 times as fast
+pipe               42,632  KiB/s             1.05 times as fast
+talk               32,760  answers/s         1.37 times as fast
+start               1,250  programs/s        1.59 times as fast
+write               9,728  KiB/s             1.03 times as fast
+read               31,744  KiB/s             1.15 times as fast
+files                 466  files/s           2.79 times as fast
+download           17,234  KiB/s             0.94 times as fast
+upload             14,648  KiB/s             0.96 times as fast

@@ -1,0 +1,33 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32475 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+[ok] audit log: in memory only
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> net
+No network device. Only connections inside this machine (127.0.0.1) work.
+received 0 packets, 0 bytes; sent 0 packets, 0 bytes
+refused as bad 0, dropped 0, sent again 0, resets sent 0
+openos> run ping 10.0.2.2 1
+10.0.2.2: no network
+Finished with status 1.
+openos> run ping 127.0.0.1 1
+127.0.0.1: answer after 1.1 ms
+1 of 1 answered
+Finished with status 0.
+openos> run fetch http://10.0.2.2/
+fetch: 10.0.2.2: no network
+Finished with status 1.
+openos> run fetch http://host.test/
+fetch: host.test: no network
+Finished with status 1.
+openos> off
+Shutting down.

@@ -242,7 +242,9 @@ M=[("injected failing test","selftest.c","#ifdef INJECT_TEST_FAILURE","#if 1"),
 ("app: program runs from a shared buffer","app_load.c","    uint64_t pa = pmm_alloc_contig(pages_of((size_t)size));\n","    static uint64_t pa; if (!pa) pa = pmm_alloc_contig(64);\n","selftest-disk"),
 ("app: segment may leave the file","elf.c","s.offset > size || s.filesz > size - s.offset","s.offset > size","selftest-disk"),
 ("app: a tap on the name does nothing","app_window.c","toggle(\"launcher\");\n        else if",";\n        else if","app-pointer"),
-("app: a command gets no terminal","user/applib.c","return app_start(\"terminal\", path);","return app_start(path, \"\");","app-commands"),
+("add-on: found although switched off","user/sh.c","tool_addon_is_on(name) && ","","tools-addons"),
+ ("add-on: a window gets a terminal","user/applib.c","!inside(second + 1, \"window\")","1","app-addons"),
+ ("app: a command gets no terminal","user/applib.c","return app_start(\"terminal\", path);","return app_start(path, \"\");","app-commands"),
 ("app: a file name reaches the shell as it is","user/app_terminal.c","plain(arg) ? arg","plain(arg) || 1 ? arg","app-text-program"),
 # Independent review of 2.5
 ("review: a busy program keeps the disk","file.c","if (waiting) thread_yield();","(void)waiting;","selftest-disk"),
@@ -378,6 +380,12 @@ M+=[("review35: send queue used with interrupts on","net_dev.c","    bool good =
 ("review35: frames for other machines are taken",'net_eth.c','if (!broadcast && !mac_equal(f, net_if.mac)) return;','',NET),
 ("review35: the console is lent to a program that does not exist",'proc.c','if (!child || child->parent != self->pid) return E_CHILD;\n    if (!alive(child) || child->job','if (!alive(child) || child->job','selftest-512M'),
 ("review35: strong random numbers are promised without a device",'perm.c','if ((flags & PERM_RANDOM_STRONG) && !perm_random_strong()) return E_AGAIN;','','selftest-512M'),
+]
+# Independent review of 4.0
+M+=[
+("review40: a script from somebody else's /addons runs",'user/sh.c','tool_starts(path, "/bin/") || tool_starts(path, TOOL_ADDONS "/")','tool_starts(path, "/bin/")','app-addons-script'),
+("review40: a script from somebody else's /bin runs",'user/sh.c','tool_starts(path, "/bin/") || tool_starts(path, TOOL_ADDONS "/")','tool_starts(path, TOOL_ADDONS "/")','tools-addons-hostile'),
+("review40: a strange description hides the other add-ons",'user/bin/addons.c','    int length = 0;\n','    if (handle < 0) return 0;\n    int length = 0;\n','tools-addons-hostile'),
 ]
 if len(sys.argv)>1: M=[m for m in M if any(w in m[0]+' '+m[1] for w in sys.argv[1:])]     # optional: only names or files containing these
 if not M: raise SystemExit('no planted bug has a name or file like that')

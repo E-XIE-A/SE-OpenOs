@@ -1,0 +1,79 @@
+Could not open option rom 'vgabios-ramfb.bin': No such file or directory
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32475 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+[ok] audit log: in memory only
+[--] no network device; only connections inside this machine
+[ok] screen: 1280x800
+[ok] keyboard
+
+Type 'help' for commands.
+openos> version
+SE OpenOS Alpha 4.0 (generic QEMU kernel, not iPhone firmware)
+openos> version
+SE OpenOS Alpha 4.0 (generic QEMU kernel, not iPhone firmware)
+openos> version
+SE OpenOS Alpha 4.0 (generic QEMU kernel, not iPhone firmware)
+openos> help
+help      this list
+version   kernel version
+mem       memory use
+ticks     time since boot
+threads   running threads
+selftest  run every kernel test
+log       kernel messages
+crash     cause a real fault to see the report
+off       shut down
+perms     permissions of programs; also: run-unsigned, audit
+ls [DIR]  list files
+cat FILE  show a file
+write FILE TEXT
+rm PATH   delete a file or an empty directory
+mkdir DIR
+df        disk space
+net       network address and connections
+openos> help
+help      this list
+version   kernel version
+mem       memory use
+ticks     time since boot
+threads   running threads
+selftest  run every kernel test
+log       kernel messages
+crash     cause a real fault to see the report
+off       shut down
+perms     permissions of programs; also: run-unsigned, audit
+ls [DIR]  list files
+cat FILE  show a file
+write FILE TEXT
+rm PATH   delete a file or an empty directory
+mkdir DIR
+df        disk space
+net       network address and connections
+openos> help
+help      this list
+version   kernel version
+mem       memory use
+ticks     time since boot
+threads   running threads
+selftest  run every kernel test
+log       kernel messages
+crash     cause a real fault to see the report
+off       shut down
+perms     permissions of programs; also: run-unsigned, audit
+ls [DIR]  list files
+cat FILE  show a file
+write FILE TEXT
+rm PATH   delete a file or an empty directory
+mkdir DIR
+df        disk space
+net       network address and connections
+openos> off
+Shutting down.

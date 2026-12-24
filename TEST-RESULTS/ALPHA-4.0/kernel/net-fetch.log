@@ -1,0 +1,66 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32475 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+[ok] audit log: in memory only
+[ok] network: 52:54:00:12:34:56, asking for an address
+
+Type 'help' for commands.
+openos> run fetch http://10.0.2.2:41561/hello
+hello from the host
+Finished with status 0.
+openos> net
+address  10.0.2.15
+mask     255.255.255.0
+gateway  10.0.2.2
+names    10.0.2.3
+lease    86399 seconds left
+received 9 packets, 1705 bytes; sent 8 packets, 1099 bytes
+refused as bad 0, dropped 0, sent again 0, resets sent 0
+openos> run ping 10.0.2.2 2
+10.0.2.2: answer after 0.6 ms
+10.0.2.2: answer after 0.2 ms
+2 of 2 answered
+Finished with status 0.
+openos> run fetch http://10.0.2.2:41561/none
+nothing here
+
+fetch: the server answered 404
+Finished with status 1.
+openos> run fetch http://10.0.2.2:60815/
+fetch: 10.0.2.2: connection refused
+Finished with status 1.
+openos> run fetch https://10.0.2.2/
+fetch: https needs encryption, which this system does not have. Only plain http works.
+Finished with status 2.
+openos> run fetch ftp://x/
+usage: fetch http://HOST[:PORT][/PATH]   (plain HTTP, not encrypted)
+Finished with status 2.
+openos> run fetch
+usage: fetch http://HOST[:PORT][/PATH]   (plain HTTP, not encrypted)
+Finished with status 2.
+openos> run ping 10.0.2.99 1
+10.0.2.99: no answer
+0 of 1 answered
+Finished with status 1.
+openos> run sh
+SE OpenOS shell. Type 'help'.
+sh> fetch http://10.0.2.2:41561/page | wc
+399 1106 100000
+sh> exit
+Finished with status 0.
+openos> run netstat
+address 10.0.2.15
+gateway 10.0.2.2
+names   10.0.2.3
+in 92 packets, out 38, bad 0, dropped 0, sent again 0
+PID  LOCAL  REMOTE  STATE  UNREAD  UNSENT
+Finished with status 0.
+openos> off
+Shutting down.

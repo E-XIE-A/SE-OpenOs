@@ -438,6 +438,22 @@ class Disks:
         write_file(target, [content], len(content), overwrite=overwrite)
 
 
+def change(path: Path, edit):
+    """Let edit(image) change a disk, all or nothing. It returns something true if there is anything to save.
+
+    A whole new image is written, so an interruption at any moment leaves the old one or the new one.
+    A damaged disk, or one that is in use, is not touched."""
+    name = path.stem
+    with hold(path) as file:
+        image = Disks._parse(_load(file, name), name)
+        Disks._must_be_healthy(image, name)
+        result = edit(image)
+        if result:
+            Disks._must_be_healthy(image, name)
+            write_file(path, [image.data], len(image.data), overwrite=True, held=file)
+    return result
+
+
 def refresh(path: Path) -> list[str]:
     """Give a disk the programs of this version. Returns the paths that were replaced.
 

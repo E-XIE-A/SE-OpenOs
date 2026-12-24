@@ -1,0 +1,36 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32475 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 3072 KiB, 2820 KiB free
+[ok] audit log: will be kept on the disk
+[ok] network: 52:54:00:12:34:56, asking for an address
+
+Type 'help' for commands.
+openos> run serve 8080 &
+Started as pid 1.
+openos> serve: port 8080, plain HTTP
+serve: visitor 1 from 10.0.2.2
+serve: visitor 2 from 10.0.2.2
+serve: visitor 3 from 10.0.2.2
+serve: visitor 4 from 10.0.2.2
+net
+address  10.0.2.15
+mask     255.255.255.0
+gateway  10.0.2.2
+names    10.0.2.3
+lease    86387 seconds left
+received 94 packets, 7046 bytes; sent 100 packets, 123384 bytes
+refused as bad 2, dropped 0, sent again 12, resets sent 1
+pid 1  *:8080  listening
+pid 1  10.0.2.15:8080  10.0.2.2:38894  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:38908  waiting
+pid 1  10.0.2.15:8080  10.0.2.2:38924  finished
+pid 1  10.0.2.15:8080  10.0.2.2:41270  finished
+openos> off
+Shutting down.

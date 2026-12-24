@@ -1,0 +1,25 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32475 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 1024 KiB, 832 KiB free
+[!!] audit log: BROKEN: records were changed, removed or added; the files are kept as /audit/bad.*
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> audit verify
+Memory: complete and unchanged
+Disk:   complete and unchanged, 2 records
+openos> ls /audit
+     128  bad.head
+   38400  bad.log
+   12345  bad.old
+     128  head
+     384  log
+openos> off
+Shutting down.

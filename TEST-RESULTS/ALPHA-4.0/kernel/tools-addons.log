@@ -1,0 +1,78 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32475 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 4096 KiB, 3548 KiB free
+[ok] audit log: will be kept on the disk
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> mem
+total 524288 KiB, free 519056 KiB, page size 16 KiB
+openos> run sh
+SE OpenOS shell. Type 'help'.
+sh> addons
+on   lamps            nine lamps, nine switches and no plan, a game
+on   lantern          find the way out of a dark cave, a game
+sh> lamps 5
+LAMPS, house 5. Put out every lamp in 4 rooms. Type the numbers of switches, such as 3 or 1 4 9.
+n shows what you have found out, q goes home.
+
+Room 1. It can be done with 2 switches.
+
+switch  1 2 3 4 5 6 7 8 9
+lamp    . . . . . O O . .
+> q
+You go home. It is still bright in room 1.
+sh: lamps: status 1
+sh> addons off lamps
+sh> lamps 5
+sh: lamps: no such program
+sh> /addons/lamps/lamps 5
+LAMPS, house 5. Put out every lamp in 4 rooms. Type the numbers of switches, such as 3 or 1 4 9.
+n shows what you have found out, q goes home.
+
+Room 1. It can be done with 2 switches.
+
+switch  1 2 3 4 5 6 7 8 9
+lamp    . . . . . O O . .
+> q
+You go home. It is still bright in room 1.
+sh: /addons/lamps/lamps: status 1
+sh> addons
+off  lamps            nine lamps, nine switches and no plan, a game
+on   lantern          find the way out of a dark cave, a game
+sh> addons on lamps
+sh> lamps 5
+LAMPS, house 5. Put out every lamp in 4 rooms. Type the numbers of switches, such as 3 or 1 4 9.
+n shows what you have found out, q goes home.
+
+Room 1. It can be done with 2 switches.
+
+switch  1 2 3 4 5 6 7 8 9
+lamp    . . . . . O O . .
+> q
+You go home. It is still bright in room 1.
+sh: lamps: status 1
+sh> addons remove lantern
+sh> lantern
+sh: lantern: no such program
+sh> cp /bin/calc /addons/lamps/lamps
+sh> lamps
+sh: lamps: not from this build, and not signed
+sh> cp /bin/calc /addons/on
+sh> lamps 5
+sh: lamps: no such program
+sh> exit 0
+Finished with status 0.
+openos> ps
+PID   PARENT  NAME        STATE     MEM KiB  CPU ms  SYSCALLS
+openos> mem
+total 524288 KiB, free 519056 KiB, page size 16 KiB
+openos> off
+Shutting down.

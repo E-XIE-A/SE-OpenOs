@@ -1,0 +1,28 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32475 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[--] no disk; files are off
+[ok] audit log: in memory only
+[ok] network: 52:54:00:12:34:56, asking for an address
+
+Type 'help' for commands.
+openos> run ping good.test 1
+93.184.216.34: answer after 0.8 ms
+1 of 1 answered
+Finished with status 0.
+openos> net
+address  192.168.77.20
+mask     255.255.255.0
+gateway  192.168.77.1
+names    192.168.77.1
+lease    3596 seconds left
+received 3728 packets, 810765 bytes; sent 351 packets, 21811 bytes
+refused as bad 1896, dropped 27, sent again 0, resets sent 68
+openos> off
+Shutting down.

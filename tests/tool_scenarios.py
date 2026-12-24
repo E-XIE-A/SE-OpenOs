@@ -1,11 +1,16 @@
 """The programs in /bin and the shell, for run_kernel_qemu.py. The programs come from kernel/bin and are on the disk."""
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import storage_scenarios
 from storage_scenarios import sefs
 import new_disk
 
 CTRL_C = "\x03"
+SCRIPT = b"#!\necho a script ran\necho gone > /home/note\n"
+GUIDE = re.findall(r"^sh> (.+)$", (Path(__file__).resolve().parents[1] / "documentation" / "USER-GUIDE.md").read_text(encoding="utf-8"), re.M)
 
 
 def with_programs(size_mb, files=()):
@@ -20,7 +25,7 @@ def tree(path):
         folder = todo.pop()
         for name, kind, _ in image.listing(folder or "/"):
             full = f"{folder}/{name}"
-            if full in ("/apps", "/bin"):
+            if full in ("/addons", "/apps", "/bin"):
                 continue
             found[full] = None if kind == sefs.DIRECTORY else image.read(full)
             if kind == sefs.DIRECTORY:
@@ -29,7 +34,7 @@ def tree(path):
 
 
 def leaves(want):
-    """Everything that must be on the disk apart from /bin and /apps: path -> contents, None for a directory."""
+    """Everything that must be on the disk apart from /bin, /apps and /addons: path -> contents, None for a directory."""
     def after(path):
         problems = storage_scenarios.clean(path)
         found = {} if problems else tree(path)
@@ -47,7 +52,7 @@ def scenarios(scenario, forbid):
                      want=[*want, r"openos> ps\nPID.*\nopenos> ", same_memory], **more)
         return s
     both = b"hello\nagain\n"
-    full = with_programs(1, [("/fill", bytes(360_000)), ("/old", b"keep me\n")])
+    full = with_programs(1, [("/fill", bytes(280_000)), ("/old", b"keep me\n")])
     script = b"#!sh\necho script $1 of $#\ncd /home\ncalc 6*7 > answer\ncat answer\nhello > hi || echo none\nprobe exit-7\nexit $?\n"
     return [
         scenario("tools-from-disk", disk=with_programs(1), forbid=forbid, after=storage_scenarios.clean,
@@ -63,6 +68,26 @@ def scenarios(scenario, forbid):
               [r"\n      2 1\n      1 2\n      2 10\n", r"\n2 2 9\n", r"tail -2 /list\n10\n1\n", r"head -1\n10\n", r"00000000  31 30 0a 32 0a {38}|10\.2\.\|", r"grep -c bin/\n\d\d\n", r"cat /list \| head -1\n10\n",
                r"\n4611686018427387903\n", r"calc: the result is too large, at character 22", r"\n1024\n", r"calc: division by zero", r"\nThu 29 Feb 2024 23:59:\d\d UTC\n|\nFri 1 Mar 2024 00:0\d:\d\d UTC\n", r"up 0 days 00:0\d:\d\d\.\d\d", r"\nstatus 1\n"],
               disk=with_programs(1, [("/list", b"10\n2\n1\n10\n1\n")]), extra=("-rtc", "base=2024-02-29T23:59:00")),
+        # Every command that the guide for beginners shows, in its order, on a disk as the app makes it.
+        scenario("tools-guide", send=["run sh", *GUIDE, "exit $?", "off"], disk=lambda path: new_disk.image(16).save(path), after=storage_scenarios.clean,
+                 forbid=forbid + ["not found", "no such", "not allowed", "usage:", r": status \d", r"sh: "], patience=40,
+                 want=[r"cat notes/list\nbuy milk\nbuy bread\n", r"head -1\nbuy bread\n", r"\n/home/notes/copy\n", r"grep milk notes/list\nbuy milk\n", r"\n360\n", "Built in: help", r"addons off lamps\n", "Finished with status 0"]),
+        # Only that every part works and tidies up. tests/performance.py looks at the numbers.
+        tools("bench", ["bench 2", "bench 0", "bench 2 3", "ls -l /home"], [r"calculate \d+ .*(\n(copy|system-call|memory|pipe|talk|start|write|read|files) \d+ \S+/s){9}\nsh> bench 0\n", r"(?s)(usage: bench \[TICKS\].*){2}"], never=[r"\.bench", r"\nbench: "],
+              disk=with_programs(4, [("/home", None)])),
+        # A disk from somebody else, who switched on whatever they like. The kernel cannot check a script, so neither
+        # a name nor the launcher starts one. A strange description hides no other add-on.
+        tools("addons-hostile", ["addons", "dir", "/addons/dir/dir", "mytool", "cd /addons/dir", "./dir", "cat /home/note"],
+              [r"sh> addons\n(o.*\n)*on   dir              lists a folder\non   odd +\non   long             a{160}\noff  last             still shown\nsh> ", r"sh> dir\nsh: dir: not from this build", r"dir/dir\nsh: /addons/dir/dir: not from this build",
+               r"sh> mytool\nsh: mytool: not from this build", r"sh> \./dir\nsh: \./dir: not from this build", r"cat /home/note\nprecious\n"], never=["a script ran", r"\naddons: "],
+              disk=with_programs(8, [("/home", None), ("/home/note", b"precious\n"), ("/bin/mytool", SCRIPT), ("/addons/dir", None), ("/addons/dir/dir", SCRIPT), ("/addons/dir/about", b"lists a folder\n"),
+                                     ("/addons/odd", None), ("/addons/odd/odd", b"x"), ("/addons/odd/about", None), ("/addons/long", None), ("/addons/long/long", b"x"), ("/addons/long/about", b"a" * 2500000),
+                                     ("/addons/last", None), ("/addons/last/last", b"x"), ("/addons/last/about", b"still shown\n"), ("/addons/on", b"dir\nodd\nlong\n;rm -r home\n../home\n\0\xff\n")])),
+        # Switched off, it is not found by its name; its path still works. Removed, it is gone.
+        tools("addons", ["addons", "lamps 5", b"q\r", "addons off lamps", "lamps 5", "/addons/lamps/lamps 5", b"q\r", "addons", "addons on lamps", "lamps 5", b"q\r", "addons remove lantern", "lantern",
+                         "cp /bin/calc /addons/lamps/lamps", "lamps", "cp /bin/calc /addons/on", "lamps 5"],
+              [r"sh> addons\non   lamps            nine lamps.*\non   lantern          find", r"(?s)sh> lamps 5\nLAMPS.*sh> addons off lamps\nsh> lamps 5\nsh: lamps: no such program\n.*/lamps 5\nLAMPS",
+               r"addons\noff  lamps ", r"addons on lamps\nsh> lamps 5\nLAMPS", r"addons remove lantern\nsh> lantern\nsh: lantern: no such program", r"sh> lamps\nsh: lamps: not from this build", r"calc /addons/on\nsh> lamps 5\nsh: lamps: no such program"]),
         tools("shell", ["/home/s.sh 'one two' x", "echo $?", "source /home/s2.sh", "pwd", "cat < /home/s2.sh > /copy", "/home/wait.sh", CTRL_C, "echo 'a | b' \"> c\" \\; d", "spin; echo not here", CTRL_C,
                         "sleep 0 &", "sleep 1", "sh 'ls /home; pwd'", "!7", "history", "echo 'open", "cat < /copy < /copy", "sh /home/self.sh", "ls | cat | cat | cat | cat | wc", "/limit.sh", "/home/wait.sh | cat", CTRL_C],
               [r"\nscript one two of 2\n42\n", r"\nsh: /home/s.sh: status 7|\nsh: probe: status 7\n(?s:.*)echo \$\?\n7\n", r"sh> pwd\n/home\n", r"sh> /home/wait\.sh\n\^C\nsh: /home/wait\.sh: killed\nsh> ", r"\na \| b > c ; d\n", r"spin; echo not here\n\^C\nsh: spin: killed\nsh> ",
@@ -80,8 +105,8 @@ def scenarios(scenario, forbid):
                "sort: input: not enough memory", r"tail -1\n0999999\n(?s:.*)tail -1\n0099999\n"],
               disk=with_programs(8, [("/big", b"".join(b"%07d\n" % (i % 1000000) for i in range(600_000, 1_000_000))), ("/half", b"".join(b"%07d\n" % (i * 7919 % 100_000) for i in range(100_000)))])),
         tools("full-disk", ["cp /fill /old", "cp /fill /new", "cat /fill > /out", "cat /old", "rm /out", "ls /", "edit /old", b"r 1 changed\r", b"w\r", b"q\r", "cat /old"],
-              ["cp: /old: the disk is full", "cp: /new: the disk is full", r"> /out\nsh: cat: status 1", r"cat /old\nkeep me\n", r"ls /\napps/\nbin/\nfill\nold\n", r"cat /old\nchanged\n"],
-              disk=full, after=leaves({"/fill": bytes(360_000), "/old": b"changed\n"})),
+              ["cp: /old: the disk is full", "cp: /new: the disk is full", r"> /out\nsh: cat: status 1", r"cat /old\nkeep me\n", r"ls /\naddons/\napps/\nbin/\nfill\nold\n", r"cat /old\nchanged\n"],
+              disk=full, after=leaves({"/fill": bytes(280_000), "/old": b"changed\n"})),
         tools("read-only", ["mkdir /x", "echo a > /x", "cp /note /x", "rm /note", "mv /note /x", "cat /note", "edit /note", b"d 1\r", b"w\r", b"q!\r"],
               ["mkdir: /x: damaged or read-only", "sh: /x: damaged or read-only", "cp: /note: damaged or read-only", "rm: /note: damaged", "mv: /note: damaged", r"cat /note\ntext\n", "NOT saved"],
               disk=with_programs(1, [("/note", b"text\n")]), read_only=True, after=storage_scenarios.holds("/note", b"text\n")),

@@ -10,7 +10,7 @@ perm_exec.o: perm_key.stamp
 
 # The SHA-256 of every program for the disk. A program without a line in perm_programs.h does not compile.
 PYTHON ?= python3
-KNOWN = $(TOOLS:%=bin/%) $(DISK_APPS:%=apps/%)
+KNOWN = $(TOOLS:%=bin/%) $(DISK_APPS:%=apps/%) $(ADDON_FILES)
 perm_known.h: ../tools/known_programs.py $(KNOWN)
 	$(PYTHON) ../tools/known_programs.py $@ $(KNOWN)
 perm.o: perm_known.h perm_programs.h

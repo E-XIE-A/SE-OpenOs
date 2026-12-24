@@ -1,10 +1,10 @@
-# SE OpenOS Engineering Lab 3.5
+# SE OpenOS Engineering Lab 4.0
 
 A small operating system, written from scratch. It runs in an emulator (QEMU) on your PC and has windows, files, a command shell, programs with permissions, and an internet connection. The long-term goal is an open system for the iPhone SE (2nd generation, `iPhone12,8`, A13).
 
 **It cannot be installed on a phone, and nothing in this project writes to a phone.** See [iPhone status](#iphone-status-no-go).
 
-![The desktop](documentation/screenshots/alpha-3.5-desktop.png)
+![The desktop](documentation/screenshots/alpha-4.0-desktop.png)
 
 ## Try it on Windows 11
 
@@ -12,6 +12,8 @@ A small operating system, written from scratch. It runs in an emulator (QEMU) on
 2. Double-click `windows/SE-OpenOS.bat`.
 3. The app says what is missing (Python and QEMU) and where to get it. It downloads and installs nothing itself.
 4. Press Start.
+
+**[How to use it](documentation/USER-GUIDE.md)**: the desktop, commands, your files, the internet, and what to do when something goes wrong.
 
 The app also looks after your virtual disks. They are kept in `SE OpenOS` in your user folder, so a new release does not touch them. The `Alt` key with 1 to 4 changes the page. Windows screen readers cannot read this app yet.
 
@@ -35,10 +37,11 @@ In the desktop, `Alt+Space` or `F1` opens the launcher. In the console, type `he
 | --- | --- | --- |
 | The operating system | `kernel/` | [Kernel](kernel/README.md), [windows and programs](documentation/APPLICATIONS.md), [shell and services](documentation/IPC-AND-SHELL.md) |
 | Permissions, signed programs and the network | `kernel/perm.c`, `kernel/net.c`, `tools/sign.py` | [Permissions and signing](documentation/PERMISSIONS-AND-SIGNING.md), [networking](documentation/NETWORKING.md) |
-| Kit for writing programs | `sdk/` | [Write a program](sdk/README.md) |
+| Kit for writing programs | `sdk/` | [Write a program](sdk/README.md), [make it an add-on](documentation/ADD-ONS.md) |
 | Windows app and launchers | `app/`, `windows/` | Above |
 | Demo of a phone interface as a web app | `install-site/`, source in `ui-pwa/` | [Put it on your Home Screen](install-site/INSTALL-ON-IPHONE.md) |
 | The same demo as a SwiftUI app | `native-ios/` | Below |
+| Virtual laboratory: tests the system on many virtual machines and breaks them on purpose | `lab/`, `windows/Run-Lab.bat` | [The laboratory](documentation/VIRTUAL-LAB.md) |
 | Models of a phone installation, and a browser lab | `simulator.py`, `orchard_simulator.py`, `virtual-device-lab/` | [Virtual device lab](virtual-device-lab/README.md) |
 
 The two phone demos are ordinary apps inside iOS. They do not replace iOS, the lock screen, Control Center or the boot chain. Calls, messages, camera and photos in them are pretend. The operating system in `kernel/` is separate from them.
@@ -69,6 +72,8 @@ python3 -m pip install -r requirements-dev.txt
 python3 -m pytest -q
 bash kernel/run-qemu-test.sh
 node --test virtual-device-lab/core.test.js
+python3 tests/performance.py       # how fast it is, compared with the last measurement
+python3 tools/check_release.py FOLDER --build --boot      # a finished release, after python3 release-build.py
 ```
 
 GitHub runs these on Linux, the launchers and most tests on real Windows, and the iPhone demo on a Mac when one is free. A branch called `planted/...` also runs the planted bugs: the kernel is broken on purpose in more than 200 ways, and a test must notice each one.

@@ -275,6 +275,14 @@ class Image:
             self.data[at:at + ENTRY.size] = bytes(ENTRY.size)
         self.add_entry(parent, name, self.new_inode(FILE, content))
 
+    def remove(self, path: str) -> None:
+        """Delete a file."""
+        *_, at, ino = self.lookup(path)
+        if not ino or self.inode(ino)[0] != FILE:
+            raise SefsError(f"{path}: not a file")
+        self.free(ino)
+        self.data[at:at + ENTRY.size] = bytes(ENTRY.size)
+
     def mkdir(self, path: str) -> None:
         parent, name, _, old = self.lookup(path)
         if old:

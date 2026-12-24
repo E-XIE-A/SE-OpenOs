@@ -1,0 +1,40 @@
+Could not open option rom 'vgabios-ramfb.bin': No such file or directory
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32475 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 4096 KiB, 3944 KiB free
+[ok] audit log: will be kept on the disk
+[--] no network device; only connections inside this machine
+[ok] screen: 1280x800
+[ok] keyboard
+[ok] pointer: tablet
+
+Type 'help' for commands.
+openos> crash
+
+=== KERNEL FAULT ===
+Cause:   memory access fault, write at 0x0000000000000008: address is not mapped (PC 0xfffffff0402084b8)
+Vector:  4 (sync)
+Thread:  main
+ELR 0xfffffff0402084b8  SP  0xfffffff04048bf00  SPSR 0x60400345  ESR 0x96000046
+x00 0x0000000000000001  x01 0xfffffff04024a9dd  x02 0x0000000000000000
+x03 0xfffffff040434d08  x04 0x0000000000000020  x05 0x0000000000101316
+x06 0x00000000000004d8  x07 0x000000000000025a  x08 0x0000000000000008
+x09 0x0000000000000001  x10 0x0000000000000068  x11 0x0000000000000000
+x12 0xfffffff040427e00  x13 0x00000000000008da  x14 0x00000000000da16c
+x15 0x0000000000000001  x16 0x0000000000000074  x17 0xfffffff04080c760
+x18 0xfffffff040fdc760  x19 0xfffffff0402482e6  x20 0xfffffff040249322
+x21 0xfffffff0403dc3a0  x22 0x0000000000000000  x23 0xfffffff040249d64
+x24 0x0000000000000000  x25 0xfffffff040246b51  x26 0xfffffff040246e3a
+x27 0xfffffff0402453f3  x28 0xfffffff040245aea  x29 0xfffffff04048bf70
+x30 0xfffffff0402084a8
+Call trace: 0xfffffff0402084b8 0xfffffff04020197c 0xfffffff040200124
+
+KERNEL PANIC: unrecoverable fault
+System halted.

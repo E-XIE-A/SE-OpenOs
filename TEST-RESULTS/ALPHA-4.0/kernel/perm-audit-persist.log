@@ -1,0 +1,48 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32475 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 1024 KiB, 900 KiB free
+[ok] audit log: will be kept on the disk
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> run probe null
+[probe, pid 1] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400630)
+Stopped by a fault. The kernel is still running.
+openos> off
+Shutting down.
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32475 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 1024 KiB, 884 KiB free
+[ok] audit log: complete and unchanged, 2 records
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> audit find bee89b778a4d
+Found: it is record 2. 'audit verify' says whether the chain is whole.
+openos> audit find 0123456789abcdef
+NOT FOUND: the log was replaced, or that record is too old.
+openos> run probe read-kernel
+[probe, pid 1] stopped: memory access fault, read at 0xfffffff040200000: permission denied (PC 0x400380)
+Stopped by a fault. The kernel is still running.
+openos> audit verify
+Memory: complete and unchanged
+Disk:   complete and unchanged, 4 records
+openos> ls /audit
+     128  head
+     640  log
+openos> off
+Shutting down.

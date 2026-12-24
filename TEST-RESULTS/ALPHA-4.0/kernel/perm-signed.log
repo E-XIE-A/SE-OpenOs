@@ -1,0 +1,129 @@
+
+SE OpenOS generic AArch64 kernel
+Build: alpha-4.0
+This is a generic QEMU kernel, not iPhone firmware.
+[ok] memory: 512 MiB, 32474 pages free
+[ok] virtual memory: 16 KiB pages, code read-only, data no-execute
+[!!] random numbers: WEAK seed (no entropy device); do not use them for keys
+[ok] scheduler and 100 Hz timer
+[ok] processes: up to 16, 4096 KiB each
+[ok] disk: 4096 KiB, 3288 KiB free
+[ok] audit log: will be kept on the disk
+[--] no network device; only connections inside this machine
+
+Type 'help' for commands.
+openos> perms
+Trusted key: 5aa829d8ad9efd8767bfa32810c60ed41c65e424f3323150dbc4a25298e09eb7
+Random numbers: WEAK, do not make keys with them
+run-unsigned FILE [ARGUMENT]  run a program that is not from this build, console only
+perms PROGRAM or perms /FILE  what a program may do
+audit [verify | find HASH]    security events
+openos> perms /bin/good
+/bin/good: signed by the trusted key
+  name permtest, version 1
+  permissions: files-read console r:/data
+  open files: 4, disk space: 0 KiB
+openos> run /bin/good signed
+signed: exactly what the manifest says
+Finished with status 0.
+openos> run /bin/hello
+Hello from a protected program. pid 2
+Using 208 KiB of 4096 KiB allowed.
+Finished with status 0.
+openos> run /bin/cut
+/bin/cut: not from this build, and not signed. 'run-unsigned' starts it with the console and nothing else.
+openos> run /bin/stripped
+/bin/stripped: not from this build, and not signed. 'run-unsigned' starts it with the console and nothing else.
+openos> run-unsigned /bin/stripped minimal
+unsigned: console only
+Finished with status 0.
+openos> run-unsigned /bin/stripped signed
+Finished with status 1.
+openos> run-unsigned /bin/garbage
+/bin/garbage: not a program this system can run
+openos> run-unsigned /bin/empty
+/bin/empty: not a program this system can run
+openos> run /bin/none
+No program called '/bin/none'. Try 'programs'.
+openos> run /bin/flipped signed
+/bin/flipped: REFUSED. Its signature is wrong, or its key is not trusted. 'perms /bin/flipped' says more.
+openos> run-unsigned /bin/flipped signed
+/bin/flipped: REFUSED. Its signature is wrong, or its key is not trusted. 'perms /bin/flipped' says more.
+openos> run /bin/bad-sig signed
+/bin/bad-sig: REFUSED. Its signature is wrong, or its key is not trusted. 'perms /bin/bad-sig' says more.
+openos> run-unsigned /bin/bad-sig signed
+/bin/bad-sig: REFUSED. Its signature is wrong, or its key is not trusted. 'perms /bin/bad-sig' says more.
+openos> run /bin/more signed
+/bin/more: REFUSED. Its signature is wrong, or its key is not trusted. 'perms /bin/more' says more.
+openos> run-unsigned /bin/more signed
+/bin/more: REFUSED. Its signature is wrong, or its key is not trusted. 'perms /bin/more' says more.
+openos> run /bin/wider signed
+/bin/wider: REFUSED. Its signature is wrong, or its key is not trusted. 'perms /bin/wider' says more.
+openos> run-unsigned /bin/wider signed
+/bin/wider: REFUSED. Its signature is wrong, or its key is not trusted. 'perms /bin/wider' says more.
+openos> run /bin/swapped signed
+/bin/swapped: REFUSED. Its signature is wrong, or its key is not trusted. 'perms /bin/swapped' says more.
+openos> run-unsigned /bin/swapped signed
+/bin/swapped: REFUSED. Its signature is wrong, or its key is not trusted. 'perms /bin/swapped' says more.
+openos> run /bin/swap-sig signed
+/bin/swap-sig: REFUSED. Its signature is wrong, or its key is not trusted. 'perms /bin/swap-sig' says more.
+openos> run-unsigned /bin/swap-sig signed
+/bin/swap-sig: REFUSED. Its signature is wrong, or its key is not trusted. 'perms /bin/swap-sig' says more.
+openos> run /bin/short signed
+/bin/short: REFUSED. Its signature is wrong, or its key is not trusted. 'perms /bin/short' says more.
+openos> run-unsigned /bin/short signed
+/bin/short: REFUSED. Its signature is wrong, or its key is not trusted. 'perms /bin/short' says more.
+openos> run /bin/longer signed
+/bin/longer: REFUSED. Its signature is wrong, or its key is not trusted. 'perms /bin/longer' says more.
+openos> run-unsigned /bin/longer signed
+/bin/longer: REFUSED. Its signature is wrong, or its key is not trusted. 'perms /bin/longer' says more.
+openos> run /bin/other signed
+/bin/other: REFUSED. Its signature is wrong, or its key is not trusted. 'perms /bin/other' says more.
+openos> run-unsigned /bin/other signed
+/bin/other: REFUSED. Its signature is wrong, or its key is not trusted. 'perms /bin/other' says more.
+openos> perms /bin/other
+/bin/other: signed with a key that this kernel does not trust
+openos> perms /bin/more
+/bin/more: the signature is wrong: the file was changed or forged
+openos> perms /bin/stripped
+/bin/stripped: not from this build, and not signed
+  permissions: console
+  open files: 0, disk space: 0 KiB
+openos> audit
+    1 [   0.01] pid   0  start      Alpha 4.0, random numbers WEAK
+    2 [   0.06] pid   0  program    from disk: permtest, pid 1, permissions 0x9
+    3 [   0.07] pid   1  DENIED     permtest: change /data/y
+    4 [   0.07] pid   1  DENIED     permtest: read /secret
+    5 [   0.07] pid   1  DENIED     permtest: no permission: spawn
+    6 [   0.07] pid   0  program    from disk: hello-signed, pid 2, permissions 0x8
+    7 [   0.09] pid   0  SIGNATURE  refused: cut: not from this build
+    8 [   0.11] pid   0  SIGNATURE  refused: stripped: not from this build
+    9 [   0.14] pid   0  program    from disk: stripped, pid 3, permissions 0x8
+   10 [   0.14] pid   3  DENIED     stripped: no permission: spawn
+   11 [   0.14] pid   3  DENIED     stripped: no permission: inspect
+   12 [   0.14] pid   3  DENIED     stripped: read /x
+   13 [   0.14] pid   3  DENIED     stripped: change /x
+   14 [   0.17] pid   0  program    from disk: stripped, pid 4, permissions 0x8
+   15 [   0.25] pid   0  SIGNATURE  refused: flipped: the signature is wrong: the file was changed 
+   16 [   0.26] pid   0  SIGNATURE  refused: flipped: the signature is wrong: the file was changed 
+   17 [   0.27] pid   0  SIGNATURE  refused: bad-sig: the signature is wrong: the file was changed 
+   18 [   0.28] pid   0  SIGNATURE  refused: bad-sig: the signature is wrong: the file was changed 
+   19 [   0.29] pid   0  SIGNATURE  refused: more: the signature is wrong: the file was changed or 
+   20 [   0.30] pid   0  SIGNATURE  refused: more: the signature is wrong: the file was changed or 
+   21 [   0.31] pid   0  SIGNATURE  refused: wider: the signature is wrong: the file was changed or
+   22 [   0.32] pid   0  SIGNATURE  refused: wider: the signature is wrong: the file was changed or
+   23 [   0.34] pid   0  SIGNATURE  refused: swapped: the signature is wrong: the file was changed 
+   24 [   0.35] pid   0  SIGNATURE  refused: swapped: the signature is wrong: the file was changed 
+   25 [   0.36] pid   0  SIGNATURE  refused: swap-sig: the signature is wrong: the file was changed
+   26 [   0.38] pid   0  SIGNATURE  refused: swap-sig: the signature is wrong: the file was changed
+   27 [   0.39] pid   0  SIGNATURE  refused: short: its signature footer is damaged
+   28 [   0.40] pid   0  SIGNATURE  refused: short: its signature footer is damaged
+   29 [   0.41] pid   0  SIGNATURE  refused: longer: its signature footer is damaged
+   30 [   0.42] pid   0  SIGNATURE  refused: longer: its signature footer is damaged
+   31 [   0.44] pid   0  SIGNATURE  refused: other: signed with a key that this kernel does not tru
+   32 [   0.45] pid   0  SIGNATURE  refused: other: signed with a key that this kernel does not tru
+Last record 32, hash d7ceaa852ceb72be
+openos> ps
+PID   PARENT  NAME        STATE     MEM KiB  CPU ms  SYSCALLS
+openos> off
+Shutting down.
