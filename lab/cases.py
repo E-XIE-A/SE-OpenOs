@@ -404,6 +404,8 @@ def with_partner(lab: Lab, seed: int, steps: int, cable: net.Cable | None, secon
                          f"{partner.count['broken']} broken off; " + re.sub(r", (from disk|user|windows) 0\b", "", counts[1])
     if steps >= 80 and partner.count["whole"] < 3:
         lab.result.problems.append("hardly any connection came to its end, so this proves nothing")
+    if not crowd[0].served:                             # depends on the moment: a program that answers must be there
+        lab.result.skipped = "nobody who called from outside was served"
     after_load(lab, path.read_bytes(), held, False)
     return text
 

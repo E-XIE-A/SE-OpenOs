@@ -432,6 +432,26 @@ def test_what_was_not_checked_never_counts_as_passed(tmp_path, monkeypatch, caps
     assert status == 0 and "all passed" in page and "LAB: 1/1 cases passed" in said
 
 
+def test_visitors_that_nobody_served_prove_nothing(tmp_path, monkeypatch):
+    class Nobody:
+        served, tried, running = 0, 9, True
+
+        def __init__(self, *_):
+            pass
+    monkeypatch.setattr(net, "Visitors", Nobody)
+
+    def guest(_lab, _args, _seconds, during, **_):
+        during(None)
+        return "[ok] network\nLAB-COUNT: started 9, clean 5\nLAB-RESULT: PASS\n"
+    monkeypatch.setattr(cases.Lab, "guest", guest)
+    monkeypatch.setattr(cases, "after_load", lambda *_: None)
+    lab = cases.Lab("no qemu", ROOT / "kernel" / "kernel.elf", tmp_path)
+    assert "nobody" in lab.run("net:1:40").skipped
+    monkeypatch.setattr(Nobody, "served", 3)
+    result = lab.run("net:1:40")
+    assert result.passed and not result.skipped
+
+
 def test_a_fault_that_never_came_proves_nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(cases.Lab, "guest", lambda *_a, **_k: "LAB-RESULT: PASS")
     monkeypatch.setattr(cases, "recover", lambda *_a, **_k: None)
