@@ -1,0 +1,19 @@
+name: Hand
+options:
+  bundleIdPrefix: org.seopenos.test
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  Hand:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Hand.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.seopenos.test.hand
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Hand:
+    build: { targets: { Hand: [test] } }
+    test: { config: Debug, targets: [Hand] }
