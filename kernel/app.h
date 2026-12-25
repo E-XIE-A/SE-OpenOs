@@ -39,6 +39,8 @@ struct window {
     unsigned buttons;                       /* as last told */
     unsigned first, count, waiting;         /* waiting: 1 << type of events that are kept outside the queue */
     int want_w, want_h;
+    unsigned wants;                         /* APP_WANTS_ bits: only a phone looks at them */
+    bool keyboard;                          /* on a phone: the keyboard is shown under this window */
     uint64_t asked;                         /* when the last close request was made */
 };
 #define APP_FRAME_W(win) ((win)->w + 2)
@@ -46,6 +48,15 @@ struct window {
 extern struct window app_windows[APP_WINDOWS];                  /* number 0 is the console */
 extern int app_order[APP_WINDOWS], app_open_count;              /* back to front */
 int app_focused(void);                                          /* window number, -1 = none */
+const char *app_name_of(int id);                                /* of its program, or "console": a program cannot choose it */
+struct rect app_inside(const struct window *w);                 /* where its picture is on the screen */
+/* What the user can do with a window: phone_touch.c uses these too. */
+void app_raise(int id);
+void app_hide(int id);
+void app_ask_to_close(int id);              /* a program decides itself; one that has not answered the last time is stopped */
+void app_go_home(void);                     /* on a phone: the launcher to the front. It is started when it is not there */
+int app_home(void);                         /* the window of the launcher, or -1 */
+void app_show_keyboard(int id, bool on);    /* on a phone: under this window */
 int64_t app_syscall(struct process *p, uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2);
 void app_process_exit(struct process *p, int status);           /* takes its windows away */
 void app_console_window(uint32_t *px);                          /* the picture has the size of the main panel's inside */
@@ -62,6 +73,10 @@ void app_damage(struct rect r);                                 /* this part of 
 void app_damage_window(const struct window *w);
 void app_screen_init(struct surface *front, struct surface *desk, uint32_t *scene);
 void app_present(void);                                         /* draw what has changed */
+/* Copies r, a part of the screen, to the device, with the pointer. The first pixel of "from" is at x, y. */
+void app_show(const struct surface *from, int x, int y, struct rect r);
+extern uint64_t app_copied;                 /* pixels copied to the device since the start */
+void app_draw_toast(struct surface *s, int place);
 void app_draw_tabs(struct surface *desk);                       /* the list of windows in the status bar */
 #define APP_TAB_NAME (-2)
 int app_tab_at(int x);                                          /* window number, APP_TAB_NAME for the name of the system, or -1 */
@@ -73,10 +88,10 @@ struct rect app_toast_rect(int place);
 /* Pixels of one row as they appear, pointer included. For tests. */
 void app_compose_row(uint32_t *out, const uint32_t *scene, int x, int y, int w);
 
-/* ---- app_pointer.c: a virtio tablet or mouse ---- */
-struct app_pointer { bool present; int x, y; unsigned buttons; };
+/* ---- app_pointer.c: virtio tablets and mice ---- */
+struct app_pointer { bool present; int x, y; unsigned buttons; bool hidden; };     /* hidden: a finger needs no arrow */
 extern struct app_pointer app_pointer;
-struct app_pointer_state { int x, y, wheel, rest_x, rest_y; unsigned buttons; int32_t max[2]; };
+struct app_pointer_state { int x, y, wheel, rest_x, rest_y; unsigned buttons; int32_t max[2]; bool steps; };      /* steps: a mouse was the last to move it */
 void app_pointer_feed(struct app_pointer_state *s, unsigned type, unsigned code, uint32_t value, unsigned speed);
 void app_pointer_init(void);
 void app_pointer_poll(void);
