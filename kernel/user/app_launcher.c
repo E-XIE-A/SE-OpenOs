@@ -116,7 +116,7 @@ static int home(void) {
     bool away = false;
     a.sparing = true;
     fill(&h);
-    while (app_next(&a, a.active ? home_wait(&h) : APP_FOREVER)) {
+    while (app_next(&a, a.active || h.starting >= 0 ? home_wait(&h) : APP_FOREVER)) {
         a.closing = false;                  /* there is nothing behind it */
         if (a.e.type == APP_FOCUS) {        /* back again: programs may have come or gone */
             if (a.active && away) fill(&h);

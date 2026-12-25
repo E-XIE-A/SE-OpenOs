@@ -7,7 +7,7 @@
 #define HOME_NAME  11                       /* with the end marker: as long as a name can be under an icon */
 #define HOME_CELL_W 85
 #define HOME_CELL_H 104
-#define HOME_TOP   148                      /* the first row of icons; above it are the time and the date */
+#define HOME_TOP   142                      /* the first row of icons; above it are the time and the date */
 #define HOME_NOTE  (3 * 100)                /* so long the pressed icon stays lit while its program starts */
 
 struct home {
@@ -59,7 +59,8 @@ static void home_clock(struct app *a, struct home *h) {        /* the texts at t
     app_dirty(a, (struct rect){ 0, 0, a->w, HOME_TOP - h->at });
 }
 static uint64_t home_wait(const struct home *h) {               /* until the next minute, or until a pressed icon goes dark */
-    return h->starting >= 0 ? HOME_NOTE : (uint64_t)(60 - sys_time() % 60) * 100 + 5;
+    int64_t minute = (60 - sys_time() % 60) * 100 + 5, lit = h->started + HOME_NOTE - sys_ticks();
+    return (uint64_t)(h->starting < 0 || lit > minute ? minute : lit > 0 ? lit : 0);
 }
 static struct rect home_place(const struct app *a, const struct home *h, int i) {
     struct rect r = home_cell(a->w, i);
@@ -71,7 +72,7 @@ static void home_icon(struct app *a, const struct home *h, int i, bool lit) {
     if (!app_seen(a, r)) return;
     const struct icon *icon = h->cells[i].icon;
     const char *name = h->cells[i].name;
-    int x = r.x + (r.w - ICON) / 2, y = r.y;
+    int x = r.x + (r.w - ICON) / 2, y = r.y + 6;           /* room for the frame of a lit one */
     if (lit) app_round(a, (struct rect){ x - 4, y - 4, ICON + 8, ICON + 8 }, 18, C_LINE);
     app_round(a, (struct rect){ x, y, ICON, ICON }, 14, icon ? icon->ground : I_PLAIN);
     if (icon) icon->draw(&a->s, x, y, icon->ground);

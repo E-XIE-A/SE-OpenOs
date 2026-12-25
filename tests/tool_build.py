@@ -48,6 +48,25 @@ class Programs:
         result = subprocess.run([self.gcc, *FLAGS, *map(str, arguments)], capture_output=True, text=True)
         assert result.returncode == 0, "DOES NOT COMPILE\n" + result.stderr
 
+    def build_window(self, name):
+        """A program with a window (kernel/user/app_NAME.c), with tests/app_host.c for its window."""
+        user, own = self.folder / "source" / "user", ["-Dmemset=app_memset", "-Dmemcpy=app_memcpy"]     # applib.c brings its own
+        shared = [self.folder / f"{part}.o" for part in ("applib", "apptouch", "app_gfx", "app_font", "app_host")]
+        if not shared[-1].exists():
+            for part, source in zip(shared, (user / "applib.c", user / "apptouch.c", ROOT / "kernel" / "gfx.c", ROOT / "kernel" / "font.c")):
+                self.compile(*own, "-c", source, "-o", part)
+            self.compile("-w", "-c", ROOT / "tests" / "app_host.c", "-o", shared[-1])
+        self.compile(*own, "-Dmain=program_main", user / f"app_{name}.c", *shared, self.folder / "host.o", "-o", self.folder / f"app_{name}")
+        self.built.add(f"app_{name}")
+
+    def window(self, name, script, arg="", image=None, timeout=120, **env):
+        """Runs a script (see tests/app_host.c) and returns what the program asked for, one line each."""
+        if f"app_{name}" not in self.built:
+            self.build_window(name)
+        path = self.folder / "script"
+        path.write_text(script if isinstance(script, str) else "\n".join(script) + "\n")
+        return self.run(f"app_{name}", arg, image=image, timeout=timeout, SPAWN=1, SCRIPT=path, **env)[2].splitlines()
+
     def build(self, name):
         test = ROOT / "tests" / f"{name}.c"             # tests that are written in C come from there
         real_heap = name in ("tooltest", "tool_fuzz")
