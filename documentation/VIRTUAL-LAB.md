@@ -18,7 +18,7 @@ python lab/run.py quick
 
 ## Read the report
 
-- **The top right corner** says "all passed" or how many tests failed.
+- **The top right corner** says "all passed", how many tests failed, or how many were not checked. On Windows a few are never checked, see below.
 - **failures** is only there when something went wrong. It says what happened and shows the command that repeats the test.
 - **measurements** compares this run with the last good one: time to start, speed, memory and size. "same" and "better" are fine. "look" means a change that somebody should know about. "worse" fails the run. The last column shows how much worse is too much. A slow or busy PC does not matter, because time is counted in instructions of the virtual computer.
 - **cases** lists every test. **not run** lists tests for which there was no time left. They did not pass, they were simply not tried.
