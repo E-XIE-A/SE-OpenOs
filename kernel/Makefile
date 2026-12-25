@@ -12,6 +12,7 @@ OBJS = entry.o main.o lib.o fdt.o pmm.o vmm.o trap.o timer.o sched.o elf.o proc.
   virtio.o blk.o fs.o file.o filecmd.o selftest_fs.o \
   gfx.o font.o fwcfg.o term.o kbd.o desktop.o selftest_gfx.o \
   app_load.o app_window.o app_screen.o app_pointer.o app_note.o selftest_app.o \
+  phone_screen.o \
   perm.o perm_sha.o perm_ed25519.o perm_chacha.o perm_sign.o perm_audit.o perm_random.o perm_exec.o selftest_perm.o \
   net_dev.o net_eth.o net_ip.o net_udp.o net_dhcp.o net_dns.o net_tcp.o net_sys.o net_cmd.o selftest_net.o \
   lab.o lab_user.o
@@ -48,7 +49,7 @@ $(APP_ELFS) $(DISK_ELFS): user/app_%.elf: user/app_%.o $(APP_LIB) user/user.ld
 programs.o: $(USER_ELFS) $(APP_ELFS)
 %.o: %.S
 	$(CLANG) $(ASFLAGS) -c $< -o $@
-%.o: %.c kernel.h handle.h syscall.h virtio.h blk.h fs.h file.h screen.h gfx.h theme.h app.h perm.h perm_abi.h perm_crypto.h net.h lab.h ../VERSION
+%.o: %.c kernel.h handle.h syscall.h virtio.h blk.h fs.h file.h screen.h gfx.h theme.h app.h app_pointer.h phone.h perm.h perm_abi.h perm_crypto.h net.h lab.h ../VERSION
 	$(CLANG) $(CFLAGS) -c $< -o $@
 kernel.elf: $(OBJS) linker.ld
 	$(LD_LLD) $(LDFLAGS) $(OBJS) -o $@

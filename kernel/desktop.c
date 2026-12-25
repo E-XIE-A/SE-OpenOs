@@ -1,12 +1,12 @@
 /* The desktop: a status bar and a side panel with memory and running programs, and the picture
  * in the console window. app_window.c has the windows and app_screen.c puts them on top.
  * One kernel thread draws it all, and only where something changed. */
-#include "app.h"
-#include "theme.h"
+#include "phone.h"
 
 #define FB_BYTES   ((uint64_t)SCREEN_W * SCREEN_H * 4)
 #define FB_PAGES   ((FB_BYTES + PAGE_MASK) / PAGE_SIZE)
-#define CONSOLE_PAGES (((uint64_t)(MAIN_W - 2) * (MAIN_H - TITLE_H - 2) * 4 + PAGE_MASK) / PAGE_SIZE)
+#define CONSOLE_PAGES ((SCREEN_UPRIGHT ? (uint64_t)SCREEN_W * (uint64_t)phone_space(false) * 4 + PAGE_MASK : \
+                       (uint64_t)(MAIN_W - 2) * (MAIN_H - TITLE_H - 2) * 4 + PAGE_MASK) / PAGE_SIZE)
 #define FRAME      2u                       /* ticks between looks at the keyboard and console */
 #define SAMPLE     TICK_HZ                  /* ticks between updates of the numbers */
 
@@ -290,7 +290,8 @@ static void draw_console(void) {
     if (v == version && !first) return;
     first = false;
     version = v;
-    term_draw(t, &w->s, TERM_X - MAIN_X - 1, TERM_Y - MAIN_Y - TITLE_H - 1, shown);
+    if (SCREEN_UPRIGHT) term_draw(t, &w->s, (SCREEN_W - t->cols * FONT_W) / 2, PHONE_TEXT, shown);
+    else term_draw(t, &w->s, TERM_X - MAIN_X - 1, TERM_Y - MAIN_Y - TITLE_H - 1, shown);
     struct text s = {0};
     if (t->back) {
         put_num(&s, (uint64_t)t->back, 1, ' ');
@@ -312,19 +313,20 @@ static void screen_thread(void *arg) {
             if (app_look_new) {
                 app_look_new = false;
                 app_tabs_changed = true;
-                mark(&back, GAP, (BAR_H - 14) / 2, app_look.colour);
+                if (!SCREEN_UPRIGHT) mark(&back, GAP, (BAR_H - 14) / 2, app_look.colour);
                 next = 0;
             }
             draw_console();
             app_toast_tick();
-            if (ticks() >= next) {
+            if (SCREEN_UPRIGHT) phone_draw();
+            else if (ticks() >= next) {
                 next = (ticks() / SAMPLE + 1) * SAMPLE;      /* on the second, so the clock never skips one */
                 sample();
                 draw_bar();
                 draw_memory();
                 draw_list();
             }
-            app_draw_tabs(&back);
+            if (!SCREEN_UPRIGHT) app_draw_tabs(&back);
             app_present();
         }
         const char *wanted = app_take_wanted();
@@ -343,8 +345,8 @@ void screen_init(void) {
         gfx_surface(&back, (uint32_t *)P2V(pa + FB_PAGES * PAGE_SIZE), SCREEN_W, SCREEN_H, SCREEN_W, &changes);
         app_screen_init(&front, &back, (uint32_t *)P2V(pa + 2 * FB_PAGES * PAGE_SIZE));
         app_console_window((uint32_t *)P2V(pa + 3 * FB_PAGES * PAGE_SIZE));
-        draw_frame();
-        app_draw_tabs(&back);
+        if (SCREEN_UPRIGHT) { phone_screen_init(&back); phone_draw(); }
+        else { draw_frame(); app_draw_tabs(&back); }
         app_present();                      /* the first picture is ready before the screen is on */
         active = ramfb_start(pa, SCREEN_W, SCREEN_H);
         app_allowed = active;

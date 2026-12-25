@@ -40,6 +40,7 @@ struct term {
 #define TERM_ROWS   36
 #define TERM_LINES  512
 #define TERM_LINE_H 18
+#define TERM_CELLS  (TERM_COLS * TERM_ROWS) /* on the screen, at most */
 void term_init(struct term *t, struct cell *cells, bool *wrapped, int cols, int rows, int lines);
 void term_putc(struct term *t, char c);
 void term_scroll(struct term *t, int lines);                    /* positive looks back */
@@ -47,6 +48,9 @@ void term_row(struct term *t, int row, struct cell *out);       /* one visible r
 /* Draw rows that differ from shown (TERM_ROWS * TERM_COLS cells), or everything
  * and no cursor when shown is NULL. */
 void term_draw(struct term *t, struct surface *s, int x, int y, struct cell *shown);
+/* The console on a phone: as many letters in a line as fit, with a little room around them. */
+#define PHONE_TEXT 4
+#define PHONE_COLS ((SCREEN_W - 6) / FONT_W < TERM_COLS ? (SCREEN_W - 6) / FONT_W : TERM_COLS)
 struct term *console_term(void);
 void console_ink(enum ink ink);             /* colour for what is printed next */
 void screen_putc(char c);                   /* called by lib.c for every character printed */

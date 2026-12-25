@@ -130,6 +130,8 @@ int app_look_set(const struct app_look *to) {
 bool app_look_new;
 void app_look_load(void) {
     char text[512];
+    app_look.touch = SCREEN_UPRIGHT;
+    if (SCREEN_UPRIGHT) app_look.clock = APP_CLOCK_24;      /* a phone shows the time, unless the settings say otherwise */
     void *f;
     if (file_open("/etc/settings", OPEN_READ, &f)) return;
     int64_t n = file_ops.read(f, text, sizeof text);

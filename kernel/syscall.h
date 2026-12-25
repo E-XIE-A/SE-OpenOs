@@ -60,6 +60,7 @@ enum syscall_number {
     SYS_NET_CONTROL, /* net_control(handle, NET_SET_ or NET_FINISH, value) */
     SYS_NET_STATUS, /* net_status(struct net_status *) */
     SYS_NET_LIST,   /* net_list(index, struct net_entry *): E_NOENT = empty slot, E_INVAL = past the last */
+    SYS_APP_WANTS,  /* app_wants(window, APP_WANTS_ bits): what this window takes from now on. Only a phone looks at it */
     SYS_COUNT
 };
 enum syscall_error {
@@ -148,7 +149,11 @@ struct log_entry { uint64_t number, ticks; char text[LOG_TEXT]; };
 #define APP_NOTE_MAX    96
 #define APP_RESIZABLE   1u                  /* window flags */
 #define APP_CENTRED     2u
+/* On a phone (app_look.touch) every window has the size of the space on the screen, whatever the program
+ * asks for: its first events tell that size (APP_RESIZE), and so does another one whenever it changes. */
 struct app_window { int32_t w, h; uint32_t flags, reserved; char title[APP_TITLE_MAX]; };
+#define APP_WANTS_TEXT  1u                  /* text now: the phone shows its keyboard */
+#define APP_WANTS_DRAGS 2u                  /* every step of the finger, as a pointer with a button held, instead of scrolling */
 /* Pixel (x, y) of the window comes from pixels[y * stride + x], 0x00RRGGBB. Only the part inside
  * the window is read. */
 struct app_pixels { uint64_t pixels; int32_t stride, x, y, w, h, reserved; };
@@ -156,8 +161,10 @@ struct app_pixels { uint64_t pixels; int32_t stride, x, y, w, h, reserved; };
 enum app_event_type {
     APP_NONE,
     APP_KEY,        /* key and mods. A character, or an APP_KEY_ value; Ctrl+A is 'a' with APP_CTRL */
-    APP_POINTER,    /* x, y inside the window, or beyond it while a button is held; buttons: 1 left, 2 right, 4 middle */
-    APP_WHEEL,      /* y: steps, positive = away from the user */
+    APP_POINTER,    /* x, y inside the window, or beyond it while a button is held; buttons: 1 left, 2 right, 4 middle.
+                     * A tap on a phone is a press, a release at the same place, and then x, y = -1: the finger is gone */
+    APP_WHEEL,      /* y: steps, positive = away from the user. x: the same way in points, only on a phone; it can come
+                     * with y = 0. A list that follows the finger moves by x and does not look at y */
     APP_CLOSE,      /* the user wants the window closed; the program decides */
     APP_RESIZE,     /* x, y: the size the user wants; answer with app_size */
     APP_FOCUS,      /* x: 1 = keys come here now, 0 = no longer */

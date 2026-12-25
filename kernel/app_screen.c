@@ -1,9 +1,9 @@
 /* From windows to the screen. desktop.c draws the desktop and the side panels into "desk"; this
  * file puts the windows and messages over it in "scene", which has no pointer, and copies only
  * what changed to "front", which the device shows. Every pixel of front is written once with its
- * final value, pointer included, so neither windows nor the pointer can flicker. */
-#include "app.h"
-#include "theme.h"
+ * final value, pointer included, so neither windows nor the pointer can flicker. A phone has no frames
+ * and shadows, so it needs no scene: phone_screen.c says which picture each part comes from. */
+#include "phone.h"
 
 #define SHADOW     12
 #define ROUND      6
@@ -29,11 +29,12 @@ static bool overlap(struct rect a, struct rect b, struct rect *out) {
 }
 static bool covers(struct rect a, struct rect b) { return b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w && b.y + b.h <= a.y + a.h; }
 void app_damage(struct rect r) {
-    if (scene.px && overlap(r, (struct rect){ 0, 0, SCREEN_W, SCREEN_H }, &r)) dirty_add(&damage, r);
+    if (front && overlap(r, (struct rect){ 0, 0, SCREEN_W, SCREEN_H }, &r)) dirty_add(&damage, r);
 }
 static struct rect frame_of(const struct window *w) { return (struct rect){ w->x, w->y, APP_FRAME_W(w), APP_FRAME_H(w) }; }
 void app_damage_window(const struct window *w) {
-    if (!w->hidden) app_damage((struct rect){ w->x - SHADOW, w->y, APP_FRAME_W(w) + 2 * SHADOW, APP_FRAME_H(w) + SHADOW });
+    if (SCREEN_UPRIGHT) app_damage(app_inside(w));
+    else if (!w->hidden) app_damage((struct rect){ w->x - SHADOW, w->y, APP_FRAME_W(w) + 2 * SHADOW, APP_FRAME_H(w) + SHADOW });
 }
 static int length(const char *s) { int n = 0; while (s[n]) n++; return n; }
 
@@ -95,25 +96,29 @@ static void draw_window(const struct window *w, bool on, struct rect part) {
 }
 
 /* ---- messages ---- */
-struct rect app_toast_rect(int i) { return (struct rect){ SIDE_X + 12, MAIN_Y + MAIN_H - 4 - (i + 1) * (TOAST_H + 8), SIDE_W - 24, TOAST_H }; }
-static void draw_toast(int i) {
+struct rect app_toast_rect(int i) {
+    if (SCREEN_UPRIGHT) return (struct rect){ 8, PHONE_STATUS + 8, SCREEN_W - 16, i ? 0 : PHONE_TOAST };       /* one at a time: the next one shows when it goes */
+    return (struct rect){ SIDE_X + 12, MAIN_Y + MAIN_H - 4 - (i + 1) * (TOAST_H + 8), SIDE_W - 24, TOAST_H };
+}
+void app_draw_toast(struct surface *s, int i) {
     struct rect r = app_toast_rect(i);
     const struct app_note *n = &app_toasts[i].note;
     const int cols = (r.w - 14 - PAD) / FONT_W;
-    gfx_round(&scene, r, ROUND, C_EDGE_ON);
-    gfx_round(&scene, (struct rect){ r.x + 1, r.y + 1, r.w - 2, r.h - 2 }, ROUND - 1, C_RAISED);
-    gfx_fill(&scene, (struct rect){ r.x + 1, r.y + 12, 2, r.h - 24 }, app_look.colour);
-    gfx_text(&scene, r.x + 14, r.y + 9, n->from, C_DIM, 1);
-    const char *s = n->text;                /* two lines, broken between words where possible */
-    for (int line = 0; line < 2 && *s; line++) {
-        int left = length(s), take = left;
-        if (left > cols) for (take = cols; line == 0 && take > cols / 2 && s[take] != ' ';) take--;
+    gfx_round(s, r, ROUND, C_EDGE_ON);
+    gfx_round(s, (struct rect){ r.x + 1, r.y + 1, r.w - 2, r.h - 2 }, ROUND - 1, C_RAISED);
+    gfx_fill(s, (struct rect){ r.x + 1, r.y + 12, 2, r.h - 24 }, app_look.colour);
+    gfx_text(s, r.x + 14, r.y + 9, n->from, C_DIM, 1);
+    const char *at = n->text;               /* two or three lines, broken between words where possible */
+    const int lines = SCREEN_UPRIGHT ? 3 : 2;
+    for (int line = 0; line < lines && *at; line++) {
+        int left = length(at), take = left;
+        if (left > cols) for (take = cols; line < lines - 1 && take > cols / 2 && at[take] != ' ';) take--;
         for (int c = 0; c < take; c++) {
-            bool more = line == 1 && left > cols && c >= cols - 2;
-            gfx_glyph(&scene, r.x + 14 + c * FONT_W, r.y + 28 + line * 18, more ? '.' : s[c], C_TEXT, 1);
+            bool more = line == lines - 1 && left > cols && c >= cols - 2;
+            gfx_glyph(s, r.x + 14 + c * FONT_W, r.y + 28 + line * 18, more ? '.' : at[c], C_TEXT, 1);
         }
-        s += take;
-        while (*s == ' ') s++;
+        at += take;
+        while (*at == ' ') at++;
     }
 }
 
@@ -125,7 +130,7 @@ int app_tab_at(int x) {                     /* the window may have closed since 
     for (int i = 0; i < tab_count; i++) if (x >= tabs[i].x && x < tabs[i].x + tabs[i].w) return app_windows[tabs[i].id].used ? tabs[i].id : -1;
     return -1;
 }
-static const char *name_of(int id) { return app_windows[id].owner ? app_process_name(app_windows[id].owner) : "console"; }
+const char *app_name_of(int id) { return app_windows[id].owner ? app_process_name(app_windows[id].owner) : "console"; }
 /* Shows the name of the program, which a program cannot choose, and the number for Alt+number. */
 void app_draw_tabs(struct surface *s) {
     if (!app_tabs_changed) return;
@@ -137,7 +142,7 @@ void app_draw_tabs(struct surface *s) {
         total = 0;
         cols--;
         for (int id = 0; id < APP_WINDOWS; id++) if (app_windows[id].used) {
-            int n = length(name_of(id));
+            int n = length(app_name_of(id));
             total += (n < cols ? n : cols) + 4 + (id >= 9);             /* a number, a space and a gap of two */
         }
     }
@@ -151,7 +156,7 @@ void app_draw_tabs(struct surface *s) {
     for (int id = 0; id < APP_WINDOWS; id++) {
         const struct window *w = &app_windows[id];
         if (!w->used) continue;
-        const char *name = name_of(id);
+        const char *name = app_name_of(id);
         int n = length(name) < cols ? length(name) : cols, wide = (n ? n + 2 : 1) + (id >= 9);
         if (x + wide * FONT_W > TABS_END) break;
         uint32_t ink = id == front_window ? C_BRIGHT : w->hidden ? C_DIM : C_TEXT;
@@ -176,23 +181,26 @@ static struct rect pointer_rect(void) { return (struct rect){ app_pointer.x, app
 void app_compose_row(uint32_t *out, const uint32_t *from, int x, int y, int w) {
     for (int i = 0; i < w; i++) out[i] = from[i];
     int row = y - app_pointer.y;
-    if (!app_pointer.present || row < 0 || row >= POINTER_H) return;
+    if (!app_pointer.present || app_pointer.hidden || row < 0 || row >= POINTER_H) return;
     for (int i = 0; i < POINTER_W; i++) {
         int at = app_pointer.x + i - x;
         if (at >= 0 && at < w && wedge[row][i] != ' ') out[at] = wedge[row][i] == '#' ? C_DESK : C_BRIGHT;
     }
 }
-static void show(struct rect r) {           /* scene to front */
+uint64_t app_copied;
+void app_show(const struct surface *from, int x, int y, struct rect r) {
     static uint32_t line[SCREEN_MAX_W];
     struct rect common;
     if (!overlap(r, (struct rect){ 0, 0, SCREEN_W, SCREEN_H }, &r)) return;
-    bool pointer = app_pointer.present && overlap(r, pointer_rect(), &common);
-    for (int y = r.y; y < r.y + r.h; y++) {
-        const uint32_t *row = scene.px + y * scene.stride + r.x;
-        if (pointer) { app_compose_row(line, row, r.x, y, r.w); row = line; }
-        screen_row(front, row, r.x, y, r.w);
+    bool pointer = app_pointer.present && !app_pointer.hidden && overlap(r, pointer_rect(), &common);
+    for (int at = r.y; at < r.y + r.h; at++) {
+        const uint32_t *row = from->px + (at - y) * from->stride + r.x - x;
+        if (pointer) { app_compose_row(line, row, r.x, at, r.w); row = line; }
+        screen_row(front, row, r.x, at, r.w);
     }
+    app_copied += (uint64_t)r.w * (uint64_t)r.h;
 }
+static void show(struct rect r) { if (SCREEN_UPRIGHT) phone_show(r); else app_show(&scene, 0, 0, r); }
 
 /* ---- all of it ---- */
 void app_screen_init(struct surface *f, struct surface *d, uint32_t *px) {
@@ -216,7 +224,7 @@ static void paint(struct rect r) {
             struct rect f = { w->x - SHADOW, w->y, APP_FRAME_W(w) + 2 * SHADOW, APP_FRAME_H(w) + SHADOW };
             if (!w->hidden && overlap(f, below, &common)) draw_window(w, app_order[i] == on, below);
         }
-        for (int i = 0; i < APP_TOASTS; i++) if (app_toasts[i].until && overlap(app_toast_rect(i), below, &common)) draw_toast(i);
+        for (int i = 0; i < APP_TOASTS; i++) if (app_toasts[i].until && overlap(app_toast_rect(i), below, &common)) app_draw_toast(&scene, i);
     }
     gfx_clip(&scene, (struct rect){ 0, 0, SCREEN_W, SCREEN_H });
 }
@@ -226,20 +234,21 @@ void app_present(void) {
     desk->dirty->n = 0;
     for (int i = 0; i < app_open_count; i++) {
         struct window *w = &app_windows[app_order[i]];
-        struct rect r;
-        for (int k = 0; k < w->changes.n && !w->hidden; k++) {
+        struct rect r, inside = app_inside(w);
+        bool seen = SCREEN_UPRIGHT ? app_order[i] == app_focused() : !w->hidden;
+        for (int k = 0; k < w->changes.n && seen; k++) {
             r = w->changes.r[k];
-            r.x += w->x + 1;
-            r.y += w->y + TITLE_H + 1;
-            app_damage(r);
+            r.x += inside.x;
+            r.y += inside.y;
+            if (overlap(r, inside, &r)) app_damage(r);
         }
         w->changes.n = 0;
     }
     struct dirty todo = damage;
     damage.n = 0;
-    for (int i = 0; i < todo.n; i++) paint(todo.r[i]);
+    for (int i = 0; i < todo.n && !SCREEN_UPRIGHT; i++) paint(todo.r[i]);
     for (int i = 0; i < todo.n; i++) show(todo.r[i]);
-    struct rect now = app_pointer.present ? pointer_rect() : (struct rect){ 0, 0, 0, 0 };
+    struct rect now = app_pointer.present && !app_pointer.hidden ? pointer_rect() : (struct rect){ 0, 0, 0, 0 };
     if (now.x != pointer_was.x || now.y != pointer_was.y || now.w != pointer_was.w) {
         show(now);                          /* first the new place, so there is always a pointer to see */
         show(pointer_was);

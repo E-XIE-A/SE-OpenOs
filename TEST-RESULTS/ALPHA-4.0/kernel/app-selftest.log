@@ -3,7 +3,7 @@ Could not open option rom 'vgabios-ramfb.bin': No such file or directory
 SE OpenOS generic AArch64 kernel
 Build: alpha-4.0
 This is a generic QEMU kernel, not iPhone firmware.
-[ok] memory: 512 MiB, 32475 pages free
+[ok] memory: 512 MiB, 32473 pages free
 [ok] virtual memory: 16 KiB pages, code read-only, data no-execute
 [!!] random numbers: WEAK seed (no entropy device); do not use them for keys
 [ok] scheduler and 100 Hz timer
@@ -39,7 +39,7 @@ PASS: timer: 100 Hz clock is within 2 percent
 PASS: timer: ticks come from repeated interrupts
 PASS: timer: sleeping 10 ticks wakes on time
 PASS: threads: two that never yield both make progress
-      yielding just before each tick: 242 ms, the other thread: 357 ms
+      yielding just before each tick: 260 ms, the other thread: 324 ms
 PASS: threads: yielding just before the tick does not starve others
 PASS: threads: a kill just before a sleep is not lost
 PASS: threads: registers survive preemption
@@ -56,10 +56,10 @@ PASS: second CPU: starts, parks and leaves kernel memory alone
 [probe, pid 5] stopped: memory access fault, write at 0x0000000000400000: permission denied (PC 0x4004d8)
 [probe, pid 6] stopped: memory access fault, write at 0x0000000000404260: permission denied (PC 0x40052c)
 [probe, pid 7] stopped: instruction fetch fault, execute at 0x0000000000408000: permission denied (PC 0x408000)
-[probe, pid 8] stopped: instruction fetch fault, execute at 0x0000000ef9bebec0: permission denied (PC 0xef9bebec0)
+[probe, pid 8] stopped: instruction fetch fault, execute at 0x0000000f7a6fbec0: permission denied (PC 0xf7a6fbec0)
 [probe, pid 9] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x400630)
-guard page at 0x00fde130000
-[probe, pid 10] stopped: memory access fault, write at 0x0000000fde13fed8: address is not mapped (PC 0x4024ec)
+guard page at 0x00ed3e90000
+[probe, pid 10] stopped: memory access fault, write at 0x0000000ed3e97ed8: address is not mapped (PC 0x4024ec)
 [probe, pid 11] stopped: undefined instruction (PC 0x400768)
 [probe, pid 12] stopped: privileged instruction (PC 0x4007b8)
 [probe, pid 13] stopped: undefined instruction (PC 0x400808)
@@ -72,7 +72,7 @@ guard page at 0x00fde130000
 [probe, pid 20] stopped: privileged instruction (PC 0x400a44)
 [probe, pid 21] stopped: memory access fault, write at 0xfffffff040240000: permission denied (PC 0x400aac)
 [probe, pid 22] stopped: misaligned program counter (PC 0x400002)
-[probe, pid 23] stopped: memory access fault, read at 0x0000000502400000: address is not mapped (PC 0x400be0)
+[probe, pid 23] stopped: memory access fault, read at 0x00000004844d0000: address is not mapped (PC 0x400be0)
 [probe, pid 24] stopped: privileged instruction (PC 0x400afc)
 PASS: isolation: every hostile program was stopped, the kernel kept running
 PASS: isolation: stopped programs give back all their memory
@@ -331,7 +331,7 @@ PASS: stopping: a program can stop only what its own children started
 PASS: windows: the lock goes to whoever asked first
 PASS: windows: a program cannot draw outside its window or into another
 PASS: windows: a picture is cut to exactly the right pixels
-[apptest, pid 587] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x404858)
+[apptest, pid 559] stopped: memory access fault, write at 0x0000000000000008: address is not mapped (PC 0x404850)
 PASS: windows: a program that dies while drawing takes only its own window along
 PASS: windows: a full table of windows is reported, and empties again
 PASS: windows: nothing is left behind
@@ -361,51 +361,51 @@ PASS: disk programs: a file runs like a built-in program
 PASS: disk programs: a file that is not from this build needs an explicit command
 PASS: disk programs: changing the file does not touch a running program
 PASS: disk programs: files that are cut short, too large or not programs are refused
-Hello from a protected program. pid 611
+Hello from a protected program. pid 583
 Using 208 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 612
+Hello from a protected program. pid 584
 Using 208 KiB of 4096 KiB allowed.
-ello from a protected program. pid .613Using .208KiB of .4096KiB allowed.
-.Hello from a protected program. pid 614
+ello from a protected program. pid .585Using .208KiB of .4096KiB allowed.
+.Hello from a protected program. pid 586
 Using 208 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 615
+Hello from a protected program. pid 587
 Using 208 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 616
+Hello from a protected program. pid 588
 Using 208 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 617
+Hello from a protected program. pid 589
 Using 208 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 618
+Hello from a protected program. pid 590
 Using 208 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 620
+Hello from a protected program. pid 592
 Using 208 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 621
+Hello from a protected program. pid 593
 Using 208 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 622
+Hello from a protected program. pid 594
 Using 208 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 623
+Hello from a protected program. pid 595
 Using 208 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 624
+Hello from a protected program. pid 596
 Using 208 KiB of 4096 KiB allowed.
-6251924096Hello from a protected program. pid 626
+5971924096Hello from a protected program. pid 598
 Using 208 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 627
+Hello from a protected program. pid 599
 Using 208 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 628
+Hello from a protected program. pid 600
 Using 208 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 629
+Hello from a protected program. pid 601
 Using 208 KiB of 4096 KiB allowed.
-[apptest-prog, pid 630] stopped: memory access fault, write at 0x0000000000408000: address is not mapped (PC 0x4002fc)
-Hello from a protected program. pid 631
+[apptest-prog, pid 602] stopped: memory access fault, write at 0x0000000000408000: address is not mapped (PC 0x4002fc)
+Hello from a protected program. pid 603
 Using 208 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 632
+Hello from a protected program. pid 604
 Using 208 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 633
+Hello from a protected program. pid 605
 Using 208 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 634
+Hello from a protected program. pid 606
 Using 208 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 635
+Hello from a protected program. pid 607
 Using 208 KiB of 4096 KiB allowed.
-Hello from a protected program. pid 636
+Hello from a protected program. pid 608
 Using 208 KiB of 4096 KiB allowed.
       39 damaged programs refused, 25 stopped or ran in their own memory
 PASS: disk programs: damaged headers do no harm
@@ -440,135 +440,135 @@ fetch: the server answered 404
 fetch: 127.0.0.1: connection refused
 fetch: https needs encryption, which this system does not have. Only plain http works.
 no network device
-in 0 packets, out 0, bad 0, dropped 144, sent again 11
+in 0 packets, out 0, bad 0, dropped 147, sent again 20
 PID  LOCAL  REMOTE  STATE  UNREAD  UNSENT
-656  *:7800  *:0  listening  0  0
-656  127.0.0.1:7800  127.0.0.1:57485  time-wait  0  0
-656  127.0.0.1:7800  127.0.0.1:62789  time-wait  0  0
-656  127.0.0.1:7800  127.0.0.1:61093  time-wait  0  0
-647  127.0.0.1:61915  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:65322  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:63147  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:50690  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:49435  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:56058  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:59284  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:51477  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:51858  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:53931  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:54312  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:55091  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:55194  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:62040  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:55828  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:54354  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:53709  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:60407  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:59594  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:50954  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:63251  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:59066  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:57327  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:52821  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:58865  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:54449  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:57964  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:57602  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:53724  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:59311  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:52174  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:51454  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:56460  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:53369  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:52618  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:58943  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:52541  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:58569  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:61918  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:51892  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:58925  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:53030  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:55660  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:58149  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:61761  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:65419  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:50083  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:56853  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:64618  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:54747  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:57812  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:53665  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:58221  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:65057  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:63030  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:52471  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:54325  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:54648  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:61665  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:49263  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:53197  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:59256  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:52531  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:55105  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:56054  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:58751  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:62182  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:61417  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:49990  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:59555  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:56796  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:57488  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:64593  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:64996  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:60548  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:49776  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:63112  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:52721  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:62283  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:58473  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:55762  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:57174  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:59338  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:52201  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:60794  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:60630  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:61517  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:64509  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:61077  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:54459  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:64797  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:56503  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:49582  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:54007  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:53798  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:61562  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:61253  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:63780  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:49605  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:51930  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:53605  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:52603  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:64098  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:56666  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:65315  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:52536  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:59418  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:55557  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:61772  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:53360  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:59289  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:53792  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:49325  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:51005  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:52204  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:53076  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:57782  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:54638  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:49786  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:64334  127.0.0.1:7600  time-wait  0  0
-647  127.0.0.1:56312  127.0.0.1:7600  time-wait  0  0
-649  127.0.0.1:54579  127.0.0.1:7614  time-wait  0  0
-649  127.0.0.1:7614  127.0.0.1:54579  time-wait  0  0
+628  *:7800  *:0  listening  0  0
+628  127.0.0.1:7800  127.0.0.1:53251  time-wait  0  0
+628  127.0.0.1:7800  127.0.0.1:56419  time-wait  0  0
+628  127.0.0.1:7800  127.0.0.1:58514  time-wait  0  0
+619  127.0.0.1:50924  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:62106  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:62941  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:57316  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:62917  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:63040  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:53530  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:50400  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:58672  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:59089  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:64204  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:63792  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:64746  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:51562  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:64210  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:60074  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:64239  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:50740  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:54729  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:59971  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:62936  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:63824  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:54740  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:49547  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:54212  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:59150  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:54241  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:52494  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:49376  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:49536  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:50081  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:51377  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:58095  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:62977  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:64334  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:61635  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:55809  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:64661  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:61728  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:64166  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:62594  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:55977  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:51621  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:62981  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:64782  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:57230  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:64454  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:50383  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:54616  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:54281  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:53046  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:58036  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:57070  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:59531  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:56211  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:61477  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:61948  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:55209  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:65486  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:59087  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:50631  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:58192  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:53871  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:50038  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:63710  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:57991  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:52911  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:53944  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:50359  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:61397  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:59855  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:59988  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:58296  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:50233  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:59629  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:61042  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:60992  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:50848  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:63093  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:49507  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:59238  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:60549  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:54272  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:59829  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:61142  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:52344  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:61072  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:54156  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:64366  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:51825  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:54206  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:60423  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:52856  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:51302  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:63513  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:60192  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:63870  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:52056  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:49406  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:54717  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:64170  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:54761  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:58574  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:59230  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:64576  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:64870  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:55823  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:56557  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:57844  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:59752  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:54891  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:60567  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:52612  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:55702  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:54276  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:60737  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:53281  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:54041  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:57790  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:58812  127.0.0.1:7600  time-wait  0  0
+619  127.0.0.1:53675  127.0.0.1:7600  time-wait  0  0
+621  127.0.0.1:60170  127.0.0.1:7614  time-wait  0  0
+621  127.0.0.1:7614  127.0.0.1:60170  time-wait  0  0
 PASS: net: serve and fetch work together
 PASS: net: the web server leaves nothing behind
 SELFTEST: 230 passed, 0 failed
