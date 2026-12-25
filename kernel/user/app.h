@@ -32,6 +32,7 @@ static inline int64_t sys_app_event(struct app_event *e, uint64_t ticks, int64_t
 static inline int64_t sys_app_notify(const char *text) { return syscall(SYS_APP_NOTIFY, (uintptr_t)text, 0); }
 static inline int64_t sys_app_notes(uint64_t from, struct app_note *n) { return syscall(SYS_APP_NOTES, from, (uintptr_t)n); }
 static inline int64_t sys_app_look(const struct app_look *to, struct app_look *now) { return syscall(SYS_APP_LOOK, (uintptr_t)to, (uintptr_t)now); }
+static inline int64_t sys_app_wants(int64_t win, unsigned what) { return syscall(SYS_APP_WANTS, (uint64_t)win, what); }      /* APP_WANTS_ bits */
 static inline int64_t sys_app_stop(int64_t pid, uint64_t below) { return syscall(SYS_APP_STOP, (uint64_t)pid, below); }
 
 /* ---- the window ---- */

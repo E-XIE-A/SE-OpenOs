@@ -1,9 +1,7 @@
 /* The text terminal. Every character the kernel prints is stored here as well as sent to the
  * serial port. Storing is cheap and never draws, so printing stays fast and cannot recurse;
  * the screen thread (or the panic screen) turns the cells into pixels. */
-#include "screen.h"
-#include "theme.h"
-#include "app.h"
+#include "phone.h"
 
 uint32_t app_cursor = C_ACCENT;
 
@@ -121,7 +119,10 @@ static bool console_wrapped[TERM_LINES];
 static struct term console;
 
 struct term *console_term(void) {
-    if (!console.cells) term_init(&console, console_cells, console_wrapped, TERM_COLS, TERM_ROWS, TERM_LINES);
+    if (!console.cells) {                   /* main.c asks for the size of the screen before it prints anything */
+        int cols = SCREEN_UPRIGHT ? PHONE_COLS : TERM_COLS;
+        term_init(&console, console_cells, console_wrapped, cols, SCREEN_UPRIGHT ? phone_rows(phone_space(false)) : TERM_ROWS, TERM_LINES);
+    }
     return &console;
 }
 void console_ink(enum ink ink) { console_term()->ink = (uint8_t)ink; }

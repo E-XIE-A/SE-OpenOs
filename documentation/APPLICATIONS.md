@@ -55,7 +55,20 @@ All of them need the permission `screen`, and `app_notes` also needs `inspect`. 
 | `app_event(event, ticks, handle)` | Waits for an event of any own window, for a time, or for a pipe to have data |
 | `app_notify(text)`, `app_notes(number, note)` | Show a message; read the history |
 | `app_look(new, current)` | Accent colour, clock format and pointer speed |
+| `app_wants(window, bits)` | On a phone: this window takes text, or every step of the finger |
 | `app_stop(pid, below)` | `below` 1: stop what a child started (the terminal's Ctrl+C). `below` 0: stop any program; needs the permission `system`, which the monitor has |
+
+## On a phone
+
+When the screen is higher than wide (`screen=375x667`), `app_look.touch` is 1 and everything is made for fingers. The same programs run, with these differences:
+
+- One window at a time fills the space between the status bar and the bar with the buttons. There is no frame and no title. `app_open` and `app_size` still check the size they are given, but the window always gets the whole space. **Its first event is `APP_RESIZE` with the real size**, before anything is shown; another one comes whenever the space changes, for example when the keyboard opens. A program that answers `APP_RESIZE` with `app_size` as usual (`applib.c` does) needs nothing else.
+- A **tap** arrives when the finger goes up: `APP_POINTER` with the left button, then without it at the same place, then with x and y -1, because the finger is gone. There is no pointer that hovers.
+- A finger that moves up or down **scrolls**: one `APP_POINTER` without a button says where it is, then `APP_WHEEL` comes with the movement in points in `x` (positive: the finger went down, so the text goes down). `y` has the usual steps, one for every 50 points, and is often 0. Use `x` and keep the rest for a list that follows the finger. At the end x and y are -1 again.
+- `app_wants(window, bits)` says what the window takes from now on. `APP_WANTS_TEXT`: the keyboard opens. Call it again without the bit when no text is wanted any more. Asking again and again does no harm: if the user has put the keyboard away, it comes back only after another tap in the window. `APP_WANTS_DRAGS`: no scrolling; the window gets the finger as a pointer with the left button held, step by step, as a game or a drawing needs it.
+- The keys of the keyboard on the screen arrive like those of a real one.
+- The `launcher` is the home screen. It is always there and is never asked to close, so it must not end after it has started a program.
+- The user may see 320 to 430 points in width, and less than 250 in height while the keyboard is open. The top right corner (56 x 56 points of the screen) may be covered by a button of the app that runs the emulator.
 
 ## Limits and rules
 

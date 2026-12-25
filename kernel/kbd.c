@@ -110,8 +110,8 @@ void kbd_poll(void) {
         if (e.type != 1) continue;
         if (app_key(&keys, e.code, e.value)) continue;                  /* for a window, or a shortcut */
         int key = key_event(&keys, e.code, e.value);
-        if (key == KEY_PAGE_UP) term_scroll(console_term(), TERM_ROWS - 2);
-        else if (key == KEY_PAGE_DOWN) term_scroll(console_term(), 2 - TERM_ROWS);
+        if (key == KEY_PAGE_UP) term_scroll(console_term(), console_term()->rows - 2);
+        else if (key == KEY_PAGE_DOWN) term_scroll(console_term(), 2 - console_term()->rows);
         else if (key != KEY_NONE) {
             term_scroll(console_term(), -TERM_LINES);                   /* typing returns to the end */
             input_push((char)key);
