@@ -43,6 +43,7 @@ user/app_gfx.o: gfx.c gfx.h
 	$(CLANG) $(CFLAGS) -c $< -o $@
 user/app_font.o: font.c gfx.h
 	$(CLANG) $(CFLAGS) -c $< -o $@
+user/app_editor.o: user/app_rows.h
 user/app_launcher.o: user/app_home.h user/app_icons.h user/lib/tool_date.h
 $(APPS:%=user/app_%.o) $(DISK_ELFS:.elf=.o) user/applib.o user/apptouch.o: user/app.h gfx.h theme.h
 $(APP_ELFS) $(DISK_ELFS): user/app_%.elf: user/app_%.o $(APP_LIB) user/user.ld

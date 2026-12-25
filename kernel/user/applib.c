@@ -242,7 +242,7 @@ bool app_area(struct app *a, struct rect r, unsigned *look) {
     }
     *look = look_now(a, id, r);
     if (a->released && a->pushed == id && here) { a->pushed = -1; a->released = false; return used_up(a); }
-    return a->e.type == APP_KEY && a->focus == id && (a->e.key == '\n' || a->e.key == ' ') && used_up(a);
+    return a->e.type == APP_KEY && a->focus == id && a->keys && (a->e.key == '\n' || a->e.key == ' ') && used_up(a);
 }
 
 int app_button_width(const char *label) { return (app_length(label) + 3) * FONT_W; }
@@ -322,7 +322,7 @@ bool app_field(struct app *a, int x, int y, int w, struct app_field *f, const ch
 /* The keys of a list. Returns the row that Enter opens, or -1. */
 static int list_keys(struct app *a, int id, struct app_list *l, int count, int rows) {
     int opened = -1;
-    if (a->e.type == APP_KEY && a->focus == id && !(a->e.mods & APP_CTRL)) {
+    if (a->e.type == APP_KEY && a->focus == id && a->keys && !(a->e.mods & APP_CTRL)) {
         bool mine = true;
         switch (a->e.key) {
         case APP_KEY_UP: l->selected--; break;

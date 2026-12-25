@@ -68,7 +68,7 @@ struct app {
     struct dirty todo, drawn;               /* to be drawn; drawn but not shown yet */
     int unseen;                             /* events since the window was last shown */
     struct app_state { int mx, my, focus, pushed; bool held, active, keys; } was, is;    /* the last time and now: what parts look like depends on it */
-    bool keys;                              /* the keyboard is in use, so show which part has it; always true without a finger */
+    bool keys;                              /* the keyboard moves between the parts, so show which one has it. Without a finger always */
     bool quiet;                             /* see app_quiet */
     struct { struct app_event e; bool pressed, released; } kept;
     /* On a phone. A program that takes text all the time sets keyboard; a field with the focus asks by itself. */
