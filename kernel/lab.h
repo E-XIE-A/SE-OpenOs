@@ -6,6 +6,7 @@
 #include "file.h"
 #include "fs.h"
 
+extern bool proc_laboratory;                /* proc.c: may lab_work, lab_net and lab_rights be started? */
 uint64_t lab_below(uint64_t n);             /* random, from the seed: 0 to n - 1 */
 void lab_expect(bool ok, const char *what, long value);     /* prints LAB-FAIL and ends the run if not ok */
 

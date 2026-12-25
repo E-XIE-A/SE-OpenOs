@@ -226,6 +226,10 @@ int main(const char *arg, uint64_t leftovers) {
         { "fill", fill_table }, { "flood", flood }, { "die", die }, { "listen", listen }, { "rename", rename_window }, { "deaf", deaf }, { "second", second }, { "waits", waits },
         { "notes", notes }, { "look", look }, { "stop", stop } };
     for (unsigned i = 0; i < sizeof tests / sizeof *tests; i++) if (same(arg, tests[i].name)) return tests[i].run();
+    if (same(arg, "phone") || same(arg, "no-phone")) {      /* does a program learn what kind of screen this is? */
+        struct app_look look;
+        return sys_app_look(NULL, &look) || look.touch != (arg[0] == 'p');
+    }
     if (same(arg, "spinner")) return sys_wait(sys_spawn("spin", "")) == STATUS_KILLED ? 42 : 1;
     print("Unknown apptest.\n");
     return 99;

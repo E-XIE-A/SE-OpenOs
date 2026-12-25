@@ -134,6 +134,7 @@ void app_look_load(void) {
     app_look.touch = SCREEN_UPRIGHT;
     if (SCREEN_UPRIGHT) app_look.clock = APP_CLOCK_24;      /* a phone shows the time, unless the settings say otherwise */
     void *f;
+    app_look.touch = SCREEN_UPRIGHT;        /* also if nothing was ever saved */
     if (file_open("/etc/settings", OPEN_READ, &f)) return;
     int64_t n = file_ops.read(f, text, sizeof text);
     file_ops.release(f);

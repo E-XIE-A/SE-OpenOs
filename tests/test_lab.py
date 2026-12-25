@@ -1,6 +1,7 @@
 """Tests of the virtual laboratory itself. lab/planted.py goes further: it plants real faults in the kernel."""
 from pathlib import Path
 import hashlib
+import json
 import random
 import re
 import socket
@@ -397,6 +398,65 @@ def test_thresholds():
     assert verdict("time: selftest", 9000000, **{"count: self-tests": 160}) == "note"
     assert verdict("desktop: boot", 50000) == "new"
     assert [c["text"] for c in report.compare({"time: x": 1}, {})] == ["no longer measured"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake QEMU is a script")
+@pytest.mark.parametrize("then, reason", [("", None), ("time.sleep(60)", "did not switch itself off"), ("print('openos> ')", "went on")])
+def test_a_refusal_is_one_message_and_then_off(then, reason, tmp_path, monkeypatch):
+    fake = tmp_path / "qemu"
+    fake.write_text(f"#!{sys.executable}\nimport time\nprint('KERNEL PANIC: CPU has no 16K page support', flush=True)\n{then}\n", encoding="utf-8")
+    fake.chmod(0o755)
+    monkeypatch.setattr(machine, "SILENCE", 1.5)
+    result = cases.Lab(str(fake), ROOT / "kernel" / "kernel.elf", tmp_path / "out").run("refuse:1")
+    assert result.passed == (reason is None) and (not reason or reason in result.problems[0])
+
+
+def test_what_was_not_checked_never_counts_as_passed(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(run.boots, "find_qemu", lambda: sys.executable)                 # none of these cases starts it
+    monkeypatch.setattr(machine, "CAN_FREEZE", False)
+    monkeypatch.setattr(cases.shutil, "which", lambda name: None)
+    monkeypatch.setitem(cases.KINDS, "easy", lambda lab, seed: None)
+
+    def lab(*names, more=()):
+        out = tmp_path / f"out{len(list(tmp_path.iterdir()))}"
+        status = run.main([*(word for n in names for word in ("--case", n)), "--output", str(out), *more])
+        return status, capsys.readouterr().out, json.loads((out / "results.json").read_text()), (out / "report.html").read_text()
+    status, said, record, page = lab("easy:1", "freeze:1", "signed:1")
+    assert "PASS: easy:1" in said and "SKIP: freeze:1" in said and "SKIP: signed:1" in said and status == 0
+    assert "LAB: 1/3 cases passed" in said and "2 could not be checked here" in said
+    assert record["passed"] == 1 and record["unchecked"] == ["freeze:1", "signed:1"]
+    assert "all passed" not in page and "1 passed, 2 not checked" in page
+    status, said, record, page = lab("easy:1", "easy:2", more=("--minutes", "1e-12"))    # no time for anything
+    assert status == 1 and "all passed" not in page and record["skipped"] == ["easy:1", "easy:2"]
+    status, said, record, page = lab("easy:1")
+    assert status == 0 and "all passed" in page and "LAB: 1/1 cases passed" in said
+
+
+def test_visitors_that_nobody_served_prove_nothing(tmp_path, monkeypatch):
+    class Nobody:
+        served, tried, running = 0, 9, True
+
+        def __init__(self, *_):
+            pass
+    monkeypatch.setattr(net, "Visitors", Nobody)
+
+    def guest(_lab, _args, _seconds, during, **_):
+        during(None)
+        return "[ok] network\nLAB-COUNT: started 9, clean 5\nLAB-RESULT: PASS\n"
+    monkeypatch.setattr(cases.Lab, "guest", guest)
+    monkeypatch.setattr(cases, "after_load", lambda *_: None)
+    lab = cases.Lab("no qemu", ROOT / "kernel" / "kernel.elf", tmp_path)
+    assert "nobody" in lab.run("net:1:40").skipped
+    monkeypatch.setattr(Nobody, "served", 3)
+    result = lab.run("net:1:40")
+    assert result.passed and not result.skipped
+
+
+def test_a_fault_that_never_came_proves_nothing(tmp_path, monkeypatch):
+    monkeypatch.setattr(cases.Lab, "guest", lambda *_a, **_k: "LAB-RESULT: PASS")
+    monkeypatch.setattr(cases, "recover", lambda *_a, **_k: None)
+    result = cases.Lab("no qemu", ROOT / "kernel" / "kernel.elf", tmp_path).run("io-error:1")
+    assert result.passed and "too late" in result.skipped
 
 
 def test_report_is_one_file_and_escapes_what_a_guest_printed():
