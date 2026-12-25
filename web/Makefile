@@ -14,6 +14,11 @@ $(B)/emu: $(EMU) $(HEADERS) native/main.c
 $(B)/emu-checked: $(EMU) $(HEADERS) native/main.c
 	@mkdir -p $(B)
 	$(CC) $(WARN) -O1 -g -fsanitize=address,undefined -fno-sanitize=alignment -fno-sanitize-recover=all $(EMU) native/main.c -o $@
+WASM = --target=wasm32-unknown-unknown -DEMU_WASM -O3 -nostdlib -ffreestanding -mbulk-memory -msign-ext -fvisibility=hidden \
+  -Wl,--no-entry -Wl,--stack-first -Wl,-z,stack-size=65536 -Wl,--strip-all
+$(B)/emu.wasm: $(EMU) $(HEADERS) wasm/host.c
+	@mkdir -p $(B)
+	$(CC) $(WARN) $(WASM) $(EMU) wasm/host.c -o $@
 clean:
 	rm -rf $(B)
 .PHONY: native clean
