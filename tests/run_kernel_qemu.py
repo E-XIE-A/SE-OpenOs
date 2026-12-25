@@ -76,6 +76,9 @@ SCENARIOS = [
     scenario("bad-boot-argument", "test=nonsense", want=["KERNEL PANIC: unknown boot argument"]),
     scenario("cpu-without-16K-pages", "test=all", cpu="cortex-a53", want=["KERNEL PANIC: CPU has no 16K page support"]),
     scenario("wrong-exception-level", "test=all", machine="virt,virtualization=on", want=["KERNEL PANIC: expected to start at EL1"]),
+    # The programs of the virtual laboratory delete and litter files by design. A normal start does not know them.
+    scenario("laboratory-is-closed", send=["programs", "run lab_work exit", "run lab_rights run 1 0 24 0 1 255 1 0 3", "run lab_net pair 1", "run sh", "lab_work sweep", "lab_net pair 1", "exit 0", "off"],
+             want=["No program called 'lab_work", "No program called 'lab_rights", "No program called 'lab_net", "sh: lab_work: no such program", "sh: lab_net: no such program"], forbid=[r"(?m)^lab_", "KERNEL"]),
     scenario("console-programs", send=["programs", "run hello world", "run counter &", "run nothing", "run spin", CTRL_C, "run spin &", "selftest", "ps",
                                        "kill 4", "kill 99", "run probe read-kernel", "run probe escape", "kill 2", "ps", "version", "off"],
              want=["hello\ncounter\nspin\nprobe", "Hello from a protected program. pid 1, argument: world", r"Using \d+ KiB of 4096 KiB allowed",

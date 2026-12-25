@@ -40,7 +40,7 @@ The number goes in `x8` and the arguments in `x0` to `x3`; then `svc #0`. The re
 | 31 | app_notes(number, struct app_note *): like log_read | `sys_app_notes(uint64_t from, struct app_note *n)` |
 | 32 | app_look(new, current): struct app_look pointers, 0 = none | `sys_app_look(const struct app_look *to, struct app_look *now)` |
 | 33 | app_stop(pid, below): below 1 = whatever a child of ours started, not the child itself: how many; below 0 = any program: needs PERM_SYSTEM | `sys_app_stop(int64_t pid, uint64_t below)` |
-| 34 | time(): seconds since the start of 1970, UTC, from the clock of the QEMU board | `sys_time()` |
+| 34 | time(what): 0: seconds since the start of 1970, from the clock of the board; 1: 0 if that is UTC, 1 if it is the time of the place | `sys_time()`, `sys_time_is_local()` |
 | 35 | random(buf, len, flags): len, at most PERM_RANDOM_MAX; PERM_RANDOM_STRONG refuses a weak source | `sys_random(void *p, size_t n, uint64_t flags)` |
 | 36 | perm_get(struct perm_info *): own permissions and use of the limits | `sys_perm_get(struct perm_info *i)` |
 | 37 | perm_drop(keep, path or NULL, PERM_DROP_ who): give up permissions for ever | `sys_perm_drop(uint64_t keep, const char *path, uint64_t who)` |

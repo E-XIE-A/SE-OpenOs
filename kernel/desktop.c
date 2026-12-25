@@ -25,7 +25,9 @@ const char *screen_option(const char *args) {
         while (*s >= '0' && *s <= '9' && size[i] <= SCREEN_MAX_H) size[i] = size[i] * 10 + (*s++ - '0');
         if (!i && *s++ != 'x') break;
     }
-    bool good = size[0] >= 320 && size[0] <= SCREEN_MAX_W && size[1] >= 480 && size[1] <= SCREEN_MAX_H && (!*s || *s == ' ');
+    /* On a phone each window fills the screen. A larger one would not fit into the memory that a program may use. */
+    bool fits = size[1] > size[0] ? size[0] <= PHONE_MAX_W && size[1] <= PHONE_MAX_H : size[0] <= SCREEN_MAX_W && size[1] <= SCREEN_MAX_H;
+    bool good = size[0] >= 320 && size[1] >= 480 && fits && (!*s || *s == ' ');
     if (good) { screen_w = size[0]; screen_h = size[1]; }
     else kprintf("The screen size after 'screen=' is not usable. It stays %dx%d.\n", screen_w, screen_h);
     for (s = args; *s && *s != ' ';) s++;
@@ -215,7 +217,7 @@ static void draw_bar(void) {
     put_num(&now[2], (uint64_t)proc_count(), 1, ' ');
     put_num(&now[3], (uint64_t)busy_percent, 1, ' ');
     put(&now[3], '%');
-    const char *const labels[] = { app_look.clock == APP_CLOCK_UPTIME ? "up" : "utc", "mem", "processes", "cpu" };
+    const char *const labels[] = { app_look.clock == APP_CLOCK_UPTIME ? "up" : app_clock_local ? "" : "utc", "mem", "processes", "cpu" };
     bool same = true;
     for (int i = 0; i < 4; i++) { same = same && streq(was[i].s, now[i].s); was[i] = now[i]; }
     if (same) return;

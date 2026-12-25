@@ -44,7 +44,7 @@ enum syscall_number {
     SYS_APP_LOOK,   /* app_look(new, current): struct app_look pointers, 0 = none */
     SYS_APP_STOP,   /* app_stop(pid, below): below 1 = whatever a child of ours started, not the child itself: how many;
                      * below 0 = any program: needs PERM_SYSTEM */
-    SYS_TIME,       /* time(): seconds since the start of 1970, UTC, from the clock of the QEMU board */
+    SYS_TIME,       /* time(what): 0: seconds since the start of 1970, from the clock of the board; 1: 0 if that is UTC, 1 if it is the time of the place */
     SYS_RANDOM,     /* random(buf, len, flags): len, at most PERM_RANDOM_MAX; PERM_RANDOM_STRONG refuses a weak source */
     SYS_PERM_GET,   /* perm_get(struct perm_info *): own permissions and use of the limits */
     SYS_PERM_DROP,  /* perm_drop(keep, path or NULL, PERM_DROP_ who): give up permissions for ever */

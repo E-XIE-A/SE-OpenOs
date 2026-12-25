@@ -177,10 +177,13 @@ static int start(const struct program *prog, const char *arg, uint64_t parent, u
     if (rc) { perm_tree_leave(p->tree); p->state = FREE; return rc; }
     return (int)p->pid;
 }
+/* The programs of the laboratory delete and litter files by design, so a normal start does not know them. */
+bool proc_laboratory;
+static bool hidden(const char *name) { return !proc_laboratory && name[0] == 'l' && name[1] == 'a' && name[2] == 'b' && name[3] == '_'; }
 static const struct program *find_program(const char *name) {
     const struct program *prog = programs;
     while (prog->name && !streq(prog->name, name)) prog++;
-    return prog->name ? prog : NULL;
+    return prog->name && !hidden(name) ? prog : NULL;
 }
 static int start_builtin(const char *name, const char *arg, uint64_t parent, uint64_t in, uint64_t out, const struct perm_set *limit) {
     const struct program *prog = find_program(name);
@@ -349,7 +352,7 @@ const char *proc_program(int i) {
     return p->name;
 }
 void proc_programs(void) {
-    for (const struct program *p = programs; p->name; p++) kprintf("%s\n", p->name);
+    for (const struct program *p = programs; p->name; p++) if (!hidden(p->name)) kprintf("%s\n", p->name);
 }
 
 /* ---- traps from user mode ---- */
@@ -602,7 +605,7 @@ int64_t syscall_dispatch(uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2, uin
     case SYS_YIELD:  thread_yield(); return 0;
     case SYS_SLEEP:  return sys_sleep(p, a0);
     case SYS_TICKS:  return (int64_t)ticks();
-    case SYS_TIME:   return app_clock_seconds();
+    case SYS_TIME:   return a0 ? app_clock_local : app_clock_seconds();
     case SYS_SPAWN:  return sys_spawn(p, a0, a1, a2, a3);
     case SYS_WAIT:   return sys_wait(p, a0, a1);
     case SYS_KILL:   return proc_kill(a0, p->pid);

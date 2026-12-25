@@ -141,7 +141,7 @@ int64_t host_syscall(uint64_t nr, uint64_t a, uint64_t b, uint64_t c, uint64_t d
     case SYS_GETPID: return 7;
     case SYS_YIELD: case SYS_SLEEP: return 0;
     case SYS_TICKS: return host_ticks();
-    case SYS_TIME: return host_time();
+    case SYS_TIME: return a ? getenv("LOCAL_TIME") != NULL : host_time();
     case SYS_MAP: {
         if (!a || a > 240 - mapped) return a ? E_NOMEM : E_INVAL;
         static uint8_t *next;               /* 16 KiB pages with a gap after each area, as in the kernel */

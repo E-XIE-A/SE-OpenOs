@@ -119,7 +119,8 @@ bool app_look_parse(const char *text, size_t n, struct app_look *out);  /* unkno
 void app_look_load(void);                                       /* from /etc/settings, at start */
 int app_look_set(const struct app_look *to);
 int64_t app_look_call(struct process *p, uint64_t in, uint64_t out);
-uint32_t app_clock_seconds(void);                               /* seconds since 1970, UTC */
+uint32_t app_clock_seconds(void);                               /* seconds since 1970, UTC or... */
+extern bool app_clock_local;                                    /* ...the time of the place */
 size_t app_clock_text(char out[16], uint32_t seconds, uint32_t clock);     /* hours and minutes */
 
 void selftest_app(void);

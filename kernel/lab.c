@@ -633,6 +633,7 @@ bool lab_boot_test(const char *arg) {
     const char *s = arg;
     bool known = false;
     if (!word(&s, "test=lab-")) return false;
+    proc_laboratory = true;
     if (streq(s, "measure")) { measure(); known = true; }
     else if (word(&s, "programs-") && numbers(s, &a, &b)) { programs(a, b); known = true; }
     else if (word(&s, "save-") && numbers(s, &a, &b)) {
