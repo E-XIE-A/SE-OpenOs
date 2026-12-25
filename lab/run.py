@@ -105,7 +105,8 @@ def main(argv=None) -> int:
             continue
         result = lab.run(name)
         results.append(result)
-        print(f"{'PASS' if result.passed else 'FAIL'}: {name} ({result.seconds}s) {result.details}", flush=True)
+        word = "FAIL" if not result.passed else "SKIP" if result.skipped else "PASS"
+        print(f"{word}: {name} ({result.seconds}s) {'; '.join(filter(None, (result.skipped, result.details)))}", flush=True)
         if not result.passed:
             for problem in result.problems[:8]:
                 print(f"      {problem}")
@@ -117,7 +118,8 @@ def main(argv=None) -> int:
         qemu=subprocess.run([qemu, "--version"], capture_output=True, text=True).stdout.splitlines()[0],
         host=f"{platform.system()} {platform.machine()}, {os.cpu_count()} CPUs",
         load=round(os.getloadavg()[0], 1) if hasattr(os, "getloadavg") else None,
-        passed=sum(r.passed for r in results), failed=sum(not r.passed for r in results), skipped=skipped,
+        passed=sum(r.passed and not r.skipped for r in results), failed=sum(not r.passed for r in results), skipped=skipped,
+        unchecked=[r.name for r in results if r.passed and r.skipped],
         boots=sum(r.boots for r in results), images=sum(r.images for r in results),
         metrics=next((r.metrics for r in results if r.name.startswith("measure:") and r.passed), {}),
         cases=[asdict(r) for r in results])
@@ -134,7 +136,7 @@ def main(argv=None) -> int:
     if skipped:
         print(f"NOT RUN, out of time: {' '.join(skipped)}")
     print(f"LAB: {record['passed']}/{len(results)} cases passed, {record['boots']} starts, {record['images']} disk images checked, "
-          f"{len(worse)} regressions, {len(skipped)} not run, {record['minutes']} minutes")
+          f"{len(worse)} regressions, {len(record['unchecked'])} could not be checked here, {len(skipped)} not run, {record['minutes']} minutes")
     print(f"Report: {out / 'report.html'}")
     if o.open:
         webbrowser.open((out / "report.html").as_uri())

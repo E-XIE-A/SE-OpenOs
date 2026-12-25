@@ -48,7 +48,7 @@ int main(const char *arg, uint64_t leftovers) {
         app_text(&a, 24, 108, "Clock in the status bar", C_BRIGHT);
         for (int i = 0; i < APP_CLOCKS; i++)
             if (choice(24 + i * 173, 134, 166, clock_labels[i], (int)a.look.clock == i, a.look.colour)) { to.clock = (uint32_t)i; go = true; }
-        app_text(&a, 24, 168, "The time of day is UTC.", C_DIM);
+        app_text(&a, 24, 168, sys_time_is_local() ? "The time of day is that of this device." : "The time of day is UTC.", C_DIM);
         app_text(&a, 24, 210, "Pointer speed", C_BRIGHT);
         for (int i = 1; i <= APP_SPEEDS; i++) {
             char label[2] = { (char)('0' + i), '\0' };

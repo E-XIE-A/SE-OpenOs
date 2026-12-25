@@ -32,6 +32,7 @@ class Result:
     passed: bool = True
     problems: list = field(default_factory=list)
     details: str = ""
+    skipped: str = ""                                   # why nothing was proven, though nothing went wrong
     seconds: float = 0.0
     boots: int = 0
     images: int = 0                                     # disk images examined on the host
@@ -153,7 +154,7 @@ def shape(lab: Lab, seed: int) -> None:
     lab.result.shape = s
     has_disk = "disk" in s["devices"]
     lab.result.details = f"{s['ram']} MB, {s['cpus']} CPU, {s['cpu']}, {' + '.join(s['devices']) or 'no devices'}" \
-                         f"{', exact timing' if s['exact'] else ''}: {s['work']}"
+                         f"{', exact timing' if s['exact'] else ''}: {s['work']}" + (f" ({s['note']})" if "note" in s else "")
     image = lab.scratch / "disk.img" if has_disk else None
     if image:
         lab.new_disk(2, seed, 3)[0].save(image)
@@ -217,6 +218,13 @@ def refuse(lab: Lab, seed: int) -> None:
     lab.result.details = f"{cpu} has no 16 KiB pages: one clear message, then off"
     with lab.machine("", ram=RAM[seed % len(RAM)], cpus=1 + seed % 8, cpu=cpu) as m:
         m.wait("KERNEL PANIC: CPU has no 16K page support")
+        try:
+            m.process.wait(machine.SILENCE)
+        except subprocess.TimeoutExpired:
+            raise Trouble("it did not switch itself off") from None
+        m.reader.join(5)
+        if more := re.search(r"openos>.*|\[ok\] scheduler.*", m.text()):
+            raise Trouble(f"it went on: {more[0]}")
 
 
 # ---- measuring ----
@@ -256,7 +264,7 @@ def idle(lab: Lab, _seed: int = 0) -> None:
         m.wait("openos> ")
         before = m.cpu_seconds()
         if before is None:
-            lab.result.details = "skipped: needs Linux"
+            lab.result.skipped = "the power is only measured on Linux"
         else:
             time.sleep(4)
             share = (m.cpu_seconds() - before) / 4
@@ -396,6 +404,8 @@ def with_partner(lab: Lab, seed: int, steps: int, cable: net.Cable | None, secon
                          f"{partner.count['broken']} broken off; " + re.sub(r", (from disk|user|windows) 0\b", "", counts[1])
     if steps >= 80 and partner.count["whole"] < 3:
         lab.result.problems.append("hardly any connection came to its end, so this proves nothing")
+    if not crowd[0].served:                             # depends on the moment: a program that answers must be there
+        lab.result.skipped = "nobody who called from outside was served"
     after_load(lab, path.read_bytes(), held, False)
     return text
 
@@ -537,7 +547,7 @@ def signed(lab: Lab, seed: int, count: int = 16) -> None:
     signed for; the others never start, except those without any signature, for somebody who insists."""
     keyed = lab.with_key()
     if not keyed:
-        lab.result.details = "skipped: needs clang and make"
+        lab.result.skipped = "needs clang and make"
         return
     folder, key = keyed
     rng, stranger = random.Random(f"signed {seed}"), secrets.token_bytes(32)
@@ -728,8 +738,10 @@ def with_faulty_disk(lab: Lab, seed: int, plan, count: int = 14, expect_all: boo
         if expect_all and (saved != count or not disk.faults):
             raise Trouble(f"{saved} of {count} saves worked; faults: {disk.faults}")
         shown = ", ".join(disk.faults[:3]) + (f" and {len(disk.faults) - 3} more" if len(disk.faults) > 3 else "")
-        lab.result.details = f"{shown or 'the fault came too late'}; {'a user at the screen' if windows else f'{saved} saves worked'}"
+        lab.result.details = f"{shown or 'no fault'}; {'a user at the screen' if windows else f'{saved} saves worked'}"
         after, faults = bytes(disk.data), list(disk.faults)
+    if not faults:
+        lab.result.skipped = "the fault came too late"
     recover(lab, after, Saves(seed, held).hear(text), seed)
     return text, faults
 
@@ -926,7 +938,7 @@ def pause(lab: Lab, seed: int) -> None:
 def freeze(lab: Lab, seed: int) -> None:
     """The whole QEMU process is frozen. The guest's clock jumps ahead and its timer interrupts come late."""
     if not machine.CAN_FREEZE:
-        lab.result.details = "skipped: Windows cannot freeze a process"
+        lab.result.skipped = "Windows cannot freeze a process"
         return
     disturb(lab, seed, lambda m: m.process.send_signal(signal.SIGSTOP), lambda m: m.process.send_signal(signal.SIGCONT), "frozen")
 

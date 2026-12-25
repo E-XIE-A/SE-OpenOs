@@ -468,6 +468,39 @@ static void test_settings(void) {
     check(ok && streq(t, "06:28"), "settings: a damaged file changes nothing it should not");
 }
 
+static void test_screen_option(void) {      /* it comes from outside, and a line of the picture has a fixed length */
+    static const struct { const char *text; int w, h; const char *rest; } cases[] = {
+        { "screen=375x667", 375, 667, "" }, { "screen=320x480 test=all", 320, 480, "test=all" }, { "screen=640x1200   x y", 640, 1200, "x y" }, { "screen=1280x1200", 1280, 1200, "" },
+        { "screen=319x667", 0, 0, "" }, { "screen=375x479 a", 0, 0, "a" }, { "screen=1281x800", 0, 0, "" }, { "screen=1280x1201", 0, 0, "" }, { "screen=641x1200", 0, 0, "" }, { "screen=640x1201", 0, 0, "" },
+        { "screen=", 0, 0, "" }, { "screen=375", 0, 0, "" }, { "screen=375x", 0, 0, "" }, { "screen=x667 b", 0, 0, "b" }, { "screen=375x667x", 0, 0, "" },
+        { "screen=-375x667", 0, 0, "" }, { "screen=4294967671x667", 0, 0, "" }, { "screen=99999999999999999999x99999999999999999999 c", 0, 0, "c" },
+        { "test=all", 0, 0, "test=all" }, { "screen", 0, 0, "screen" }, { "", 0, 0, "" } };
+    bool ok = true;
+    uint64_t flags = irq_save();            /* nobody may draw with these sizes */
+    int w = screen_w, h = screen_h;
+    for (unsigned i = 0; i < sizeof cases / sizeof *cases; i++) {
+        screen_w = 1280;
+        screen_h = 800;
+        const char *rest = screen_option(cases[i].text);
+        ok = ok && streq(rest, cases[i].rest) && screen_w == (cases[i].w ? cases[i].w : 1280) && screen_h == (cases[i].h ? cases[i].h : 800);
+    }
+    screen_w = w;
+    screen_h = h;
+    irq_restore(flags);
+    check(ok, "screen: only a size that makes sense is taken from the command line");
+    bool local = app_clock_local;
+    static const struct { const char *text, *rest; bool local; } clocks[] = {
+        { "clock=local", "", true }, { "clock=local   test=all", "test=all", true }, { "clock=locally x", "clock=locally x", false },
+        { "clock=loca", "clock=loca", false }, { "test=all clock=local", "test=all clock=local", false }, { "", "", false } };
+    ok = true;
+    for (unsigned i = 0; i < sizeof clocks / sizeof *clocks; i++) {
+        app_clock_local = false;
+        ok = ok && streq(clock_option(clocks[i].text), clocks[i].rest) && app_clock_local == clocks[i].local;
+    }
+    app_clock_local = local;
+    check(ok, "clock: it is the time of the place only if the command line says so");
+}
+
 /* ---- programs from the disk ---- */
 #define PATH "/apptest-prog"
 /* These files are not from this build, so the kernel's console has to insist (run-unsigned). */
@@ -555,6 +588,7 @@ void selftest_app(void) {
     app_allowed = was;
     test_pointer();
     test_settings();
+    test_screen_option();
     test_disk_programs();
     app_look_set(&look);
 }

@@ -134,6 +134,7 @@ void app_look_load(void) {
     app_look.touch = SCREEN_UPRIGHT;
     if (SCREEN_UPRIGHT) app_look.clock = APP_CLOCK_24;      /* a phone shows the time, unless the settings say otherwise */
     void *f;
+    app_look.touch = SCREEN_UPRIGHT;        /* also if nothing was ever saved */
     if (file_open("/etc/settings", OPEN_READ, &f)) return;
     int64_t n = file_ops.read(f, text, sizeof text);
     file_ops.release(f);
@@ -154,7 +155,17 @@ int64_t app_look_call(struct process *p, uint64_t in, uint64_t out) {
     return !out || uvm_copy_out(process_root(p), out, &look, sizeof look) ? 0 : E_FAULT;
 }
 
-/* ---- the clock of the QEMU board (PL031), UTC ---- */
+/* ---- the clock of the QEMU board (PL031) ----
+ * UTC, unless whoever starts the board has set it to the time of the place and says so: "clock=local". */
+bool app_clock_local;
+const char *clock_option(const char *args) {
+    const char *s = args;
+    for (const char *n = "clock=local"; *n; n++, s++) if (*s != *n) return args;
+    if (*s && *s != ' ') return args;
+    app_clock_local = true;
+    while (*s == ' ') s++;
+    return s;
+}
 uint32_t app_clock_seconds(void) { return mmio32(RTC_BASE); }
 static size_t two(char *out, uint32_t v, char pad) { out[0] = v < 10 ? pad : (char)('0' + v / 10 % 10); out[1] = (char)('0' + v % 10); return 2; }
 size_t app_clock_text(char out[16], uint32_t seconds, uint32_t clock) {
