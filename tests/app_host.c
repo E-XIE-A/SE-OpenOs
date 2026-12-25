@@ -5,7 +5,8 @@
  *   tap X Y           a finger, or the left button: down, up, gone        press X Y / drag X Y / release X Y   its parts
  *   scroll POINTS     positive: the finger moves down                     key NUMBER [MODS]    type TEXT
  *   text 0|1          the phone shows or hides its keyboard               focus 0|1            close
- *   wait TICKS        time passes                                         shell TEXT           a pipe has this to read (\n is a new line)
+ *   wait TICKS        time passes, but the clock on the wall stands still later SECONDS        only that clock goes on
+ *   shell TEXT        a pipe has this to read (\n is a new line)
  *   random SEED N     N random taps, keys, scrolls and sizes              note TEXT            a message arrives
  *   picture FILE      saves what the window shows (PPM)                   colour X Y RRGGBB    fails if the pixel there is another
  * Without TOUCH=1 the program is on a wide desktop. After every command the program is made to draw everything
@@ -28,9 +29,9 @@ static uint32_t *shown, *before;
 static int w, h;
 static struct app_event queue[64];
 static int first, count;
-static int64_t now = 1234;
+static int64_t now = 1234, wall = 1798232700;   /* a Friday, 21:05 */
 static FILE *script;
-static bool touch, opened, checking, wants_text, over;
+static bool touch, opened, checking, wants_text, over, focused = true;
 static long drew;
 static char piped[4096];
 static int piped_n;
@@ -45,6 +46,7 @@ static uint32_t roll(uint32_t below) { dice ^= dice << 13; dice ^= dice >> 17; d
 static void put(struct app_event e) {
     e.window = 1;
     if (count == 64) return;                /* the kernel drops them too */
+    if (getenv("TRACE")) fprintf(stderr, "  event %u: %d %d key %u mods %u buttons %u at %ld\n", e.type, e.x, e.y, e.key, e.mods, e.buttons, (long)now);
     queue[(first + count++) % 64] = e;
 }
 static void size(int to_w, int to_h) {      /* as in the kernel: the pixels that fit stay */
@@ -74,8 +76,8 @@ static void something(void) {
     case 1: key(odd[roll(sizeof odd / sizeof *odd)], roll(6) ? 0 : APP_SHIFT); break;
     case 2: key(32 + roll(95), 0); break;
     case 3: key('a' + roll(26), roll(3) ? 0 : APP_CTRL); break;
-    case 4: if (touch && roll(2)) keyboard(roll(2)); else now += roll(200); break;
-    case 5: put((struct app_event){ .type = APP_FOCUS, .x = (int)roll(4) > 0 }); break;
+    case 4: if (touch && roll(2)) keyboard(roll(2)); else if (focused) now += roll(200); break;      /* behind the others a program may let its clock stand still */
+    case 5: focused = roll(4) > 0; put((struct app_event){ .type = APP_FOCUS, .x = focused }); break;
     case 6: if (roll(2)) { snprintf(piped, sizeof piped, "%s%0*u\nsh> ", roll(2) ? "a line\n\ta tab and more than fits into one row of the window, so it goes on\n" : "", (int)roll(300) + 1, roll(1000)); piped_n = (int)strlen(piped); } break;
     default: tap((int)roll((uint32_t)w), (int)roll((uint32_t)h));
     }
@@ -114,6 +116,7 @@ static bool command(void) {
     else if (sscanf(line, "size %d %d", &x, &y) == 2) put((struct app_event){ .type = APP_RESIZE, .x = x, .y = y });
     else if (sscanf(line, "focus %d", &x) == 1) put((struct app_event){ .type = APP_FOCUS, .x = x });
     else if (sscanf(line, "wait %d", &x) == 1) now += x;
+    else if (sscanf(line, "later %d", &x) == 1) { wall += x; now += 100 * x; }
     else if (sscanf(line, "random %u %d", &c, &x) == 2) { dice = c * 2654435761u | 1; rounds = x; }
     else if (sscanf(line, "colour %d %d %x", &x, &y, &c) == 3) {
         if (x < 0 || y < 0 || x >= w || y >= h) bad("that pixel is outside");
@@ -156,7 +159,7 @@ static int64_t event(struct app_event *out, uint64_t ticks, int64_t handle) {
         if (over) { fprintf(stderr, "END of the script\n"); exit(96); }
         int64_t was = now;
         if (!command()) { over = true; put((struct app_event){ .type = APP_CLOSE }); }
-        if (!count && !piped_n && now - was >= (int64_t)(ticks > 1u << 30 ? 1u << 30 : ticks)) return 0;
+        if (!count && (handle < 0 || !piped_n) && now - was >= (int64_t)(ticks > 1u << 30 ? 1u << 30 : ticks)) return 0;
     }
 }
 static int64_t draw(const struct app_pixels *p) {
@@ -193,7 +196,7 @@ int64_t host_pipe_write(const char *from, size_t n) {
     return (int64_t)n;
 }
 int64_t host_ticks(void) { return now; }
-int64_t host_time(void) { return (getenv("TIME") ? atoll(getenv("TIME")) : 1798232700) + now / 100; }
+int64_t host_time(void) { return wall; }
 int64_t host_more(uint64_t nr, uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
     (void)d;
     void *p = (void *)(uintptr_t)a, *q = (void *)(uintptr_t)b;
