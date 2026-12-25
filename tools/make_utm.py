@@ -22,9 +22,12 @@ DISK_MB = 16
 # The same for every release, so UTM recognises the machine and the file can be built again byte for byte.
 MACHINE, KERNEL, DISK = (str(uuid.uuid5(uuid.NAMESPACE_URL, f"https://github.com/E-XIE-A/SE-OpenOs/utm/{part}")).upper()
                          for part in ("machine", "kernel", "disk"))
-# UTM would attach these to PCI, which this kernel does not read.
-DEVICES = ["-global", "virtio-mmio.force-legacy=false", "-device", f"virtio-blk-device,drive=drive{DISK}",
-           "-device", "virtio-keyboard-device", "-device", "virtio-tablet-device", "-device", "virtio-rng-device"]
+# The screen of an iPhone SE in points. UTM shows one point of ours as one point of the phone, so it fills the screen exactly.
+SCREEN = (375, 667)
+# UTM would attach these to PCI, which this kernel does not read. The mouse is for UTM's own default, in which the finger
+# moves a pointer as on a laptop; the tablet is for its "Touch mode". The one named last is in use at the start.
+DEVICES = ["-append", f"screen={SCREEN[0]}x{SCREEN[1]}", "-global", "virtio-mmio.force-legacy=false", "-device", f"virtio-blk-device,drive=drive{DISK}",
+           "-device", "virtio-keyboard-device", "-device", "virtio-mouse-device", "-device", "virtio-tablet-device", "-device", "virtio-rng-device"]
 
 
 def config(version: str) -> dict:
@@ -43,7 +46,7 @@ def config(version: str) -> dict:
         "Input": {"UsbBusSupport": "Disabled", "UsbSharing": False, "MaximumUsbShare": 3},
         "Sharing": {"DirectoryShareMode": "None", "DirectoryShareReadOnly": False, "ClipboardSharing": False},
         "Display": [{"Hardware": "ramfb", "DynamicResolution": False, "NativeResolution": False,
-                     "UpscalingFilter": "Linear", "DownscalingFilter": "Linear"}],
+                     "UpscalingFilter": "Nearest", "DownscalingFilter": "Linear"}],       # sharp letters
         "Drive": [{"Identifier": KERNEL, "ImageName": "kernel.elf", "ImageType": "LinuxKernel", "Interface": "None",
                    "InterfaceVersion": 1, "ReadOnly": True},
                   {"Identifier": DISK, "ImageName": "disk.img", "ImageType": "Disk", "Interface": "None",

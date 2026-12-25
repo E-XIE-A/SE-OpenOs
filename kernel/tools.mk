@@ -4,7 +4,7 @@ TOOLS = ls cp mv rm mkdir head tail grep sort uniq find hexdump date uptime calc
 ADDONS = lantern lamps
 ADDON_FILES = $(foreach a,$(ADDONS),addons/$(a)/$(a))
 TOOL_CFLAGS = $(CFLAGS:-O2=-Os)
-TOOL_LIB = $(wildcard user/lib/*.h) user/openos.h syscall.h perm_abi.h
+TOOL_LIB = $(wildcard user/lib/*.h) user/openos.h syscall.h perm_abi.h block.h
 TOOL_LINK = $(LD_LLD) -T user/lib/tool.ld -nostdlib -s -z max-page-size=64
 
 all: tools

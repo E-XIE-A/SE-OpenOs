@@ -1,4 +1,5 @@
 /* PL011 serial port, formatted printing, small helpers and PSCI power control. */
+#include "block.h"
 #include "kernel.h"
 
 #define UART(off) mmio32(UART_BASE + (off))
@@ -92,20 +93,8 @@ void console_write(const char *buf, size_t n) {
     irq_restore(flags);
 }
 
-void *memset(void *dst, int value, size_t n) {
-    uint8_t *d = dst;
-    uint64_t word = 0x0101010101010101UL * (uint8_t)value;
-    for (; n && ((uintptr_t)d & 7); n--) *d++ = (uint8_t)value;
-    for (; n >= 8; n -= 8, d += 8) *(uint64_t *)(void *)d = word;
-    while (n--) *d++ = (uint8_t)value;
-    return dst;
-}
-void *memcpy(void *dst, const void *src, size_t n) {
-    uint8_t *d = dst;
-    const uint8_t *s = src;
-    while (n--) *d++ = *s++;
-    return dst;
-}
+void *memset(void *dst, int value, size_t n) { block_fill(dst, (uint8_t)value, n); return dst; }
+void *memcpy(void *dst, const void *src, size_t n) { block_copy(dst, src, n); return dst; }
 bool streq(const char *a, const char *b) {
     while (*a && *a == *b) { a++; b++; }
     return *a == *b;

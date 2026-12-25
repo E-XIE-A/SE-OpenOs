@@ -31,4 +31,17 @@
 #define LIST_Y    (MEM_Y + MEM_H + GAP)
 #define LIST_H    (MAIN_H - MEM_H - GAP)
 #define LIST_ROW  20
+
+/* A phone (a screen that is higher than wide): a status bar, one window, the keyboard when it is wanted, and
+ * a bar with four buttons. */
+#define PHONE_STATUS 32
+#define PHONE_BAR    52
+#define PHONE_ROW    46                     /* one row of the keyboard */
+#define PHONE_KEYS   (5 * PHONE_ROW + 4)
+#define C_KEY        0x20262bu              /* keys with a character, other keys, and a key under the finger */
+#define C_KEY_DARK   0x13171au
+#define C_KEY_DOWN   0x4a545cu
+#define PHONE_TOAST  90                     /* a message: up to three lines */
+#define C_EDGE_DIM   0x3b434au              /* a button that does nothing now */
+#define PHONE_CORNER 56                     /* nothing to tap or read at the top right: the app around the emulator may have a button there */
 #endif

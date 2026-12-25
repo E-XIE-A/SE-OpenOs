@@ -55,6 +55,7 @@ The number goes in `x8` and the arguments in `x0` to `x3`; then `svc #0`. The re
 | 46 | net_control(handle, NET_SET_ or NET_FINISH, value) | `sys_net_control(int64_t h, uint64_t what, uint64_t value)` |
 | 47 | net_status(struct net_status *) | `sys_net_status(struct net_status *s)` |
 | 48 | net_list(index, struct net_entry *): E_NOENT = empty slot, E_INVAL = past the last | `sys_net_list(uint64_t index, struct net_entry *e)` |
+| 49 | app_wants(window, APP_WANTS_ bits): what this window takes from now on. Only a phone looks at it | `sys_app_wants(int64_t win, unsigned what)` |
 
 ## Errors
 
@@ -133,6 +134,8 @@ The number goes in `x8` and the arguments in `x0` to `x3`; then `svc #0`. The re
 | `APP_NOTE_MAX` | `96` |  |
 | `APP_RESIZABLE` | `1u` | window flags |
 | `APP_CENTRED` | `2u` |  |
+| `APP_WANTS_TEXT` | `1u` | text now: the phone shows its keyboard |
+| `APP_WANTS_DRAGS` | `2u` | every step of the finger, as a pointer with a button held, instead of scrolling |
 | `APP_ACCENTS` | `5` |  |
 | `APP_SPEEDS` | `5` | pointer speed 1 to 5 |
 
@@ -170,5 +173,9 @@ struct app_window { int32_t w, h; uint32_t flags, reserved; char title[APP_TITLE
 struct app_pixels { uint64_t pixels; int32_t stride, x, y, w, h, reserved; };
 struct app_event { uint32_t type, window; int32_t x, y; uint32_t key, mods, buttons, reserved; };
 struct app_note { uint64_t number, ticks; char from[NAME_MAX], text[APP_NOTE_MAX]; };
-struct app_look { uint32_t accent, clock, speed, colour; };     /* colour of that accent: only read */
+struct app_look {
+    uint32_t accent, clock, speed;
+    uint32_t colour;                        /* of that accent: only read */
+    uint32_t touch;                         /* 1: a phone. One window fills the screen, and a finger needs big rows and buttons: only read */
+};
 ```

@@ -1,5 +1,5 @@
 /* Exception reporting. Unexpected faults are described in full, then the kernel stops. */
-#include "kernel.h"
+#include "screen.h"
 
 extern char exception_vectors[];
 extern uint64_t raw_store(uint64_t), raw_load(uint64_t), raw_exec(uint64_t);
@@ -90,15 +90,17 @@ void fault_handler(struct trapframe *f) {
     reporting = true;
 
     kprintf("\n=== KERNEL FAULT ===\n");
+    panic_from = console_term()->line - 1;
     kprintf("Cause:   ");
     describe_fault(f);
     kprintf("Vector:  %lu (%s)\n", f->kind, sources[f->kind & 3]);
     const char *owner = is_access(ec) ? sched_guard_owner(f->far) : NULL;
     if (owner) kprintf("Reason:  STACK OVERFLOW in thread '%s'\n", owner);
     kprintf("Thread:  %s\n", sched_current_name());
-    kprintf("ELR 0x%016lx  SP  0x%016lx  SPSR 0x%lx  ESR 0x%lx\n", f->elr, f->sp, f->spsr, f->esr);
+    const int in_line = console_term()->cols >= 72 ? 3 : console_term()->cols >= 46 ? 2 : 1;     /* registers, so that none is cut in two */
+    kprintf("ELR 0x%016lx%sSP  0x%016lx%sSPSR 0x%lx  ESR 0x%lx\n", f->elr, in_line > 1 ? "  " : "\n", f->sp, in_line > 2 ? "  " : "\n", f->spsr, f->esr);
     for (int i = 0; i < 31; i++)
-        kprintf("x%02d 0x%016lx%s", i, f->x[i], i % 3 == 2 || i == 30 ? "\n" : "  ");
+        kprintf("x%02d 0x%016lx%s", i, f->x[i], i % in_line == in_line - 1 || i == 30 ? "\n" : "  ");
     backtrace(f);
     panic("unrecoverable fault");
 }

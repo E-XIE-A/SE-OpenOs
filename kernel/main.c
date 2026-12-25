@@ -1,6 +1,7 @@
 /* SE OpenOS generic AArch64 QEMU-virt kernel. NOT an iPhone kernel: never flash it. */
 #include "kernel.h"
 #include "file.h"
+#include "screen.h"
 #include "perm.h"
 #include "net.h"
 
@@ -12,9 +13,11 @@ static void overflow_thread(void *arg) { (void)arg; crash_overflow(); }
 __attribute__((no_stack_protector)) void kernel_main(void) {
     uart_init();
     trap_init();
+    bool known = fdt_read(P2V(RAM_BASE), &info);
+    const char *args = screen_option(known ? info.bootargs : "");       /* first of all, because the console has lines as long as the screen is wide */
     kprintf("\nSE OpenOS generic AArch64 kernel\nBuild: alpha-" OPENOS_VERSION "\n");
     kprintf("This is a generic QEMU kernel, not iPhone firmware.\n");
-    if (!fdt_read(P2V(RAM_BASE), &info)) panic("no valid device tree at 0x%lx", RAM_BASE);
+    if (!known) panic("no valid device tree at 0x%lx", RAM_BASE);
     if (info.ram_base != RAM_BASE) panic("unexpected RAM base 0x%lx", info.ram_base);
 
     pmm_init(info.ram_base, info.ram_size, V2P((uintptr_t)__kernel_end));
@@ -38,9 +41,9 @@ __attribute__((no_stack_protector)) void kernel_main(void) {
     storage_init();
     perm_audit_init();
     net_init();
-    screen_init();
+    const char *mode = args;
+    screen_init(!mode[0]);
 
-    const char *mode = info.bootargs;
     if (streq(mode, "test=all")) {
         int failures = selftest_run();
         perm_audit_flush();

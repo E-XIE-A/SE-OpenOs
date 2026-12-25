@@ -32,6 +32,7 @@ static bool may_send(uint64_t pid) {        /* interrupts masked */
 }
 static struct rect toast_area(void) {
     struct rect top = app_toast_rect(APP_TOASTS - 1), low = app_toast_rect(0);
+    if (SCREEN_UPRIGHT) return (struct rect){ low.x, low.y, low.w, PHONE_TOAST };       /* one that has gone may have been higher */
     return (struct rect){ low.x, top.y, low.w, low.y + low.h - top.y };
 }
 int app_note(const struct process *from, const char *text) {
@@ -92,7 +93,7 @@ int64_t app_notes_read(struct process *p, uint64_t from, uint64_t out) {
 static const uint32_t accents[APP_ACCENTS] = { C_ACCENT, 0x9db07au, 0x7fa6c2u, 0xb796b8u, 0xc9b36eu };
 static const char *const accent_names[APP_ACCENTS] = { "copper", "moss", "steel", "heather", "straw" };
 static const char *const clock_names[APP_CLOCKS] = { "uptime", "24", "12" };
-struct app_look app_look = { 0, APP_CLOCK_UPTIME, 3, C_ACCENT };
+struct app_look app_look = { 0, APP_CLOCK_UPTIME, 3, C_ACCENT, 0 };
 
 static bool word_is(const char *s, size_t n, const char *word) {
     size_t i = 0;
@@ -123,13 +124,15 @@ bool app_look_parse(const char *text, size_t n, struct app_look *out) {
 }
 int app_look_set(const struct app_look *to) {
     if (to->accent >= APP_ACCENTS || to->clock >= APP_CLOCKS || to->speed < 1 || to->speed > APP_SPEEDS) return E_INVAL;
-    app_look = (struct app_look){ to->accent, to->clock, to->speed, accents[to->accent] };
+    app_look = (struct app_look){ to->accent, to->clock, to->speed, accents[to->accent], SCREEN_UPRIGHT };
     app_look_new = true;
     return 0;
 }
 bool app_look_new;
 void app_look_load(void) {
     char text[512];
+    app_look.touch = SCREEN_UPRIGHT;
+    if (SCREEN_UPRIGHT) app_look.clock = APP_CLOCK_24;      /* a phone shows the time, unless the settings say otherwise */
     void *f;
     if (file_open("/etc/settings", OPEN_READ, &f)) return;
     int64_t n = file_ops.read(f, text, sizeof text);

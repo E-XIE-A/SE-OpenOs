@@ -1,9 +1,10 @@
 /* The windows: who owns them, which is in front, and where keys and the pointer go.
  * A program never sees kernel memory or another window: it hands over copies of its pixels, and
  * a window number means nothing in a process that does not own the window. */
+#include "block.h"
 #include "app.h"
 #include "perm.h"
-#include "theme.h"
+#include "phone.h"
 
 struct window app_windows[APP_WINDOWS];
 int app_order[APP_WINDOWS], app_open_count;
@@ -68,6 +69,7 @@ static bool take(const struct process *p, struct app_event *out) {     /* interr
         for (uint32_t type = APP_CLOSE; type <= APP_LOOK; type++) {
             if (!(w->waiting >> type & 1)) continue;
             w->waiting &= ~(1u << type);
+            if (type == APP_CLOSE) { w->closing = true; w->refused = false; }
             *out = (struct app_event){ .type = type, .window = (uint32_t)i };
             if (type == APP_RESIZE) { out->x = w->want_w; out->y = w->want_h; }
             if (type == APP_FOCUS) out->x = app_focused() == i;
@@ -86,6 +88,7 @@ int app_focused(void) {
 static void focus_moved(int before) {
     int now = app_focused();
     if (now == before) return;
+    if (SCREEN_UPRIGHT) phone_touch_forget();           /* the finger and half a key belong to the window that was there */
     if (before >= 0 && app_windows[before].used) { app_damage_window(&app_windows[before]); post_flag(&app_windows[before], APP_FOCUS); }
     if (now >= 0) { app_damage_window(&app_windows[now]); post_flag(&app_windows[now], APP_FOCUS); }
     app_tabs_changed = true;
@@ -100,15 +103,16 @@ static void move_in_order(int id, int to) {
     for (; at > to; at--) app_order[at] = app_order[at - 1];
     app_order[to] = id;
 }
-static void raise(int id) {
+void app_raise(int id) {
     int before = app_focused();
     app_windows[id].hidden = false;
     move_in_order(id, app_open_count - 1);
     app_damage_window(&app_windows[id]);
     focus_moved(before);
+    if (SCREEN_UPRIGHT) phone_list_show(false);
     app_tabs_changed = true;
 }
-static void hide(int id) {                  /* hidden windows are at the back, so the next one gets the keys */
+void app_hide(int id) {                      /* hidden windows are at the back, so the next one gets the keys */
     int before = app_focused();
     app_damage_window(&app_windows[id]);
     app_windows[id].hidden = true;
@@ -117,8 +121,8 @@ static void hide(int id) {                  /* hidden windows are at the back, s
     app_tabs_changed = true;
 }
 static void next_window(bool backwards) {
-    if (app_open_count < 2) { if (app_open_count) raise(app_order[0]); return; }
-    if (!backwards) { raise(app_order[0]); return; }
+    if (app_open_count < 2) { if (app_open_count) app_raise(app_order[0]); return; }
+    if (!backwards) { app_raise(app_order[0]); return; }
     int before = app_focused();
     if (before >= 0) { move_in_order(before, 0); app_damage_window(&app_windows[before]); }
     int now = app_order[app_open_count - 1];
@@ -138,7 +142,12 @@ static bool room_for(const struct process *p, size_t pages, size_t instead) {
     return (instead || count < APP_PER_PROCESS) && mine - instead + pages <= APP_PROCESS_PAGES &&
            app_pages - instead + pages <= APP_PAGE_LIMIT && pmm_free_count() > pages + pmm_total() / 16;
 }
-static bool size_ok(int64_t w, int64_t h) { return w >= APP_MIN_W && h >= APP_MIN_H && w <= APP_MAX_W && h <= APP_MAX_H; }
+static int larger(int a, int b) { return a > b ? a : b; }
+static bool size_ok(int64_t w, int64_t h) {
+    int most_w = APP_MAX_W, most_h = APP_MAX_H;
+    if (SCREEN_UPRIGHT) { most_w = larger(most_w, SCREEN_W); most_h = larger(most_h, phone_space(false)); }     /* what APP_RESIZE offers is always good */
+    return w >= APP_MIN_W && h >= APP_MIN_H && w <= most_w && h <= most_h;
+}
 static int new_picture(struct window *w, const struct process *p, int width, int height) {
     size_t pages = ((size_t)width * (size_t)height * 4 + PAGE_MASK) / PAGE_SIZE;
     if (!room_for(p, pages, w->pages)) return E_LIMIT;
@@ -164,7 +173,11 @@ static void set_title(char *to, const char *from) {
     for (; n < APP_TITLE_MAX - 1 && from[n]; n++) to[n] = from[n] >= 32 && from[n] < 127 ? from[n] : '?';
     to[n] = '\0';
 }
+struct rect app_inside(const struct window *w) {
+    return SCREEN_UPRIGHT ? (struct rect){ 0, PHONE_STATUS, w->w, w->h } : (struct rect){ w->x + 1, w->y + TITLE_H + 1, w->w, w->h };
+}
 static void place(struct window *w, int slot) {
+    if (SCREEN_UPRIGHT) { w->x = 0; w->y = PHONE_STATUS; return; }
     if (w->flags & APP_CENTRED) {
         w->x = (SCREEN_W - APP_FRAME_W(w)) / 2;
         w->y = BAR_H + (SCREEN_H - BAR_H - APP_FRAME_H(w)) * 2 / 5;
@@ -175,6 +188,32 @@ static void place(struct window *w, int slot) {
     w->y = clamp(92 + step * TITLE_H, BAR_H + 1, SCREEN_H - GAP - APP_FRAME_H(w));
     if (w->x < 0) w->x = 0;
     if (w->y < BAR_H + 1) w->y = BAR_H + 1;
+}
+static void tell_size(struct window *w) {   /* the size it has, on a phone */
+    uint64_t flags = irq_save();
+    w->want_w = w->w;
+    w->want_h = w->h;
+    irq_restore(flags);
+    post_flag(w, APP_RESIZE);
+}
+void app_show_keyboard(int id, bool on) {
+    struct window *w = &app_windows[id];
+    if (!SCREEN_UPRIGHT || w->keyboard == on) return;
+    w->keyboard = on;
+    w->h = w->s.h = phone_space(on);        /* the pixels stay: what was there is right until the program has drawn again */
+    gfx_clip(&w->s, (struct rect){ 0, 0, w->w, w->h });
+    app_damage_window(w);
+    if (app_focused() == id) app_damage((struct rect){ 0, PHONE_STATUS + phone_space(true), SCREEN_W, PHONE_KEYS });
+    app_tabs_changed = true;                /* the button for it looks different */
+    if (id) tell_size(w); else term_set_rows(console_term(), phone_rows(w->h));
+}
+static void take_wants(int id, unsigned wants) {
+    struct window *w = &app_windows[id];
+    bool had = w->wants & APP_WANTS_TEXT, text = wants & APP_WANTS_TEXT;
+    w->wants = wants;
+    if (!had) w->put_away = false;          /* a new question, so the keyboard comes even if it was put away before */
+    if (text && !w->put_away) app_show_keyboard(id, true);
+    if (had && !text) app_show_keyboard(id, false);
 }
 static int64_t open_window(struct process *p, uint64_t in) {
     struct app_window want;
@@ -189,7 +228,8 @@ static int64_t open_window(struct process *p, uint64_t in) {
     if (id) {
         struct window *w = &app_windows[id];
         *w = (struct window){ .owner = p, .flags = want.flags };
-        rc = new_picture(w, p, want.w, want.h);
+        /* On a phone every window has the size of the space, and its picture always has room for all of it. */
+        rc = SCREEN_UPRIGHT ? new_picture(w, p, SCREEN_W, phone_space(false)) : new_picture(w, p, want.w, want.h);
         if (!rc) {
             set_title(w->title, want.title);
             place(w, id);
@@ -201,7 +241,9 @@ static int64_t open_window(struct process *p, uint64_t in) {
             irq_restore(flags);
             app_order[app_open_count++] = id;
             if (!front) move_in_order(id, place_of(before));       /* right behind it */
+            else if (SCREEN_UPRIGHT) phone_list_show(false);
             post_flag(w, APP_FOCUS);
+            if (SCREEN_UPRIGHT) tell_size(w);
             app_damage_window(w);
             focus_moved(before);
             app_tabs_changed = true;
@@ -244,6 +286,7 @@ void app_process_exit(struct process *p, int status) {
 void app_console_window(uint32_t *px) {
     struct window *w = &app_windows[0];
     *w = (struct window){ .used = true, .x = MAIN_X, .y = MAIN_Y, .w = MAIN_W - 2, .h = MAIN_H - TITLE_H - 2 };
+    if (SCREEN_UPRIGHT) *w = (struct window){ .used = true, .y = PHONE_STATUS, .w = SCREEN_W, .h = phone_space(false) };
     gfx_surface(&w->s, px, w->w, w->h, w->w, &w->changes);
     gfx_fill(&w->s, w->s.clip, C_PANEL);
     set_title(w->title, "console");
@@ -257,22 +300,37 @@ void app_look_changed(void) {
 }
 
 /* ---- pictures ---- */
-/* Copies n pixels from the process to one row of its window. False if they are not its memory.
- * from..to becomes the span that is really different, so that redrawing the same thing is cheap. */
+/* How many points from the left are the same in both. The highest byte of a point means nothing. */
+#define COLOURS 0x00ffffff00ffffffUL
+static int same_points(const uint32_t *a, const uint32_t *b, int n) {
+    int i = 0;
+    if (!(((uintptr_t)a ^ (uintptr_t)b) & 7)) {
+        if (n && (uintptr_t)a & 4 && !((a[0] ^ b[0]) & 0xffffff)) i = 1;
+        for (; !((uintptr_t)(a + i) & 7) && i + 8 <= n; i += 8) {
+            const block_eight *x = (const block_eight *)(const void *)(a + i), *y = (const block_eight *)(const void *)(b + i);
+            if (((x[0] ^ y[0]) | (x[1] ^ y[1]) | (x[2] ^ y[2]) | (x[3] ^ y[3])) & COLOURS) break;
+        }
+    }
+    while (i < n && !((a[i] ^ b[i]) & 0xffffff)) i++;
+    return i;
+}
+/* Takes over n points of a row, place at..at+n. first..last grows to the span that is really different,
+ * so that redrawing the same thing is cheap. */
+void app_take_points(uint32_t *to, const uint32_t *from, int at, int n, int *first, int *last) {
+    for (int i = 0, end; (i += same_points(to + i, from + i, n - i)) < n; i = end) {
+        if (at + i < *first) *first = at + i;
+        for (end = i; end < n && (to[end] ^ from[end]) & 0xffffff; end++) to[end] = from[end] & 0xffffff;
+        if (at + end - 1 > *last) *last = at + end - 1;
+    }
+}
+/* Copies n pixels from the process to one row of its window. False if they are not its memory. */
 static bool copy_row(uint64_t root, uint32_t *to, uint64_t user, int n, int *first, int *last) {
     for (int done = 0; done < n;) {
         uint64_t pa;
         if (!uvm_lookup(root, user, false, &pa)) return false;
         int part = (int)((PAGE_SIZE - (user & PAGE_MASK)) / 4);
         if (part > n - done) part = n - done;
-        const uint32_t *from = (const uint32_t *)P2V(pa);
-        for (int i = 0; i < part; i++) {
-            uint32_t v = from[i] & 0xffffff;
-            if (to[done + i] == v) continue;
-            to[done + i] = v;
-            if (done + i < *first) *first = done + i;
-            if (done + i > *last) *last = done + i;
-        }
+        app_take_points(to + done, (const uint32_t *)P2V(pa), done, part, first, last);
         done += part;
         user += (uint64_t)part * 4;
     }
@@ -303,13 +361,15 @@ static int64_t draw(struct process *p, struct window *w, uint64_t in) {
     return rc;
 }
 static void move_to(struct window *w, int x, int y) {   /* enough of the title always stays on the screen to get it back */
+    if (SCREEN_UPRIGHT) return;             /* there is only one place */
     app_damage_window(w);
     w->x = clamp(x, 96 - APP_FRAME_W(w), SCREEN_W - 96);
     w->y = clamp(y, BAR_H + 1, SCREEN_H - TITLE_H);
     app_damage_window(w);
 }
 static int64_t resize(struct process *p, struct window *w, uint64_t width, uint64_t height) {
-    if (width > APP_MAX_W || height > APP_MAX_H || !size_ok((int64_t)width, (int64_t)height)) return E_INVAL;
+    if (width > INT32_MAX || height > INT32_MAX || !size_ok((int64_t)width, (int64_t)height)) return E_INVAL;
+    if (SCREEN_UPRIGHT) return 0;           /* it has the size of the space already, and keeps it */
     app_lock();
     app_damage_window(w);
     int rc = new_picture(w, p, (int)width, (int)height);
@@ -339,6 +399,8 @@ static int64_t event(struct process *p, uint64_t out, uint64_t limit, uint64_t h
     uint64_t start = ticks(), end = limit > UINT64_MAX - start ? UINT64_MAX : start + limit;
     uint64_t flags = irq_save();
     bool got = false;
+    for (int i = 1; i < APP_WINDOWS; i++)   /* it is here again with a window that it was asked to close */
+        if (app_windows[i].used && app_windows[i].owner == p && app_windows[i].closing) { app_windows[i].closing = false; app_windows[i].refused = true; }
     while (!process_killed()) {
         if ((got = take(p, &e))) break;
         if (pipe && pipe_ready(pipe, &ready) && (got = ready)) break;
@@ -377,6 +439,12 @@ int64_t app_syscall(struct process *p, uint64_t nr, uint64_t a0, uint64_t a1, ui
     if (!w) return E_BADH;
     switch (nr) {
     case SYS_APP_DRAW:  return draw(p, w, a1);
+    case SYS_APP_WANTS:
+        if (a1 & ~(uint64_t)(APP_WANTS_TEXT | APP_WANTS_DRAGS)) return E_INVAL;
+        app_lock();
+        take_wants((int)a0, (unsigned)a1);
+        app_unlock();
+        return 0;
     case SYS_APP_SIZE:  return resize(p, w, a1, a2);
     case SYS_APP_TITLE:
         if ((rc = copy_user_string(text, a1, APP_TITLE_MAX))) return rc;
@@ -395,19 +463,21 @@ int64_t app_syscall(struct process *p, uint64_t nr, uint64_t a0, uint64_t a1, ui
 }
 
 /* ---- what the user can do with a window ---- */
-static void ask_to_close(int id) {
+void app_ask_to_close(int id) {
     struct window *w = &app_windows[id];
-    if (!w->owner) { hide(id); return; }
+    if (SCREEN_UPRIGHT && id == app_home()) return;     /* there is nothing behind it */
+    if (!w->owner) { app_hide(id); return; }
     if ((w->waiting >> APP_CLOSE & 1) && ticks() - w->asked > NOT_ANSWERING) {
         app_note_about("", app_process_name(w->owner), " did not answer and was stopped.");
         proc_kill(app_process_pid(w->owner), 0);
         return;
     }
     if (!(w->waiting >> APP_CLOSE & 1)) w->asked = ticks();
+    w->closing = w->refused = false;
     post_flag(w, APP_CLOSE);
 }
 static void ask_for_size(struct window *w, int width, int height) {
-    if (!w->owner || !(w->flags & APP_RESIZABLE)) return;
+    if (!w->owner || !(w->flags & APP_RESIZABLE) || SCREEN_UPRIGHT) return;
     width = clamp(width, APP_MIN_W * 2, APP_MAX_W);
     height = clamp(height, APP_MIN_H * 2, APP_MAX_H);
     if (!(w->waiting >> APP_RESIZE & 1) && width == w->w && height == w->h) return;
@@ -421,13 +491,20 @@ static void ask_for_size(struct window *w, int width, int height) {
 /* ---- keys ---- */
 static const char *wanted;
 const char *app_take_wanted(void) { const char *was = wanted; wanted = NULL; return was; }
+static int window_of(const char *name) {    /* of the built-in program with this name */
+    for (int i = 1; i < APP_WINDOWS; i++) if (app_windows[i].used && app_process_is(app_windows[i].owner, name)) return i;
+    return -1;
+}
 static void toggle(const char *name) {      /* a second press closes it again */
-    for (int i = 1; i < APP_WINDOWS; i++)
-        if (app_windows[i].used && app_process_is(app_windows[i].owner, name)) {
-            if (app_focused() == i) ask_to_close(i); else raise(i);
-            return;
-        }
-    wanted = name;
+    int id = window_of(name);
+    if (id < 0) wanted = name;
+    else if (app_focused() == id) app_ask_to_close(id);
+    else app_raise(id);
+}
+int app_home(void) { return window_of("launcher"); }
+void app_go_home(void) {
+    int id = app_home();
+    if (id < 0) wanted = "launcher"; else app_raise(id);
 }
 enum { K_BACKSPACE = 14, K_TAB = 15, K_W = 17, K_ENTER = 28, K_ENTER_2 = 96, K_CTRL = 29, K_CTRL_R = 97, K_SHIFT = 42, K_SHIFT_R = 54, K_N = 49, K_M = 50, K_ALT = 56, K_SPACE = 57, K_F1 = 59, K_ALT_R = 100, K_HOME = 102, K_UP = 103,
        K_PAGE_UP = 104, K_LEFT = 105, K_RIGHT = 106, K_END = 107, K_DOWN = 108, K_PAGE_DOWN = 109, K_DELETE = 111 };
@@ -446,7 +523,7 @@ static bool shortcut(unsigned code, bool shift) {
     }
     if (code >= 2 && code <= 10) {          /* Alt+1 to Alt+9: the numbers in the status bar */
         int id = (int)code - 2;
-        if (app_windows[id].used) raise(id);
+        if (app_windows[id].used) app_raise(id);
         return true;
     }
     if (!w) return true;
@@ -458,8 +535,9 @@ static bool shortcut(unsigned code, bool shift) {
             ask_for_size(w, (pending ? w->want_w : w->w) + dx * 32, (pending ? w->want_h : w->h) + dy * 32);
         }
     }
-    if (code == K_M) hide(top);
-    if (code == K_W && !shift) ask_to_close(top);
+    if (code == K_M && SCREEN_UPRIGHT) app_go_home();
+    else if (code == K_M) app_hide(top);
+    if (code == K_W && !shift) app_ask_to_close(top);
     if (code == K_W && shift && w->owner) proc_kill(app_process_pid(w->owner), 0);     /* a program cannot refuse this */
     return true;
 }
@@ -501,21 +579,32 @@ static int window_at(int x, int y) {
     }
     return -1;
 }
-static void tell(int id, int x, int y, unsigned buttons) {
+void app_tell(int id, int x, int y, unsigned buttons) {
     struct window *w = &app_windows[id];
-    post(w, (struct app_event){ .type = APP_POINTER, .x = x - w->x - 1, .y = y - w->y - TITLE_H - 1, .buttons = buttons });
+    struct rect r = app_inside(w);
+    post(w, (struct app_event){ .type = APP_POINTER, .x = x - r.x, .y = y - r.y, .buttons = buttons });
+}
+void app_tell_gone(int id) { post(&app_windows[id], (struct app_event){ .type = APP_POINTER, .x = -1, .y = -1 }); }
+void app_wheel(int id, int steps, int points) {         /* from a finger: a slow program gets one long way instead of many short ones */
+    struct window *w = &app_windows[id];
+    uint64_t flags = irq_save();
+    struct app_event *last = w->count ? &w->queue[(w->first + w->count - 1) % (sizeof w->queue / sizeof *w->queue)] : NULL;
+    bool joined = last && last->type == APP_WHEEL;
+    if (joined) { last->x += points; last->y += steps; }
+    irq_restore(flags);
+    if (!joined) post(w, (struct app_event){ .type = APP_WHEEL, .x = points, .y = steps });
 }
 static void press(int x, int y, unsigned buttons) {
     for (int i = 0; i < APP_TOASTS; i++) if (app_toasts[i].until && in(app_toast_rect(i), x, y)) { app_toast_drop(i); return; }
     if (y <= BAR_H) {
         int id = app_tab_at(x);
         if (id == APP_TAB_NAME) toggle("launcher");
-        else if (id >= 0) { if (id == app_focused()) hide(id); else raise(id); }
+        else if (id >= 0) { if (id == app_focused()) app_hide(id); else app_raise(id); }
         return;
     }
     int id = window_at(x, y);
     if (id < 0) return;
-    if (id != app_focused()) raise(id);
+    if (id != app_focused()) app_raise(id);
     struct window *w = &app_windows[id];
     int right = x - w->x - APP_FRAME_W(w), below = y - w->y - APP_FRAME_H(w);
     if (y - w->y <= TITLE_H) {
@@ -527,11 +616,12 @@ static void press(int x, int y, unsigned buttons) {
         resizing = id;
         grab_x = w->w - x;
         grab_y = w->h - y;
-    } else { holding = id; tell(id, x, y, buttons); }
+    } else { holding = id; app_tell(id, x, y, buttons); }
 }
 void app_pointer_event(int x, int y, unsigned buttons, int wheel) {
     static unsigned was;
     static int armed;                       /* the title button that was pressed: window * 4 + tool */
+    if (SCREEN_UPRIGHT) { phone_pointer(x, y, buttons & 1, wheel); return; }
     bool down = buttons & 1, before = was & 1;
     int over = window_at(x, y), tool = y > BAR_H && over >= 0 ? app_tool_at(&app_windows[over], x, y) : 0;
     int hot = tool ? over * 4 + tool : 0;
@@ -550,18 +640,18 @@ void app_pointer_event(int x, int y, unsigned buttons, int wheel) {
         ask_for_size(&app_windows[resizing], x + grab_x, y + grab_y);
         if (!down) resizing = -1;
     } else if (holding >= 0) {              /* it hears everything until all buttons are up */
-        tell(holding, x, y, buttons);
+        app_tell(holding, x, y, buttons);
         if (!buttons) holding = -1;
     } else if (buttons & ~was) {
         armed = down ? hot : 0;
         press(x, y, buttons);
     } else if (before && !down) {
-        if (armed && armed == hot) { if (tool == 1) hide(over); else ask_to_close(over); }
+        if (armed && armed == hot) { if (tool == 1) app_hide(over); else app_ask_to_close(over); }
         armed = 0;
     } else {
         int now = over == app_focused() && over > 0 && !tool && y - app_windows[over].y > TITLE_H ? over : -1;
-        if (inside >= 0 && inside != now) post(&app_windows[inside], (struct app_event){ .type = APP_POINTER, .x = -1, .y = -1 });
-        if (now >= 0) tell(now, x, y, buttons);
+        if (inside >= 0 && inside != now) app_tell_gone(inside);
+        if (now >= 0) app_tell(now, x, y, buttons);
         inside = now;
     }
     if (wheel && over == 0) term_scroll(console_term(), wheel * 3);

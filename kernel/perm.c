@@ -152,7 +152,7 @@ static const uint32_t needs[] = {
     [SYS_REMOVE] = LISTED | PERM_FILES_WRITE, [SYS_MKDIR] = LISTED | PERM_FILES_WRITE, [SYS_RENAME] = LISTED | PERM_FILES_WRITE,
     [SYS_APP_OPEN] = LISTED | PERM_SCREEN, [SYS_APP_DRAW] = LISTED | PERM_SCREEN, [SYS_APP_SIZE] = LISTED | PERM_SCREEN,
     [SYS_APP_TITLE] = LISTED | PERM_SCREEN, [SYS_APP_CLOSE] = LISTED | PERM_SCREEN, [SYS_APP_EVENT] = LISTED | PERM_SCREEN,
-    [SYS_APP_NOTIFY] = LISTED | PERM_SCREEN, [SYS_APP_LOOK] = LISTED | PERM_SCREEN,
+    [SYS_APP_NOTIFY] = LISTED | PERM_SCREEN, [SYS_APP_LOOK] = LISTED | PERM_SCREEN, [SYS_APP_WANTS] = LISTED | PERM_SCREEN,
     [SYS_APP_NOTES] = LISTED | PERM_SCREEN | PERM_INSPECT,  /* messages of all programs */
     [SYS_APP_STOP] = FREE,                  /* below its own children; anything else asks for PERM_SYSTEM (app_window.c) */
     /* Handles are not asked about again: whoever gets a connection from its parent may read and write it. */
