@@ -395,6 +395,7 @@ M+=[
 ("review50: programs learn only from saved settings that this is a phone",'app_note.c','    app_look.touch = SCREEN_UPRIGHT;        /* also if nothing was ever saved */\n','','screen-upright'),
 ("review50: a screen may be wider than a line of its picture",'desktop.c','size[0] <= SCREEN_MAX_W &&','','selftest-512M'),
 ("review50: a size with something behind it is taken",'desktop.c',"size[1] <= SCREEN_MAX_H && (!*s || *s == ' ')",'size[1] <= SCREEN_MAX_H','selftest-512M'),
+("review50: the programs of the laboratory start for anybody",'proc.c','return !proc_laboratory && name[0]','return 0 && name[0]','laboratory-is-closed'),
 ]
 if len(sys.argv)>1: M=[m for m in M if any(w in m[0]+' '+m[1] for w in sys.argv[1:])]     # optional: only names or files containing these
 if not M: raise SystemExit('no planted bug has a name or file like that')
