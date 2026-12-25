@@ -33,6 +33,7 @@ const char *emu_start(const struct emu_config *config);
 enum emu_state { EMU_BUSY, EMU_IDLE, EMU_OFF, EMU_RESET };
 /* Runs until host_ns() reaches until, or there is nothing to do. */
 enum emu_state emu_run(uint64_t until);
+void emu_stop(void);                        /* emu_run returns soon, for the host to do something */
 uint64_t emu_wake(void);                    /* after EMU_IDLE: host_ns() of the next timer event; ~0: only input wakes it */
 uint64_t emu_instructions(void);            /* executed so far */
 
@@ -47,12 +48,14 @@ struct emu_picture { const uint8_t *pixels; uint32_t width, height, stride; };  
 bool emu_picture(struct emu_picture *out);  /* false while the guest has none */
 /* Rows that may have changed since the last call; false when none did. */
 bool emu_picture_changes(uint32_t *first, uint32_t *end);
+void emu_picture_again(void);               /* report all rows next time */
 
 /* The disk. After host_disk_flush the host stores all blocks that are marked, clears the marks, and
  * calls emu_disk_flushed. Only then does the guest learn that its data is safe. */
 #define EMU_BLOCK 4096u
 bool emu_disk_dirty(uint64_t block);
 void emu_disk_clean(uint64_t block);
+void emu_disk_changed(uint64_t block);
 void emu_disk_flushed(bool ok);
 
 /* What the host provides. */

@@ -105,6 +105,7 @@ static void copy(struct request *r, bool out, uint64_t skip, uint8_t *buffer, ui
 
 /* ---- disk ---- */
 bool emu_disk_dirty(uint64_t block) { return block < MAX_DISK / EMU_BLOCK && dirty[block / 8] >> block % 8 & 1; }
+void emu_disk_changed(uint64_t block) { if (block < MAX_DISK / EMU_BLOCK) dirty[block / 8] |= (uint8_t)(1u << block % 8); }
 void emu_disk_clean(uint64_t block) { if (block < MAX_DISK / EMU_BLOCK) dirty[block / 8] &= (uint8_t)~(1u << block % 8); }
 static void disk_queue(struct device *d) {
     static struct request r;

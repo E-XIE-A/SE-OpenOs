@@ -14,7 +14,7 @@ uint64_t host_ns(void) { return (uint64_t)(js_now() * 1e6); }
 uint64_t host_utc(void) { return (uint64_t)js_utc(); }
 void host_serial(uint8_t c) { js_serial(c); }
 void host_random(uint8_t *to, uint32_t n) { js_random(to, n); }
-void host_disk_flush(void) { js_flush(); }
+void host_disk_flush(void) { js_flush(); emu_stop(); }       /* the page stores the blocks as soon as run() has returned */
 
 /* With the bulk memory instructions these are not calls to themselves. */
 void *memcpy(void *restrict to, const void *restrict from, size_t n) { return __builtin_memcpy(to, from, n); }
@@ -73,9 +73,13 @@ EXPORT(picture) uint32_t *picture_now(void) {
     return shown;
 }
 
+/* All of it again at the next call of picture(). */
+EXPORT(redraw) void redraw(void) { emu_picture_again(); }
+
 EXPORT(changed_block) int changed_block(uint32_t from) {    /* the first changed block of the disk from there on, or -1 */
     for (uint32_t b = from; (uint64_t)b * EMU_BLOCK < config.disk_size; b++) if (emu_disk_dirty(b)) return (int)b;
     return -1;
 }
 EXPORT(block_saved) void block_saved(uint32_t block) { emu_disk_clean(block); }
+EXPORT(block_changed) void block_changed(uint32_t block) { emu_disk_changed(block); }
 EXPORT(flushed) void flushed(int ok) { emu_disk_flushed(ok); }

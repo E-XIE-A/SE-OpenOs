@@ -232,6 +232,8 @@ bool emu_picture_changes(uint32_t *first, uint32_t *end) {
     return true;
 }
 
+void emu_picture_again(void) { shown_from = 0; shown_end = picture.height; }
+
 /* ---- what is where ---- */
 bool device_read(uint64_t pa, unsigned size, uint64_t *v) {
     uint32_t offset = (uint32_t)pa & 0xffff;
@@ -321,6 +323,8 @@ const char *emu_start(const struct emu_config *c) {
     return load(c->elf, c->elf_size);
 }
 
+static bool stop_asked;
+void emu_stop(void) { stop_asked = true; cpu_attention(); }
 #define SLICE 50000                         /* instructions between looks at the clock */
 enum emu_state emu_run(uint64_t until) {
     static uint64_t ended;                  /* when the host last saw this function return, or had to call it again */
@@ -343,7 +347,7 @@ enum emu_state emu_run(uint64_t until) {
             if (ended == ~0ull || ended < now) ended = now;
             return EMU_IDLE;
         }
-        if (now >= until) { ended = now; return EMU_BUSY; }
+        if (now >= until || stop_asked) { stop_asked = false; ended = now; return EMU_BUSY; }
         cpu.filled = cpu.budget = SLICE * 16;
         cpu_loop();
         cpu.taken += (uint64_t)((cpu.filled - cpu.budget) / 16);
