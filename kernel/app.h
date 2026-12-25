@@ -65,6 +65,7 @@ void app_look_changed(void);                                    /* tells every w
 bool app_key(struct keys *k, unsigned code, unsigned value);    /* false: it is for the console */
 void app_pointer_event(int x, int y, unsigned buttons, int wheel);
 const char *app_take_wanted(void);                              /* a program the user asked for with a key, or NULL */
+void app_take_points(uint32_t *to, const uint32_t *from, int at, int n, int *first, int *last);     /* also for the tests */
 extern size_t app_pages;                                        /* in all program windows together */
 extern bool app_allowed;                                        /* false: no screen, so no windows */
 

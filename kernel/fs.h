@@ -67,6 +67,7 @@ _Static_assert(sizeof(struct sefs_super) == 48 && sizeof(struct sefs_inode) == 1
 struct fs_usage { uint64_t blocks, free_blocks, inodes, free_inodes; };
 
 uint32_t crc32(uint32_t crc, const void *data, size_t n);   /* start with 0; same as zlib */
+bool crc32_agrees(void);                    /* tests only */
 int fs_mount(void);                         /* 0, E_NOENT: not a SEFS disk, E_IO: damaged */
 bool fs_mounted(void);
 bool fs_path_ok(const char *path);

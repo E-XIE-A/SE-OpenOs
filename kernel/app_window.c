@@ -1,6 +1,7 @@
 /* The windows: who owns them, which is in front, and where keys and the pointer go.
  * A program never sees kernel memory or another window: it hands over copies of its pixels, and
  * a window number means nothing in a process that does not own the window. */
+#include "block.h"
 #include "app.h"
 #include "perm.h"
 #include "phone.h"
@@ -287,22 +288,37 @@ void app_look_changed(void) {
 }
 
 /* ---- pictures ---- */
-/* Copies n pixels from the process to one row of its window. False if they are not its memory.
- * from..to becomes the span that is really different, so that redrawing the same thing is cheap. */
+/* How many points from the left are the same in both. The highest byte of a point means nothing. */
+#define COLOURS 0x00ffffff00ffffffUL
+static int same_points(const uint32_t *a, const uint32_t *b, int n) {
+    int i = 0;
+    if (!(((uintptr_t)a ^ (uintptr_t)b) & 7)) {
+        if (n && (uintptr_t)a & 4 && !((a[0] ^ b[0]) & 0xffffff)) i = 1;
+        for (; !((uintptr_t)(a + i) & 7) && i + 8 <= n; i += 8) {
+            const block_eight *x = (const block_eight *)(const void *)(a + i), *y = (const block_eight *)(const void *)(b + i);
+            if (((x[0] ^ y[0]) | (x[1] ^ y[1]) | (x[2] ^ y[2]) | (x[3] ^ y[3])) & COLOURS) break;
+        }
+    }
+    while (i < n && !((a[i] ^ b[i]) & 0xffffff)) i++;
+    return i;
+}
+/* Takes over n points of a row, place at..at+n. first..last grows to the span that is really different,
+ * so that redrawing the same thing is cheap. */
+void app_take_points(uint32_t *to, const uint32_t *from, int at, int n, int *first, int *last) {
+    for (int i = 0, end; (i += same_points(to + i, from + i, n - i)) < n; i = end) {
+        if (at + i < *first) *first = at + i;
+        for (end = i; end < n && (to[end] ^ from[end]) & 0xffffff; end++) to[end] = from[end] & 0xffffff;
+        if (at + end - 1 > *last) *last = at + end - 1;
+    }
+}
+/* Copies n pixels from the process to one row of its window. False if they are not its memory. */
 static bool copy_row(uint64_t root, uint32_t *to, uint64_t user, int n, int *first, int *last) {
     for (int done = 0; done < n;) {
         uint64_t pa;
         if (!uvm_lookup(root, user, false, &pa)) return false;
         int part = (int)((PAGE_SIZE - (user & PAGE_MASK)) / 4);
         if (part > n - done) part = n - done;
-        const uint32_t *from = (const uint32_t *)P2V(pa);
-        for (int i = 0; i < part; i++) {
-            uint32_t v = from[i] & 0xffffff;
-            if (to[done + i] == v) continue;
-            to[done + i] = v;
-            if (done + i < *first) *first = done + i;
-            if (done + i > *last) *last = done + i;
-        }
+        app_take_points(to + done, (const uint32_t *)P2V(pa), done, part, first, last);
         done += part;
         user += (uint64_t)part * 4;
     }

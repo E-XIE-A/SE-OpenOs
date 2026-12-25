@@ -1,9 +1,10 @@
 /* See app.h. */
 #include "app.h"
+#include "../block.h"
 
 /* The compiler may turn loops and copies into calls to these. */
-void *memset(void *d, int v, size_t n) { for (char *p = d; n--;) *p++ = (char)v; return d; }
-void *memcpy(void *d, const void *s, size_t n) { char *p = d; for (const char *q = s; n--;) *p++ = *q++; return d; }
+void *memset(void *d, int v, size_t n) { block_fill(d, (uint8_t)v, n); return d; }
+void *memcpy(void *d, const void *s, size_t n) { block_copy(d, s, n); return d; }
 
 /* ---- the window ---- */
 static bool new_picture(struct app *a, int w, int h) {

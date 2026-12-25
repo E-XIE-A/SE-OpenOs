@@ -1,6 +1,7 @@
 /* Clipped drawing. Every shape is cut to the clip rectangle once, in 64-bit arithmetic,
  * so the pixel loops below never need to check. */
 #include "gfx.h"
+#include "block.h"
 
 static int64_t lo(int64_t a, int64_t b) { return a < b ? a : b; }
 static int64_t hi(int64_t a, int64_t b) { return a > b ? a : b; }
@@ -56,8 +57,7 @@ static void fill(struct surface *s, int64_t x, int64_t y, int64_t w, int64_t h, 
     struct rect r;
     if (!cut(s->clip, x, y, w, h, &r)) return;
     for (int j = 0; j < r.h; j++) {
-        uint32_t *p = row(s, r.y + j) + r.x;
-        for (int i = 0; i < r.w; i++) p[i] = color;
+        block_points(row(s, r.y + j) + r.x, color, (size_t)r.w);
     }
     touch(s, r);
 }
@@ -152,9 +152,7 @@ void gfx_blit(struct surface *dst, int x, int y, const struct surface *src, stru
     if (!cut(dst->clip, left, top, a.w, a.h, &r)) return;
     int sx = (int)(a.x + (r.x - left)), sy = (int)(a.y + (r.y - top));
     for (int j = 0; j < r.h; j++) {
-        uint32_t *to = row(dst, r.y + j) + r.x;
-        const uint32_t *p = row(src, sy + j) + sx;
-        for (int i = 0; i < r.w; i++) to[i] = p[i];
+        block_copy(row(dst, r.y + j) + r.x, row(src, sy + j) + sx, (size_t)r.w * 4);
     }
     touch(dst, r);
 }
@@ -168,6 +166,10 @@ static void glyph(struct surface *s, int64_t x, int64_t y, char c, uint32_t colo
     for (int j = 0; j < r.h; j++) {
         unsigned bits = font_glyphs[index][(r.y + j - y) / scale];
         uint32_t *p = row(s, r.y + j) + r.x;
+        if (scale == 1) {                   /* nearly all text: only the points up to the last one */
+            for (bits = bits << (r.x - x) & 0xff00u >> r.w & 0xffu; bits; bits = bits << 1 & 0xffu, p++) if (bits & 0x80u) *p = color;
+            continue;
+        }
         for (int i = 0; bits && i < r.w; i++)
             if (bits & 0x80u >> (r.x + i - x) / scale) p[i] = color;
     }
