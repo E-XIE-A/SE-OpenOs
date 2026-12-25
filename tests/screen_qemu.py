@@ -326,6 +326,11 @@ def scenarios(suite: list[str], clean: list[str], fault: list[str]) -> list[dict
         screen("screen-overflow", "test=thread-overflow", steps=[
             ("wait", "System halted"), stopped, shows("STACK OVERFLOW in thread 'deep'"), ("serial", "x")], want=fault),
         # Each device alone. Without a screen a panic must still end by itself.
+        # The size from outside. On an upright screen programs must learn at once that this is a phone, not only after settings were saved.
+        screen("screen-upright", "screen=375x667", devices=["-device", "ramfb"], want=[r"\[ok\] screen: 375x667", r"phone\nFinished with status 0", "Shutting down"], forbid=clean,
+               steps=[("wait", "openos> "), ("serial", "run apptest phone\r"), ("wait", "Finished with status"), ("serial", "off\r")]),
+        screen("screen-bad-size", "screen=9999x9999", devices=["-device", "ramfb"], want=["is not usable. It stays 1280x800", r"\[ok\] screen: 1280x800", r"no-phone\nFinished with status 0", "Shutting down"], forbid=clean,
+               steps=[("wait", "openos> "), ("serial", "run apptest no-phone\r"), ("wait", "Finished with status"), ("serial", "off\r")]),
         screen("screen-only", devices=["-device", "ramfb"], steps=[("wait", "openos> "), frame, ("serial", "off\r")],
                want=on[:1] + ["Shutting down"], forbid=clean + on[1:]),
         screen("keyboard-only", devices=DEVICES[2:], steps=[("wait", "openos> "), ("keys", "ticks\n"), ("wait", r"\d+ ticks"), ("keys", "crash\n")],

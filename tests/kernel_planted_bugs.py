@@ -390,6 +390,12 @@ M+=[
 if sys.argv[1:]==['--check']:               # only whether every line still fits the source, without building anything
     old=[m[0] for m in M for a in (m[2] if isinstance(m[2],tuple) else (m[2],)) if a not in (SRC/'kernel'/m[1]).read_text()]
     print('\n'.join('does not fit any more: '+name for name in old) or f'all {len(M)} fit'); shutil.rmtree(W.parent,ignore_errors=True); raise SystemExit(bool(old))
+# Independent review of 5.0
+M+=[
+("review50: programs learn only from saved settings that this is a phone",'app_note.c','    app_look.touch = SCREEN_UPRIGHT;        /* also if nothing was ever saved */\n','','screen-upright'),
+("review50: a screen may be wider than a line of its picture",'desktop.c','size[0] <= SCREEN_MAX_W &&','','selftest-512M'),
+("review50: a size with something behind it is taken",'desktop.c',"size[1] <= SCREEN_MAX_H && (!*s || *s == ' ')",'size[1] <= SCREEN_MAX_H','selftest-512M'),
+]
 if len(sys.argv)>1: M=[m for m in M if any(w in m[0]+' '+m[1] for w in sys.argv[1:])]     # optional: only names or files containing these
 if not M: raise SystemExit('no planted bug has a name or file like that')
 part,parts=map(int,os.environ.get('PART','1/1').split('/')); M=M[part-1::parts]     # PART=1/2 runs every second bug
