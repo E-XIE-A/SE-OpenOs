@@ -488,6 +488,17 @@ static void test_screen_option(void) {      /* it comes from outside, and a line
     screen_h = h;
     irq_restore(flags);
     check(ok, "screen: only a size that makes sense is taken from the command line");
+    bool local = app_clock_local;
+    static const struct { const char *text, *rest; bool local; } clocks[] = {
+        { "clock=local", "", true }, { "clock=local   test=all", "test=all", true }, { "clock=locally x", "clock=locally x", false },
+        { "clock=loca", "clock=loca", false }, { "test=all clock=local", "test=all clock=local", false }, { "", "", false } };
+    ok = true;
+    for (unsigned i = 0; i < sizeof clocks / sizeof *clocks; i++) {
+        app_clock_local = false;
+        ok = ok && streq(clock_option(clocks[i].text), clocks[i].rest) && app_clock_local == clocks[i].local;
+    }
+    app_clock_local = local;
+    check(ok, "clock: it is the time of the place only if the command line says so");
 }
 
 /* ---- programs from the disk ---- */

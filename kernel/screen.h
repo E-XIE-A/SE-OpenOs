@@ -18,6 +18,7 @@ extern int screen_w, screen_h, screen_zoom;
 /* Takes "screen=WIDTHxHEIGHT" from the front of the command line and returns the rest of it.
  * A size that makes no sense is reported and changes nothing. */
 const char *screen_option(const char *args);
+const char *clock_option(const char *args);      /* the same for "clock=local", which may come after it: app_note.c */
 /* Part of one row, in points, to its place on the device. */
 void screen_row(const struct surface *device, const uint32_t *row, int x, int y, int w);
 

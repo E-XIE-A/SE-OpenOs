@@ -217,7 +217,7 @@ static void draw_bar(void) {
     put_num(&now[2], (uint64_t)proc_count(), 1, ' ');
     put_num(&now[3], (uint64_t)busy_percent, 1, ' ');
     put(&now[3], '%');
-    const char *const labels[] = { app_look.clock == APP_CLOCK_UPTIME ? "up" : "utc", "mem", "processes", "cpu" };
+    const char *const labels[] = { app_look.clock == APP_CLOCK_UPTIME ? "up" : app_clock_local ? "" : "utc", "mem", "processes", "cpu" };
     bool same = true;
     for (int i = 0; i < 4; i++) { same = same && streq(was[i].s, now[i].s); was[i] = now[i]; }
     if (same) return;

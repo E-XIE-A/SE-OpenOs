@@ -284,6 +284,7 @@ def test_uptime_and_date(programs):
     for s in moments + [r.randrange(2**32) for _ in range(60)]:                 # 2000 was a leap year, 2100 will not be one
         t = datetime.datetime(1970, 1, 1) + datetime.timedelta(seconds=s)
         assert text(programs.run("date", TIME=s)) == (0, f"{DAYS[t.weekday()]} {t.day} {MONTHS[t.month - 1]} {t:%Y %H:%M:%S} UTC\n"), s
+        assert text(programs.run("date", TIME=s, LOCAL_TIME=1)) == (0, f"{DAYS[t.weekday()]} {t.day} {MONTHS[t.month - 1]} {t:%Y %H:%M:%S}\n"), s
     assert text(programs.run("date", "-u"))[0] != 0
 
 

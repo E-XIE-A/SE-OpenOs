@@ -14,7 +14,7 @@ __attribute__((no_stack_protector)) void kernel_main(void) {
     uart_init();
     trap_init();
     bool known = fdt_read(P2V(RAM_BASE), &info);
-    const char *args = screen_option(known ? info.bootargs : "");       /* first of all, because the console has lines as long as the screen is wide */
+    const char *args = clock_option(screen_option(known ? info.bootargs : ""));       /* first of all, because the console has lines as long as the screen is wide */
     kprintf("\nSE OpenOS generic AArch64 kernel\nBuild: alpha-" OPENOS_VERSION "\n");
     kprintf("This is a generic QEMU kernel, not iPhone firmware.\n");
     if (!known) panic("no valid device tree at 0x%lx", RAM_BASE);
