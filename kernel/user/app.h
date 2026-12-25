@@ -70,7 +70,10 @@ struct app {
     bool keys;                              /* the keyboard is in use, so show which part has it; always true without a finger */
     bool quiet;                             /* see app_quiet */
     struct { struct app_event e; bool pressed, released; } kept;
-    bool keyboard, field_here, told;        /* the program wants the keyboard on the screen; a field does; the kernel knows it */
+    /* On a phone. A program that takes text all the time sets keyboard; a field with the focus asks by itself. */
+    bool keyboard, drags;                   /* drags: every step of the finger comes as a pointer, instead of scrolling */
+    bool field_here;
+    unsigned told;                          /* what the kernel knows of this */
 };
 bool app_open(struct app *a, const char *title, int w, int h, unsigned flags);      /* prints a message when it fails */
 /* Shows what was drawn, waits for the next event, and clears the picture. False: the window is lost. */
@@ -137,8 +140,6 @@ void app_say(struct app *a, const char *text, uint32_t ink);                /* a
 struct rect app_beside(const struct app *a, int y, int n, int i);
 void app_round(struct app *a, struct rect r, int radius, uint32_t color);   /* gfx_round, but free when it is not seen */
 void app_big(struct app *a, int x, int y, const char *s, uint32_t color, int scale);
-
-void app_tell_keyboard(struct app *a);      /* for applib.c: a->keyboard or a->field_here has changed */
 
 /* ---- starting other programs ---- */
 int64_t app_start(const char *program, const char *arg);        /* pid or error; app_next collects it when it ends */

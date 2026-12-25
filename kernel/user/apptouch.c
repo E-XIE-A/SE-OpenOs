@@ -1,8 +1,6 @@
 /* Parts of a window on a phone. See app.h. */
 #include "app.h"
 
-void app_tell_keyboard(struct app *a) { a->told = !a->told; }
-
 /* ---- drawing ---- */
 void app_big(struct app *a, int x, int y, const char *s, uint32_t color, int scale) {
     if (app_seen(a, (struct rect){ x, y, app_length(s) * FONT_W * scale, FONT_H * scale })) gfx_text(&a->s, x, y, s, color, scale);

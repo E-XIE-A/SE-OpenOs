@@ -113,7 +113,8 @@ bool app_next(struct app *a, uint64_t limit) {
     a->pressed = a->released = a->quiet = false;
     if (!a->held && !a->again) a->pushed = -1;
     struct rect clip = {0};
-    if (a->look.touch && (a->keyboard || a->field_here) != a->told) app_tell_keyboard(a);
+    unsigned wants = (a->keyboard || a->field_here ? APP_WANTS_TEXT : 0) | (a->drags ? APP_WANTS_DRAGS : 0);
+    if (a->look.touch && wants != a->told) { sys_app_wants(a->window, wants); a->told = wants; }
     a->field_here = false;
     if (a->sparing) { if (!next_sparing(a, limit, &clip)) return false; }
     else if (a->again) { a->again = false; a->e = (struct app_event){0}; }
