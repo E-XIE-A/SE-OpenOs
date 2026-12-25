@@ -103,6 +103,19 @@ bool app_pointer_drain(struct app_pointer_device *d, struct app_pointer_state *s
     }
     return true;
 }
+bool app_pointer_pressed(void) {
+    bool pressed = false;
+    for (int i = 0; i < APP_POINTERS; i++) {
+        struct app_pointer_device *d = &devices[i];
+        uint32_t id, len;
+        for (unsigned n = 0; d->on && n < 4 * APP_POINTER_EVENTS && virtq_poll(&d->queue, &id, &len) == VIRTQ_DONE; n++) {
+            struct app_pointer_input e = d->events[d->buffer_of[id]];
+            pressed = pressed || (e.type == EV_KEY && e.code == BUTTON_LEFT && e.value == 1);
+            if (!give(d, d->buffer_of[id])) d->on = false;
+        }
+    }
+    return pressed;
+}
 void app_pointer_poll(void) {
     bool any = false, left = false;
     for (int i = 0; i < APP_POINTERS; i++) {

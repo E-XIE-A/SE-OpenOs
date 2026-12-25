@@ -381,6 +381,33 @@ void screen_init(bool home) {
 /* ---- the panic screen ---- */
 /* Everything else has stopped, perhaps halfway through a drawing, so this shares nothing with the
  * code above but the pixels: it draws straight to the front, from the stored characters. */
+uint64_t panic_from;
+static const char stopped[] = "SE OpenOS has stopped";
+static void panic_wide(struct surface *s) {
+    gfx_blend(s, (struct rect){ 0, BAR_H, SCREEN_W, SCREEN_H - BAR_H }, C_DESK, 150);    /* out of date from now on */
+    gfx_fill(s, (struct rect){ 0, 0, SCREEN_W, BAR_H }, C_ALERT);
+    gfx_fill(s, (struct rect){ 0, BAR_H, SCREEN_W, 1 }, C_DESK);
+    mark(s, GAP, (BAR_H - 14) / 2, C_DESK);
+    gfx_text(s, GAP + 26, BAR_TEXT, stopped, C_DESK, 1);
+    static const char hint[] = "press any key to power off";
+    gfx_text(s, SCREEN_W - GAP - ((int)sizeof hint - 1) * FONT_W, BAR_TEXT, hint, C_DESK, 1);
+    panel(s, MAIN_X, MAIN_Y, MAIN_W, MAIN_H, C_ALERT, "kernel panic", C_ALERT);
+    term_draw(console_term(), s, TERM_X, TERM_Y, NULL);
+}
+static void panic_phone(struct surface *s) {
+    static const char hint[] = "Tap to power off";
+    const int low = SCREEN_H - PHONE_BAR;
+    gfx_fill(s, (struct rect){ 0, 0, SCREEN_W, SCREEN_H }, C_PANEL);
+    gfx_fill(s, (struct rect){ 0, 0, SCREEN_W, PHONE_STATUS }, C_ALERT);
+    mark(s, 14, (PHONE_STATUS - 14) / 2, C_DESK);
+    gfx_text(s, 14 + 26, (PHONE_STATUS - FONT_H) / 2, stopped, C_DESK, 1);
+    gfx_fill(s, (struct rect){ 0, low, SCREEN_W, 1 }, C_ALERT);
+    gfx_text(s, (SCREEN_W - ((int)sizeof hint - 1) * FONT_W) / 2, low + (PHONE_BAR - FONT_H) / 2, hint, C_BRIGHT, 1);
+    struct term *t = console_term();
+    t->rows = phone_rows(phone_space(false));           /* the keyboard has gone too */
+    if (panic_from && t->line - panic_from >= (uint64_t)t->rows) t->back = (int)(t->line - panic_from) + 1 - t->rows;   /* too long: its start says the most */
+    term_draw(t, s, (SCREEN_W - t->cols * FONT_W) / 2, PHONE_STATUS + PHONE_TEXT, NULL);
+}
 void screen_panic(void) {
     static bool entered;
     if (!active || entered) return;         /* a fault while drawing this must not start it again */
@@ -388,18 +415,10 @@ void screen_panic(void) {
     struct surface s;
     bool same = screen_zoom == 1;           /* else it is drawn on the desktop's picture first and then enlarged */
     gfx_surface(&s, same ? front.px : back.px, SCREEN_W, SCREEN_H, same ? front.stride : back.stride, NULL);
-    gfx_blend(&s, (struct rect){ 0, BAR_H, SCREEN_W, SCREEN_H - BAR_H }, C_DESK, 150);    /* out of date from now on */
-    gfx_fill(&s, (struct rect){ 0, 0, SCREEN_W, BAR_H }, C_ALERT);
-    gfx_fill(&s, (struct rect){ 0, BAR_H, SCREEN_W, 1 }, C_DESK);
-    mark(&s, GAP, (BAR_H - 14) / 2, C_DESK);
-    gfx_text(&s, GAP + 26, BAR_TEXT, "SE OpenOS has stopped", C_DESK, 1);
-    static const char hint[] = "press any key to power off";
-    gfx_text(&s, SCREEN_W - GAP - ((int)sizeof hint - 1) * FONT_W, BAR_TEXT, hint, C_DESK, 1);
-    panel(&s, MAIN_X, MAIN_Y, MAIN_W, MAIN_H, C_ALERT, "kernel panic", C_ALERT);
     console_term()->back = 0;
-    term_draw(console_term(), &s, TERM_X, TERM_Y, NULL);
+    if (SCREEN_UPRIGHT) panic_phone(&s); else panic_wide(&s);
     for (int y = 0; !same && y < SCREEN_H; y++) screen_row(&front, s.px + y * s.stride, 0, y, SCREEN_W);
 
-    while (uart_getc() >= 0 || (have_keys && kbd_pressed())) { }    /* forget keys from before */
-    while (uart_getc() < 0 && !(have_keys && kbd_pressed())) timer_pause();
+    while (uart_getc() >= 0 || (have_keys && kbd_pressed()) || app_pointer_pressed()) { }       /* forget what came before */
+    while (uart_getc() < 0 && !(have_keys && kbd_pressed()) && !(SCREEN_UPRIGHT && app_pointer_pressed())) timer_pause();
 }

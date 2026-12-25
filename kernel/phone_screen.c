@@ -5,6 +5,7 @@
 
 static struct surface *desk;
 int phone_pressed = -1;
+static struct rect message_at;              /* where the desk has a message now; empty: none */
 int phone_front(void) { return phone_list_shown() ? -1 : app_focused(); }
 
 static bool overlap(struct rect a, struct rect b, struct rect *out) {
@@ -25,7 +26,7 @@ static void show_part(struct rect r) {      /* bars and keyboard from the desk, 
 }
 void phone_show(struct rect r) {
     struct rect in;
-    if (!app_toasts[0].until || !overlap(r, app_toast_rect(0), &in)) { show_part(r); return; }
+    if (!overlap(r, message_at, &in)) { show_part(r); return; }
     app_show(desk, 0, 0, in);               /* the message, and then what is around it */
     if (r.y < in.y) show_part((struct rect){ r.x, r.y, r.w, in.y - r.y });
     if (r.y + r.h > in.y + in.h) show_part((struct rect){ r.x, in.y + in.h, r.w, r.y + r.h - in.y - in.h });
@@ -118,7 +119,7 @@ static void draw_status(void) {
     for (const char *s = front < 0 || front == app_home() ? "SE OpenOS" : app_name_of(front); *s && n < 24; s++) name[n++] = *s;
     if (!front) for (const char *s = app_windows[0].note; *s && n < 47; s++) name[n++] = *s;           /* how far it is scrolled back */
     name[n] = '\0';
-    draw_text(name_was, 14, 28, name, C_BRIGHT);
+    draw_text(name_was, 14, (CLOCK_RIGHT - 8 * FONT_W - 14) / FONT_W - 1, name, C_BRIGHT);
     char time[17] = "        ";           /* eight places, so a shorter one covers a longer one */
     uint32_t seconds = app_look.clock == APP_CLOCK_UPTIME ? (uint32_t)(ticks() / TICK_HZ) : app_clock_seconds();
     char *text = time + 8;
@@ -151,7 +152,7 @@ void phone_draw(void) {
     static bool keys_there, started;
     static uint64_t message_was;
     static uint32_t colour;
-    const struct rect space = { 0, PHONE_STATUS, SCREEN_W, phone_space(false) }, place = app_toast_rect(0);
+    const struct rect space = { 0, PHONE_STATUS, SCREEN_W, phone_space(false) };
     int front = phone_front();
     uint64_t message = app_toasts[0].until ? app_toasts[0].note.number : 0;
     int now = phone_list_shown() ? LIST : front < 0 ? EMPTY : WINDOW;
@@ -166,8 +167,11 @@ void phone_draw(void) {
         started = true;
         if (app_windows[front].keyboard) { phone_keys_draw(desk, !keys_there); keys_there = true; }
     }
-    if (message && (drawn || message != message_was || colour != app_look.colour)) {
-        if (now == WINDOW) gfx_fill(desk, place, C_PANEL);
+    if (message != message_was) app_damage(message_at);
+    if (!message) message_at = (struct rect){ 0, 0, 0, 0 };
+    else if (drawn || message != message_was || colour != app_look.colour) {
+        message_at = app_toast_rect(0);
+        if (now == WINDOW) gfx_fill(desk, message_at, C_PANEL);
         app_draw_toast(desk, 0);
     }
     message_was = message;

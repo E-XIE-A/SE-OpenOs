@@ -77,6 +77,7 @@ int input_pop(void);                        /* -1 when nothing is waiting */
 void screen_init(bool home);                /* home: a phone starts with its home screen, else with the console */
 bool screen_active(void);
 void screen_panic(void);                    /* show the end of the console, wait for a key */
+extern uint64_t panic_from;                 /* the line of the console with the start of the report, 0 = none */
 const struct surface *screen_front(void);
 
 void selftest_gfx(void (*check)(bool ok, const char *name));

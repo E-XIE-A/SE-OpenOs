@@ -96,14 +96,28 @@ static void draw_window(const struct window *w, bool on, struct rect part) {
 }
 
 /* ---- messages ---- */
+/* How many letters go on this line. It ends between two words where possible, but the last one is filled. */
+static int line_of(const char *text, int cols, bool last) {
+    int left = length(text), take = left;
+    if (left > cols) for (take = cols; !last && take > cols / 2 && text[take] != ' ';) take--;
+    return take;
+}
+static int toast_cols(void) { return ((SCREEN_UPRIGHT ? SCREEN_W - 16 : SIDE_W - 24) - 14 - PAD) / FONT_W; }
 struct rect app_toast_rect(int i) {
-    if (SCREEN_UPRIGHT) return (struct rect){ 8, PHONE_STATUS + 8, SCREEN_W - 16, i ? 0 : PHONE_TOAST };       /* one at a time: the next one shows when it goes */
+    if (SCREEN_UPRIGHT) {                   /* one at a time, as high as its text: the next one shows when it goes */
+        int lines = 0;
+        for (const char *at = app_toasts[i].note.text; *at && lines < 3; lines++) {
+            at += line_of(at, toast_cols(), lines == 2);
+            while (*at == ' ') at++;
+        }
+        return (struct rect){ 8, PHONE_STATUS + 8, SCREEN_W - 16, i ? 0 : PHONE_TOAST - (3 - lines) * 18 };
+    }
     return (struct rect){ SIDE_X + 12, MAIN_Y + MAIN_H - 4 - (i + 1) * (TOAST_H + 8), SIDE_W - 24, TOAST_H };
 }
 void app_draw_toast(struct surface *s, int i) {
     struct rect r = app_toast_rect(i);
     const struct app_note *n = &app_toasts[i].note;
-    const int cols = (r.w - 14 - PAD) / FONT_W;
+    const int cols = toast_cols();
     gfx_round(s, r, ROUND, C_EDGE_ON);
     gfx_round(s, (struct rect){ r.x + 1, r.y + 1, r.w - 2, r.h - 2 }, ROUND - 1, C_RAISED);
     gfx_fill(s, (struct rect){ r.x + 1, r.y + 12, 2, r.h - 24 }, app_look.colour);
@@ -111,8 +125,7 @@ void app_draw_toast(struct surface *s, int i) {
     const char *at = n->text;               /* two or three lines, broken between words where possible */
     const int lines = SCREEN_UPRIGHT ? 3 : 2;
     for (int line = 0; line < lines && *at; line++) {
-        int left = length(at), take = left;
-        if (left > cols) for (take = cols; line < lines - 1 && take > cols / 2 && at[take] != ' ';) take--;
+        int left = length(at), take = line_of(at, cols, line == lines - 1);
         for (int c = 0; c < take; c++) {
             bool more = line == lines - 1 && left > cols && c >= cols - 2;
             gfx_glyph(s, r.x + 14 + c * FONT_W, r.y + 28 + line * 18, more ? '.' : at[c], C_TEXT, 1);

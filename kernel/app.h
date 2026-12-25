@@ -99,6 +99,7 @@ struct app_pointer_state { int x, y, wheel, rest_x, rest_y; unsigned buttons; in
 void app_pointer_feed(struct app_pointer_state *s, unsigned type, unsigned code, uint32_t value, unsigned speed);
 void app_pointer_init(void);
 void app_pointer_poll(void);
+bool app_pointer_pressed(void);             /* has a button gone down? For the panic screen: it touches nothing else */
 
 /* ---- app_note.c: notifications and settings ---- */
 #define APP_NOTES 32
