@@ -84,7 +84,8 @@ def html(r: dict) -> str:
     style = re.sub(r"\b(DESK|PANEL|EDGE|BRIGHT|TEXT|DIM|ACCENT|ALERT)\b", lambda m: theme[m[1].lower()], STYLE)
     worse = sum(c["verdict"] == "fail" for c in r["changes"])
     good = not r["failed"] and not worse and r["cases"]
-    state = "all passed" if good else f"{r['failed']} failed, {worse} got worse"
+    left = len(r["skipped"]) + len(r.get("unchecked", ()))
+    state = f"{r['failed']} failed, {worse} got worse" if not good else f"{r['passed']} passed, {left} not checked" if left else "all passed"
     e = lambda v: escape(str(v))  # noqa: E731
     out = [f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
            f'<title>Virtual lab: {e(state)}</title><style>{style}</style>'
@@ -120,7 +121,8 @@ def html(r: dict) -> str:
                    f'"wall" is host time and never fails a run.</p></section>')
 
     rows = "".join(f'<tr><td class="{"bright" if c["passed"] else "fail"}">{e(c["name"])}</td><td class="{"dim" if c["passed"] else "fail"}">'
-                   f'{"pass" if c["passed"] else "fail"}</td><td class="n">{c["seconds"]:.1f} s</td><td>{e(c["details"])}</td></tr>' for c in r["cases"])
+                   f'{"fail" if not c["passed"] else "not checked" if c.get("skipped") else "pass"}</td><td class="n">{c["seconds"]:.1f} s</td>'
+                   f'<td>{e("; ".join(filter(None, (c.get("skipped"), c["details"]))))}</td></tr>' for c in r["cases"])
     out.append(f'<section><h2>cases</h2><div class="wrap"><table><tr><th>case<th>result<th class="n">time<th>what happened</tr>{rows}</table></div></section>')
     if r["skipped"]:
         out.append(f'<section><h2>not run, out of time</h2><p>{e(", ".join(r["skipped"]))}</p></section>')
