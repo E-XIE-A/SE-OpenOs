@@ -26,7 +26,7 @@ START = user/start.o user/perm_guard.o
 # Programs with a window (user/app_NAME.c) are linked with the library in applib.c and the kernel's font.
 APPS = launcher terminal files editor monitor settings notices apptest
 APP_ELFS = $(APPS:%=user/app_%.elf)
-APP_LIB = $(START) user/applib.o user/app_gfx.o user/app_font.o
+APP_LIB = $(START) user/applib.o user/apptouch.o user/app_gfx.o user/app_font.o
 # Not built into the kernel: programs with a window that are loaded from the disk (apps/NAME).
 DISK_APPS = clock
 DISK_ELFS = $(DISK_APPS:%=user/app_%.elf)
@@ -43,7 +43,9 @@ user/app_gfx.o: gfx.c gfx.h block.h
 	$(CLANG) $(CFLAGS) -c $< -o $@
 user/app_font.o: font.c gfx.h
 	$(CLANG) $(CFLAGS) -c $< -o $@
-$(APPS:%=user/app_%.o) $(DISK_ELFS:.elf=.o) user/applib.o: user/app.h gfx.h theme.h
+user/app_editor.o: user/app_rows.h
+user/app_launcher.o: user/app_home.h user/app_icons.h user/lib/tool_date.h
+$(APPS:%=user/app_%.o) $(DISK_ELFS:.elf=.o) user/applib.o user/apptouch.o: user/app.h gfx.h theme.h
 $(APP_ELFS) $(DISK_ELFS): user/app_%.elf: user/app_%.o $(APP_LIB) user/user.ld
 	$(LD_LLD) -T user/user.ld -nostdlib -s -z max-page-size=16384 $(APP_LIB) $< -o $@
 programs.o: $(USER_ELFS) $(APP_ELFS)
