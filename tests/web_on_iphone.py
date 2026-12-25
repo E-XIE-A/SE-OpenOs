@@ -18,14 +18,16 @@ from __future__ import annotations
 
 import argparse
 import base64
+import calendar
 import functools
 import http.client
 import http.server
 import json
 import os
+import platform
 import queue
-import re
 import shutil
+import signal
 import statistics
 import subprocess
 import sys
@@ -77,6 +79,7 @@ PROBE = """<script>(() => {
   };
   if (@ASK@) ask();
 })()</script>"""
+SLOW = 4 if sys.platform == "darwin" and platform.machine() == "x86_64" else 1      # GitHub's Intel Macs take their time
 NO_DATABASE = "Object.defineProperty(self, 'indexedDB', { get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } });\n"
 
 
@@ -198,7 +201,7 @@ class Page:
 
     def wait(self, script: str, seconds: float = 20, *arguments):
         """Waits until the script returns something true."""
-        end = time.monotonic() + seconds
+        end = time.monotonic() + seconds * SLOW
         while True:
             value = self.run(script, *arguments)
             if value or time.monotonic() > end:
@@ -218,7 +221,7 @@ class WebDriver(Page):
 
     def call(self, method: str, path: str, body: dict | None = None, patience: float = 60):
         where = path if self.session is None else f"/session/{self.session}{path}"
-        line = http.client.HTTPConnection("127.0.0.1", self.port, timeout=patience)
+        line = http.client.HTTPConnection("127.0.0.1", self.port, timeout=patience * SLOW)
         try:
             data = json.dumps(body if body is not None else {}).encode() if method == "POST" else None
             line.request(method, where, data, {"Content-Type": "application/json; charset=utf-8"} if data else {})
@@ -318,7 +321,7 @@ class Simulator:
         say(f"Simulator: {self.name} ({self.device})")
         subprocess.run(["xcrun", "simctl", "boot", self.device], stderr=subprocess.DEVNULL)
         started = time.monotonic()
-        subprocess.run(["xcrun", "simctl", "bootstatus", self.device, "-b"], stdout=subprocess.DEVNULL, timeout=900, check=True)
+        subprocess.run(["xcrun", "simctl", "bootstatus", self.device, "-b"], stdout=subprocess.DEVNULL, timeout=2400, check=True)
         say(f"Simulator started in {time.monotonic() - started:.0f} s")
 
     def choose(self, version: str) -> tuple[str, str]:
@@ -348,7 +351,7 @@ class Simulator:
         if not self.program:
             self.program = subprocess.Popen(["safaridriver", "-p", str(self.port), "--diagnose"],
                                             stdout=(self.out / "safaridriver.txt").open("w"), stderr=subprocess.STDOUT)
-            wait_for_port(self.port, 20)
+            wait_for_port(self.port, 60)
         wanted = {"browserName": "Safari", "platformName": "iOS", "safari:useSimulator": True, "safari:deviceUDID": self.device}
         for attempt in range(3):
             try:
@@ -374,6 +377,14 @@ class Simulator:
                 found[int(part[0])] = (int(minutes) * 60 + float(seconds), int(part[2]) / 1024)
         return found
 
+    def end_storage(self) -> int:
+        """Ends the process of WebKit that has the databases of all pages, as iOS does when memory is short."""
+        found = [int(line.split(None, 1)[0]) for line in subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout.splitlines()
+                 if "WebKit.Networking" in line and "CoreSimulator" in line]
+        for process in found:
+            os.kill(process, signal.SIGKILL)
+        return len(found)
+
     def footprint(self, process: int) -> str:
         """What macOS counts as the memory of a process, now and at most: iOS uses the same count for its limit."""
         text = subprocess.run(["footprint", str(process)], capture_output=True, text=True).stdout
@@ -390,26 +401,30 @@ class Simulator:
 class Hand:
     """Touches the simulated iPhone from outside, like a person: tests/iphone_hand, run by Xcode."""
 
-    def __init__(self, browser: Simulator, out: Path, port: int):
-        self.browser, self.server, self.orders = browser, Server(out, port), None
-        self.server.start()
+    def __init__(self, out: Path, port: int):
+        """Only builds it, which takes a while and needs no simulator."""
+        self.out, self.port, self.work, self.program = out, port, out.resolve().parent / "hand-build", None
+        self.server = Server(out, port)
         self.orders = self.server.hand
-        work = out.resolve().parent / "hand-build"
-        work.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["xcodegen", "generate", "--quiet", "--spec", str(ROOT / "tests/iphone_hand/project.yml"), "--project", str(work)], check=True)
-        about = ["-project", str(work / "Hand.xcodeproj"), "-scheme", "Hand", "-destination", f"platform=iOS Simulator,id={browser.device}", "-derivedDataPath", str(work / "build")]
+        self.work.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["xcodegen", "generate", "--quiet", "--spec", str(ROOT / "tests/iphone_hand/project.yml"), "--project", str(self.work)], check=True)
+        self.about = ["-project", str(self.work / "Hand.xcodeproj"), "-scheme", "Hand", "-derivedDataPath", str(self.work / "build")]
+        self.building = subprocess.Popen(["xcodebuild", "build-for-testing", *self.about, "-destination", "generic/platform=iOS Simulator"],
+                                         stdout=(out / "hand-build.txt").open("w"), stderr=subprocess.STDOUT)
+
+    def start(self, browser: Simulator) -> None:
+        if self.building.wait():
+            raise DriverError("the hand could not be built, see hand-build.txt")
+        self.server.start()
         started = time.monotonic()
-        with (out / "hand-build.txt").open("w") as log:
-            if subprocess.run(["xcodebuild", "build-for-testing", *about], stdout=log, stderr=subprocess.STDOUT).returncode:
-                raise DriverError("the hand could not be built, see hand-build.txt")
-        say(f"The hand was built in {time.monotonic() - started:.0f} s")
-        self.program = subprocess.Popen(["xcodebuild", "test-without-building", *about, "-parallel-testing-enabled", "NO"], stderr=subprocess.STDOUT,
-                                        stdout=(out / "hand.txt").open("w"), env={**os.environ, "TEST_RUNNER_HAND_SERVER": f"http://localhost:{port}/hand/"})
-        self("count", patience=300)
+        self.program = subprocess.Popen(["xcodebuild", "test-without-building", *self.about, "-destination", f"platform=iOS Simulator,id={browser.device}",
+                                         "-parallel-testing-enabled", "NO"], stdout=(self.out / "hand.txt").open("w"), stderr=subprocess.STDOUT,
+                                        env={**os.environ, "TEST_RUNNER_HAND_SERVER": f"http://localhost:{self.port}/hand/"})
+        self("count", patience=300 * SLOW)
         say(f"The hand is ready after {time.monotonic() - started:.0f} s")
 
     def __call__(self, what: str, patience: float = 90, **more) -> dict:
-        answer = self.orders.give({"do": what, **more}, patience)
+        answer = self.orders.give({"do": what, **more}, patience * SLOW)
         if "error" in answer:
             raise DriverError(f"{what}: {answer['error']}")
         return answer
@@ -419,11 +434,12 @@ class Hand:
         return self("hold" if seconds else "push", names=list(names), app=app, seconds=seconds, patience=patience)["found"]
 
     def close(self) -> None:
-        try:
-            self("end", patience=20)
-            self.program.wait(60)
-        except (DriverError, subprocess.TimeoutExpired):
-            self.program.terminate()
+        if self.program:
+            try:
+                self("end", patience=20)
+                self.program.wait(60 * SLOW)
+            except (DriverError, subprocess.TimeoutExpired):
+                self.program.terminate()
         self.server.stop()
 
 
@@ -434,7 +450,7 @@ class Daily(Page):
         self.browser, self.hand, self.orders, self.left, self.top = browser, hand, server.page, 0.0, 0.0
 
     def run(self, script: str, *arguments, seconds: float = 30):
-        answer = self.orders.give({"script": [script], "arguments": list(arguments)}, seconds)
+        answer = self.orders.give({"script": [script], "arguments": list(arguments)}, seconds * SLOW)
         if "error" in answer:
             raise DriverError(f"in the page: {answer['error'][:300]}")
         return answer.get("value")
@@ -467,9 +483,9 @@ def simctl(*arguments: str) -> str:
 
 
 def wait_for_port(port: int, seconds: float) -> None:
-    end = time.monotonic() + seconds
+    end = time.monotonic() + seconds * SLOW
     while True:
-        line = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+        line = http.client.HTTPConnection("127.0.0.1", port, timeout=10 * SLOW)
         try:
             line.request("GET", "/status")
             line.getresponse().read()
@@ -721,7 +737,7 @@ def check_real(browser, server: Server, report: Report) -> None:
 
 
 def wait_until(question, seconds: float) -> bool:
-    end = time.monotonic() + seconds
+    end = time.monotonic() + seconds * SLOW
     while not question():
         if time.monotonic() > end:
             return False
@@ -745,12 +761,16 @@ def fills(report: Report, page: Page) -> None:
 
 
 def clock_right(report: Report, page: Page, guest: Guest) -> None:
-    here = page.run("const d = new Date(); return [Math.round(d.getTime() / 1000), d.getTimezoneOffset(), Intl.DateTimeFormat().resolvedOptions().timeZone]")
     guest.terminal()
     guest.type("date > /home/now\n")
+    wait_until(lambda: ":" in guest.shell("cat /home/now")[-6:], 5)
     shown = guest.shell("cat /home/now")
-    report.number("the clock", f"SE OpenOS says {shown!r}; the phone has {time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(here[0] - here[1] * 60))} in {here[2]}, "
-                               f"which is {time.strftime('%H:%M:%S', time.gmtime(here[0]))} UTC")
+    here, zone = page.run("const d = new Date(); return [Math.round(d.getTime() / 1000) - d.getTimezoneOffset() * 60, Intl.DateTimeFormat().resolvedOptions().timeZone]")
+    try:
+        behind = here - calendar.timegm(time.strptime(shown, "%a %d %b %Y %H:%M:%S"))
+    except ValueError:
+        behind = None
+    report.check("the clock is that of the phone", behind is not None and 0 <= behind < 60, f"{shown!r}; {behind} s behind {time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(here))} in {zone}")
 
 
 def background(browser: Simulator, report: Report, page: Page, guest: Guest) -> None:
@@ -798,19 +818,19 @@ def measure(browser, report: Report, page: Page, guest: Guest) -> None:
     report.check("a program that never ends can be stopped with a finger", wait_until(lambda: "spin" not in guest.programs(), 5), guest.programs())
 
 
-def check_daily(browser: Simulator, server: Server, report: Report) -> None:
+def check_daily(browser: Simulator, server: Server, report: Report, hand: Hand) -> None:
     """SE OpenOS in Safari as a person uses it: files over days, private browsing, the home screen of the iPhone."""
     report.part = "Hand"
     server.ask = True
-    hand = Hand(browser, report.out, server.port + 1)
     try:
+        hand.start(browser)
         page = Daily(browser, hand, server)
         guest = Guest(page)
         simctl("openurl", browser.device, server.url)
         if not report.check("starts in Safari as it is every day", guest.started(120)):
             report.picture(browser, page, "not-started")
             return
-        for part in (in_safari, on_the_home_screen, private_browsing):
+        for part in (in_safari, lost_database, on_the_home_screen, private_browsing):
             try:
                 part(browser, hand, page, guest, server, report)
             except DriverError as error:
@@ -945,6 +965,30 @@ def on_the_home_screen(browser: Simulator, hand: Hand, page: Daily, guest: Guest
     hand("home")
 
 
+def lost_database(browser: Simulator, hand: Hand, page: Daily, guest: Guest, server: Server, report: Report) -> None:
+    """iOS may end the process that has the databases, mostly while another program is in front. WebKit's bugs 277615 and 309386."""
+    hand("front")
+    if not guest.started(10):
+        simctl("openurl", browser.device, server.url)
+        guest.started(60)
+    page.find()
+    guest.shell("write /home/early one")
+    time.sleep(2)
+    report.number("ended storage processes", browser.end_storage())
+    time.sleep(1)
+    guest.shell("write /home/late two")
+    time.sleep(4)
+    note = page.run("return document.getElementById('strip-note').textContent")
+    again = page.run("""return new Promise((yes) => { try { const r = indexedDB.open('se-openos', 1); r.onsuccess = () => { r.result.close(); yes('opens again'); };
+        r.onerror = () => yes('does not open: ' + r.error); setTimeout(() => yes('no answer'), 5000); } catch (e) { yes('throws ' + e); } })""")
+    report.number("after the storage process was ended", f"the page says {note!r}; a new connection to the database {again}")
+    page.run("setTimeout(() => location.reload(), 100); return true")
+    time.sleep(2)
+    report.check("starts after the storage process was ended", guest.started(60))
+    kept = [guest.shell("cat /home/early"), guest.shell("cat /home/late")]
+    report.check("a file is stored although the storage process was ended", kept == ["one", "two"], f"{kept}; the page said {note!r}")
+
+
 def private_browsing(browser: Simulator, hand: Hand, page: Daily, guest: Guest, server: Server, report: Report) -> None:
     hand("home")
     hand("home")                                    # the first page of the home screen
@@ -1021,11 +1065,11 @@ def main() -> int:
     options.out.mkdir(parents=True, exist_ok=True)
     server, report = Server(options.site.resolve(), options.port), Report(options.out)
     server.start()
-    browser = Chrome(options.out) if options.browser == "chrome" else Simulator(options.out, options.ios)
     real = (options.site / "emu.wasm").is_file()
     parts = [check_real if real else check_prototype] if options.part != "hand" else []
     if options.part != "driver" and real and options.browser == "safari":
-        parts.append(check_daily)
+        parts.append(functools.partial(check_daily, hand=Hand(options.out, options.port + 1)))
+    browser = Chrome(options.out) if options.browser == "chrome" else Simulator(options.out, options.ios)
     for part in parts:
         try:
             part(browser, server, report)
