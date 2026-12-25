@@ -389,7 +389,7 @@ class App:
         both = tk.Frame(row, bg=PANEL)
         both.grid(row=1, column=0, sticky="nsw", padx=(0, self.px(16)))
         self.modes = [ttk.Radiobutton(both, text=text, value=value, variable=self.mode, style="Seg.Toolbutton")
-                      for text, value in (("Desktop window", machine.WINDOW), ("Text only", machine.TEXT))]
+                      for text, value in (("Desktop", machine.WINDOW), ("Phone", machine.PHONE), ("Text only", machine.TEXT))]
         for b in self.modes:
             b.pack(side="left", fill="y", padx=(0, self.px(4)))
         arrow_keys(self.modes)
@@ -464,8 +464,9 @@ class App:
             self.say(READY[self.network.get()])
 
     def say_running(self):
-        self.say(("Running. Click in the SE OpenOS window and type help. If it keeps your mouse, press Ctrl+Alt+G." if self.machine.mode == machine.WINDOW
-                  else "Running. Type help below and press Enter.") + (f" {self.remark}" if self.remark else ""), bad=bool(self.remark))
+        text = {machine.WINDOW: "Running. Click in the SE OpenOS window and type help. If it keeps your mouse, press Ctrl+Alt+G.",
+                machine.PHONE: "Running. Use the mouse like a finger: click to tap, hold and move to scroll."}.get(self.machine.mode, "Running. Type help below and press Enter.")
+        self.say(text + (f" {self.remark}" if self.remark else ""), bad=bool(self.remark))
 
     def _show_log(self, text: str):
         """Redraw only from the first changed line."""

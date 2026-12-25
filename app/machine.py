@@ -9,7 +9,8 @@ from pathlib import Path
 
 from app import disks, host
 
-WINDOW, TEXT = "window", "text"
+WINDOW, PHONE, TEXT = "window", "phone", "text"
+PHONE_SCREEN = "screen=375x667"            # an iPhone SE, in points
 MEMORY_MB = (128, 256, 512, 1024, 2048)
 KEEP = 400_000                              # characters of output kept in memory
 LINE_MAX = 200
@@ -26,14 +27,16 @@ NETWORK = ["-netdev", "user,id=net0", "-device", "virtio-net-device,netdev=net0"
 
 
 def command(qemu: str, mode: str, memory_mb: int, disk: str | None, kernel: str = "run/kernel.elf", network: bool = True) -> list:
-    if mode not in (WINDOW, TEXT) or memory_mb not in MEMORY_MB:
+    if mode not in (WINDOW, PHONE, TEXT) or memory_mb not in MEMORY_MB:
         raise MachineError("That setting does not exist.")
     cmd = [qemu, "-M", "virt", "-cpu", "cortex-a76", "-smp", "4", "-m", f"{memory_mb}M", "-monitor", "none", "-serial", "stdio",
            "-nic", "none", "-no-reboot", "-name", "SE OpenOS", "-kernel", kernel, "-global", "virtio-mmio.force-legacy=false",
            "-device", "virtio-rng-device"]          # good random numbers
     if network:
         cmd += NETWORK
-    if mode == WINDOW:
+    if mode == PHONE:
+        cmd += ["-append", PHONE_SCREEN]
+    if mode in (WINDOW, PHONE):
         cmd += ["-device", "ramfb", "-device", "virtio-keyboard-device", "-device", "virtio-tablet-device"]     # no -display: QEMU opens its usual window
     else:
         cmd += ["-display", "none"]

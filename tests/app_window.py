@@ -182,7 +182,9 @@ def keyboard():
     assert app.page.get() == "disks"
     app.show("start")
     key(app.modes[0], "<Right>")
-    assert app.mode.get() == "text" and root.focus_lastfor() is app.modes[1]
+    assert app.mode.get() == "phone" and root.focus_lastfor() is app.modes[1]
+    key(app.modes[1], "<Right>")
+    assert app.mode.get() == "text" and root.focus_lastfor() is app.modes[2]
     assert app.network.get() and "this PC and your home network" in status()        # on, and it says what that means
     key(app.networks[0], "<Right>")
     assert not app.network.get() and "nothing outside" in status()

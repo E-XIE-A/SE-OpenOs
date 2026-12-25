@@ -815,7 +815,7 @@ def test_start_failures_have_plain_messages(pc, home, monkeypatch):
 
 def test_qemu_gets_only_short_plain_paths(store, home):
     disk = store.path("My disk").relative_to(home).as_posix()
-    for mode in (machine.WINDOW, machine.TEXT):
+    for mode in (machine.WINDOW, machine.PHONE, machine.TEXT):
         line = machine.command("qemu", mode, 512, disk)
         assert all(part.isascii() for part in line) and "file=disks/My disk.img" in " ".join(line)
         assert "none" == line[line.index("-nic") + 1] and ("-display" in line) == (mode == machine.TEXT)
@@ -823,7 +823,7 @@ def test_qemu_gets_only_short_plain_paths(store, home):
 
 def test_the_network_can_be_switched_off(pc):
     """On, programs reach out and nothing reaches in. Off, there is no network device at all."""
-    for mode in (machine.WINDOW, machine.TEXT):
+    for mode in (machine.WINDOW, machine.PHONE, machine.TEXT):
         on, off = (machine.command("qemu", mode, 512, None, network=n) for n in (True, False))
         assert machine.command("qemu", mode, 512, None) == on and sorted(on) == sorted(off + machine.NETWORK)
         assert "virtio-rng-device" in off and "fwd" not in " ".join(on) and not any("net" in part for part in off)
