@@ -4,9 +4,22 @@
 #include "gfx.h"
 #include "kernel.h"
 
+/* The size is chosen when the system starts: "screen=375x667" on the kernel's command line, else this one.
+ * Everything is measured in points. A point is zoom x zoom pixels on the device, so a sharp little
+ * screen shows the same picture as a big one. A screen that is higher than wide belongs to a phone. */
+#define SCREEN_MAX_W 1280
+#define SCREEN_MAX_H 1600
+extern int screen_w, screen_h, screen_zoom;
+#define SCREEN_W screen_w
+#define SCREEN_H screen_h
+#define SCREEN_UPRIGHT (screen_h > screen_w)
+/* Takes "screen=WIDTHxHEIGHT" from the front of the command line and returns the rest of it.
+ * A size that makes no sense is reported and changes nothing. */
+const char *screen_option(const char *args);
+/* Part of one row, in points, to its place on the device. */
+void screen_row(const struct surface *device, const uint32_t *row, int x, int y, int w);
+
 /* fwcfg.c: QEMU's firmware configuration device, used to switch on ramfb */
-#define SCREEN_W 1280
-#define SCREEN_H 800
 /* False when there is no screen. With fb_pa 0 it only looks for one. */
 bool ramfb_start(uint64_t fb_pa, unsigned w, unsigned h);
 

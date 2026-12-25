@@ -199,9 +199,9 @@ static int notes(void) {
 static int look(void) {
     struct app_look was, now;
     STEP(1, sys_app_look(NULL, &was) == 0);
-    struct app_look bad[] = { { APP_ACCENTS, 0, 3, 0 }, { ~0u, 0, 3, 0 }, { 0, APP_CLOCKS, 3, 0 }, { 0, 0, 0, 0 }, { 0, 0, APP_SPEEDS + 1, 0 } };
+    struct app_look bad[] = { { APP_ACCENTS, 0, 3, 0, 0 }, { ~0u, 0, 3, 0, 0 }, { 0, APP_CLOCKS, 3, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, APP_SPEEDS + 1, 0, 0 } };
     for (int i = 0; i < 5; i++) STEP(2, sys_app_look(&bad[i], NULL) == E_INVAL);
-    struct app_look to = { 2, 1, 5, 0x00ffffff };                /* the colour is not ours to choose */
+    struct app_look to = { 2, 1, 5, 0x00ffffff, 0 };                /* the colour is not ours to choose */
     STEP(3, sys_app_look(&to, &now) == 0 && now.accent == 2 && now.clock == 1 && now.speed == 5 && now.colour != 0xffffff);
     STEP(4, sys_app_look(&was, &now) == 0 && now.colour == was.colour);
     return 0;

@@ -183,15 +183,14 @@ void app_compose_row(uint32_t *out, const uint32_t *from, int x, int y, int w) {
     }
 }
 static void show(struct rect r) {           /* scene to front */
-    static uint32_t line[SCREEN_W];
+    static uint32_t line[SCREEN_MAX_W];
     struct rect common;
     if (!overlap(r, (struct rect){ 0, 0, SCREEN_W, SCREEN_H }, &r)) return;
     bool pointer = app_pointer.present && overlap(r, pointer_rect(), &common);
-    if (!pointer) { gfx_blit(front, r.x, r.y, &scene, r); return; }
     for (int y = r.y; y < r.y + r.h; y++) {
-        app_compose_row(line, scene.px + y * scene.stride + r.x, r.x, y, r.w);
-        uint32_t *to = front->px + y * front->stride + r.x;
-        for (int i = 0; i < r.w; i++) to[i] = line[i];
+        const uint32_t *row = scene.px + y * scene.stride + r.x;
+        if (pointer) { app_compose_row(line, row, r.x, y, r.w); row = line; }
+        screen_row(front, row, r.x, y, r.w);
     }
 }
 

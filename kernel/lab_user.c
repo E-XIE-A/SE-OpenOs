@@ -8,7 +8,7 @@
 
 unsigned long lab_user_acts, lab_user_opened;
 static struct keys hands;                   /* shift and control as they are held down */
-static int at_x = SCREEN_W / 2, at_y = SCREEN_H / 2;
+static int at_x = 640, at_y = 400;            /* somewhere on the screen */
 enum { ESC = 1, BACKSPACE = 14, TAB = 15, W = 17, ENTER = 28, CTRL = 29, SHIFT = 42, N = 49, M = 50, ALT = 56, SPACE = 57, F1 = 59,
        HOME = 102, UP = 103, PAGE_UP = 104, LEFT = 105, RIGHT = 106, END = 107, DOWN = 108, PAGE_DOWN = 109, DELETE = 111 };
 

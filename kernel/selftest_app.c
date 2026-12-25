@@ -189,7 +189,7 @@ static void test_input(void) {
     app_key(&k, SHIFT, 0);
     if (w) { w->want_w = 360; w->want_h = 160; }
     with(&k, ALT, 17);
-    struct app_look go = { 0, 0, 5, 0 }, was = app_look;        /* the program waits for this before it reads anything */
+    struct app_look go = { 0, 0, 5, 0, 0 }, was = app_look;        /* the program waits for this before it reads anything */
     app_look_set(&go);
     app_unlock();
     status = w ? finish(a) : 98;
@@ -383,7 +383,7 @@ static void test_rare_cases(void) {
 
     app_note(NULL, "A message with a coloured line.");
     thread_sleep(3);
-    struct app_look was = app_look, other = { (was.accent + 1) % APP_ACCENTS, was.clock, was.speed, 0 };
+    struct app_look was = app_look, other = { (was.accent + 1) % APP_ACCENTS, was.clock, was.speed, 0, 0 };
     app_lock();
     app_look_set(&other);
     app_look_changed();
@@ -442,7 +442,7 @@ static void test_pointer(void) {
     check(ok, "pointer: it is cut off at the edges of the picture");
 }
 static bool parse(const char *text, unsigned accent, unsigned clock, unsigned speed) {
-    struct app_look look = { 1, 1, 1, 0 };
+    struct app_look look = { 1, 1, 1, 0, 0 };
     size_t n = 0;
     while (text[n]) n++;
     app_look_parse(text, n, &look);
@@ -451,7 +451,7 @@ static bool parse(const char *text, unsigned accent, unsigned clock, unsigned sp
 static void test_settings(void) {
     bool ok = parse("accent=steel\nclock=12\npointer=5\n", 2, 2, 5) && parse("pointer=2", 1, 1, 2) && parse("", 1, 1, 1);
     ok = ok && parse("accent=\nclock\n=\n===\npointer=0\npointer=6\npointer=33\naccent=steely\naccent=stee\nclock=uptime", 1, 0, 1) && parse("\n\naccent=copper\r\n", 1, 1, 1);
-    struct app_look look = { 0, 0, 3, 0 };
+    struct app_look look = { 0, 0, 3, 0, 0 };
     static char noise[512];
     uint32_t r = 5;
     for (int round = 0; round < 200; round++) {

@@ -174,5 +174,9 @@ struct app_note { uint64_t number, ticks; char from[NAME_MAX], text[APP_NOTE_MAX
 #define APP_ACCENTS 5
 enum { APP_CLOCK_UPTIME, APP_CLOCK_24, APP_CLOCK_12, APP_CLOCKS };
 #define APP_SPEEDS  5                       /* pointer speed 1 to 5 */
-struct app_look { uint32_t accent, clock, speed, colour; };     /* colour of that accent: only read */
+struct app_look {
+    uint32_t accent, clock, speed;
+    uint32_t colour;                        /* of that accent: only read */
+    uint32_t touch;                         /* 1: a phone. One window fills the screen, and a finger needs big rows and buttons: only read */
+};
 #endif

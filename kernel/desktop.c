@@ -14,6 +14,32 @@ static struct surface front, back;          /* front is what the device shows, b
 static struct dirty changes;
 static bool active, have_keys;
 static struct cell shown[TERM_ROWS * TERM_COLS];
+int screen_w = 1280, screen_h = 800, screen_zoom = 1;
+
+const char *screen_option(const char *args) {
+    static const char name[] = "screen=";
+    const char *s = args;
+    int size[2] = { 0, 0 };
+    for (const char *n = name; *n; n++, s++) if (*s != *n) return args;
+    for (int i = 0; i < 2; i++) {
+        while (*s >= '0' && *s <= '9' && size[i] <= SCREEN_MAX_H) size[i] = size[i] * 10 + (*s++ - '0');
+        if (!i && *s++ != 'x') break;
+    }
+    bool good = size[0] >= 320 && size[0] <= SCREEN_MAX_W && size[1] >= 480 && size[1] <= SCREEN_MAX_H && (!*s || *s == ' ');
+    if (good) { screen_w = size[0]; screen_h = size[1]; }
+    else kprintf("The screen size after 'screen=' is not usable. It stays %dx%d.\n", screen_w, screen_h);
+    for (s = args; *s && *s != ' ';) s++;
+    while (*s == ' ') s++;
+    return s;
+}
+
+void screen_row(const struct surface *device, const uint32_t *in, int x, int y, int w) {
+    uint32_t *out = device->px + y * screen_zoom * device->stride + x * screen_zoom;
+    if (screen_zoom == 1) { memcpy(out, in, (size_t)w * 4); return; }
+    uint32_t *first = out;
+    for (int i = 0; i < w; i++) for (int k = 0; k < screen_zoom; k++) *out++ = in[i];
+    for (int k = 1; k < screen_zoom; k++) memcpy(first + k * device->stride, first, (size_t)(w * screen_zoom) * 4);
+}
 
 bool screen_active(void) { return active; }
 const struct surface *screen_front(void) { return &front; }
@@ -342,7 +368,8 @@ void screen_panic(void) {
     if (!active || entered) return;         /* a fault while drawing this must not start it again */
     entered = true;
     struct surface s;
-    gfx_surface(&s, front.px, SCREEN_W, SCREEN_H, SCREEN_W, NULL);
+    bool same = screen_zoom == 1;           /* else it is drawn on the desktop's picture first and then enlarged */
+    gfx_surface(&s, same ? front.px : back.px, SCREEN_W, SCREEN_H, same ? front.stride : back.stride, NULL);
     gfx_blend(&s, (struct rect){ 0, BAR_H, SCREEN_W, SCREEN_H - BAR_H }, C_DESK, 150);    /* out of date from now on */
     gfx_fill(&s, (struct rect){ 0, 0, SCREEN_W, BAR_H }, C_ALERT);
     gfx_fill(&s, (struct rect){ 0, BAR_H, SCREEN_W, 1 }, C_DESK);
@@ -353,6 +380,7 @@ void screen_panic(void) {
     panel(&s, MAIN_X, MAIN_Y, MAIN_W, MAIN_H, C_ALERT, "kernel panic", C_ALERT);
     console_term()->back = 0;
     term_draw(console_term(), &s, TERM_X, TERM_Y, NULL);
+    for (int y = 0; !same && y < SCREEN_H; y++) screen_row(&front, s.px + y * s.stride, 0, y, SCREEN_W);
 
     while (uart_getc() >= 0 || (have_keys && kbd_pressed())) { }    /* forget keys from before */
     while (uart_getc() < 0 && !(have_keys && kbd_pressed())) timer_pause();
