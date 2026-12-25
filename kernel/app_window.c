@@ -69,6 +69,7 @@ static bool take(const struct process *p, struct app_event *out) {     /* interr
         for (uint32_t type = APP_CLOSE; type <= APP_LOOK; type++) {
             if (!(w->waiting >> type & 1)) continue;
             w->waiting &= ~(1u << type);
+            if (type == APP_CLOSE) { w->closing = true; w->refused = false; }
             *out = (struct app_event){ .type = type, .window = (uint32_t)i };
             if (type == APP_RESIZE) { out->x = w->want_w; out->y = w->want_h; }
             if (type == APP_FOCUS) out->x = app_focused() == i;
@@ -87,6 +88,7 @@ int app_focused(void) {
 static void focus_moved(int before) {
     int now = app_focused();
     if (now == before) return;
+    if (SCREEN_UPRIGHT) phone_touch_forget();           /* the finger and half a key belong to the window that was there */
     if (before >= 0 && app_windows[before].used) { app_damage_window(&app_windows[before]); post_flag(&app_windows[before], APP_FOCUS); }
     if (now >= 0) { app_damage_window(&app_windows[now]); post_flag(&app_windows[now], APP_FOCUS); }
     app_tabs_changed = true;
@@ -107,6 +109,7 @@ void app_raise(int id) {
     move_in_order(id, app_open_count - 1);
     app_damage_window(&app_windows[id]);
     focus_moved(before);
+    if (SCREEN_UPRIGHT) phone_list_show(false);
     app_tabs_changed = true;
 }
 void app_hide(int id) {                      /* hidden windows are at the back, so the next one gets the keys */
@@ -202,7 +205,15 @@ void app_show_keyboard(int id, bool on) {
     app_damage_window(w);
     if (app_focused() == id) app_damage((struct rect){ 0, PHONE_STATUS + phone_space(true), SCREEN_W, PHONE_KEYS });
     app_tabs_changed = true;                /* the button for it looks different */
-    tell_size(w);
+    if (id) tell_size(w); else term_set_rows(console_term(), phone_rows(w->h));
+}
+static void take_wants(int id, unsigned wants) {
+    struct window *w = &app_windows[id];
+    bool had = w->wants & APP_WANTS_TEXT, text = wants & APP_WANTS_TEXT;
+    w->wants = wants;
+    if (!had) w->put_away = false;          /* a new question, so the keyboard comes even if it was put away before */
+    if (text && !w->put_away) app_show_keyboard(id, true);
+    if (had && !text) app_show_keyboard(id, false);
 }
 static int64_t open_window(struct process *p, uint64_t in) {
     struct app_window want;
@@ -230,6 +241,7 @@ static int64_t open_window(struct process *p, uint64_t in) {
             irq_restore(flags);
             app_order[app_open_count++] = id;
             if (!front) move_in_order(id, place_of(before));       /* right behind it */
+            else if (SCREEN_UPRIGHT) phone_list_show(false);
             post_flag(w, APP_FOCUS);
             if (SCREEN_UPRIGHT) tell_size(w);
             app_damage_window(w);
@@ -387,6 +399,8 @@ static int64_t event(struct process *p, uint64_t out, uint64_t limit, uint64_t h
     uint64_t start = ticks(), end = limit > UINT64_MAX - start ? UINT64_MAX : start + limit;
     uint64_t flags = irq_save();
     bool got = false;
+    for (int i = 1; i < APP_WINDOWS; i++)   /* it is here again with a window that it was asked to close */
+        if (app_windows[i].used && app_windows[i].owner == p && app_windows[i].closing) { app_windows[i].closing = false; app_windows[i].refused = true; }
     while (!process_killed()) {
         if ((got = take(p, &e))) break;
         if (pipe && pipe_ready(pipe, &ready) && (got = ready)) break;
@@ -428,7 +442,7 @@ int64_t app_syscall(struct process *p, uint64_t nr, uint64_t a0, uint64_t a1, ui
     case SYS_APP_WANTS:
         if (a1 & ~(uint64_t)(APP_WANTS_TEXT | APP_WANTS_DRAGS)) return E_INVAL;
         app_lock();
-        w->wants = (unsigned)a1;
+        take_wants((int)a0, (unsigned)a1);
         app_unlock();
         return 0;
     case SYS_APP_SIZE:  return resize(p, w, a1, a2);
@@ -459,6 +473,7 @@ void app_ask_to_close(int id) {
         return;
     }
     if (!(w->waiting >> APP_CLOSE & 1)) w->asked = ticks();
+    w->closing = w->refused = false;
     post_flag(w, APP_CLOSE);
 }
 static void ask_for_size(struct window *w, int width, int height) {
@@ -564,10 +579,20 @@ static int window_at(int x, int y) {
     }
     return -1;
 }
-static void tell(int id, int x, int y, unsigned buttons) {
+void app_tell(int id, int x, int y, unsigned buttons) {
     struct window *w = &app_windows[id];
     struct rect r = app_inside(w);
     post(w, (struct app_event){ .type = APP_POINTER, .x = x - r.x, .y = y - r.y, .buttons = buttons });
+}
+void app_tell_gone(int id) { post(&app_windows[id], (struct app_event){ .type = APP_POINTER, .x = -1, .y = -1 }); }
+void app_wheel(int id, int steps, int points) {         /* from a finger: a slow program gets one long way instead of many short ones */
+    struct window *w = &app_windows[id];
+    uint64_t flags = irq_save();
+    struct app_event *last = w->count ? &w->queue[(w->first + w->count - 1) % (sizeof w->queue / sizeof *w->queue)] : NULL;
+    bool joined = last && last->type == APP_WHEEL;
+    if (joined) { last->x += points; last->y += steps; }
+    irq_restore(flags);
+    if (!joined) post(w, (struct app_event){ .type = APP_WHEEL, .x = points, .y = steps });
 }
 static void press(int x, int y, unsigned buttons) {
     for (int i = 0; i < APP_TOASTS; i++) if (app_toasts[i].until && in(app_toast_rect(i), x, y)) { app_toast_drop(i); return; }
@@ -591,11 +616,12 @@ static void press(int x, int y, unsigned buttons) {
         resizing = id;
         grab_x = w->w - x;
         grab_y = w->h - y;
-    } else { holding = id; tell(id, x, y, buttons); }
+    } else { holding = id; app_tell(id, x, y, buttons); }
 }
 void app_pointer_event(int x, int y, unsigned buttons, int wheel) {
     static unsigned was;
     static int armed;                       /* the title button that was pressed: window * 4 + tool */
+    if (SCREEN_UPRIGHT) { phone_pointer(x, y, buttons & 1, wheel); return; }
     bool down = buttons & 1, before = was & 1;
     int over = window_at(x, y), tool = y > BAR_H && over >= 0 ? app_tool_at(&app_windows[over], x, y) : 0;
     int hot = tool ? over * 4 + tool : 0;
@@ -614,7 +640,7 @@ void app_pointer_event(int x, int y, unsigned buttons, int wheel) {
         ask_for_size(&app_windows[resizing], x + grab_x, y + grab_y);
         if (!down) resizing = -1;
     } else if (holding >= 0) {              /* it hears everything until all buttons are up */
-        tell(holding, x, y, buttons);
+        app_tell(holding, x, y, buttons);
         if (!buttons) holding = -1;
     } else if (buttons & ~was) {
         armed = down ? hot : 0;
@@ -624,8 +650,8 @@ void app_pointer_event(int x, int y, unsigned buttons, int wheel) {
         armed = 0;
     } else {
         int now = over == app_focused() && over > 0 && !tool && y - app_windows[over].y > TITLE_H ? over : -1;
-        if (inside >= 0 && inside != now) post(&app_windows[inside], (struct app_event){ .type = APP_POINTER, .x = -1, .y = -1 });
-        if (now >= 0) tell(now, x, y, buttons);
+        if (inside >= 0 && inside != now) app_tell_gone(inside);
+        if (now >= 0) app_tell(now, x, y, buttons);
         inside = now;
     }
     if (wheel && over == 0) term_scroll(console_term(), wheel * 3);

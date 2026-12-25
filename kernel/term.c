@@ -51,6 +51,14 @@ void term_scroll(struct term *t, int lines) {
     irq_restore(flags);
 }
 
+void term_set_rows(struct term *t, int rows) {
+    uint64_t flags = irq_save();
+    t->rows = rows;
+    if (t->back > history(t)) t->back = history(t);
+    t->version++;
+    irq_restore(flags);
+}
+
 /* ---- colouring: plain lines get a little emphasis where it helps ---- */
 static int find(const struct cell *row, int cols, const char *word) {
     int n = 0;

@@ -32,6 +32,7 @@ static bool may_send(uint64_t pid) {        /* interrupts masked */
 }
 static struct rect toast_area(void) {
     struct rect top = app_toast_rect(APP_TOASTS - 1), low = app_toast_rect(0);
+    if (SCREEN_UPRIGHT) return (struct rect){ low.x, low.y, low.w, PHONE_TOAST };       /* one that has gone may have been higher */
     return (struct rect){ low.x, top.y, low.w, low.y + low.h - top.y };
 }
 int app_note(const struct process *from, const char *text) {

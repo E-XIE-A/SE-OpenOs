@@ -41,9 +41,9 @@ __attribute__((no_stack_protector)) void kernel_main(void) {
     storage_init();
     perm_audit_init();
     net_init();
-    screen_init();
-
     const char *mode = args;
+    screen_init(!mode[0]);
+
     if (streq(mode, "test=all")) {
         int failures = selftest_run();
         perm_audit_flush();

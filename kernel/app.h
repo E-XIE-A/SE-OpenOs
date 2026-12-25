@@ -40,7 +40,8 @@ struct window {
     unsigned first, count, waiting;         /* waiting: 1 << type of events that are kept outside the queue */
     int want_w, want_h;
     unsigned wants;                         /* APP_WANTS_ bits: only a phone looks at them */
-    bool keyboard;                          /* on a phone: the keyboard is shown under this window */
+    bool keyboard, put_away;                /* on a phone: the keyboard is shown under this window; the user has put it away */
+    bool closing, refused;                  /* it has taken a close request; and it has gone on without closing */
     uint64_t asked;                         /* when the last close request was made */
 };
 #define APP_FRAME_W(win) ((win)->w + 2)
@@ -57,6 +58,9 @@ void app_ask_to_close(int id);              /* a program decides itself; one tha
 void app_go_home(void);                     /* on a phone: the launcher to the front. It is started when it is not there */
 int app_home(void);                         /* the window of the launcher, or -1 */
 void app_show_keyboard(int id, bool on);    /* on a phone: under this window */
+void app_tell(int id, int x, int y, unsigned buttons);          /* the pointer, at a place on the screen */
+void app_tell_gone(int id);                 /* the pointer is not in this window any more */
+void app_wheel(int id, int steps, int points);
 int64_t app_syscall(struct process *p, uint64_t nr, uint64_t a0, uint64_t a1, uint64_t a2);
 void app_process_exit(struct process *p, int status);           /* takes its windows away */
 void app_console_window(uint32_t *px);                          /* the picture has the size of the main panel's inside */
@@ -96,6 +100,7 @@ struct app_pointer_state { int x, y, wheel, rest_x, rest_y; unsigned buttons; in
 void app_pointer_feed(struct app_pointer_state *s, unsigned type, unsigned code, uint32_t value, unsigned speed);
 void app_pointer_init(void);
 void app_pointer_poll(void);
+bool app_pointer_pressed(void);             /* has a button gone down? For the panic screen: it touches nothing else */
 
 /* ---- app_note.c: notifications and settings ---- */
 #define APP_NOTES 32

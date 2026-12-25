@@ -69,6 +69,16 @@ int key_event(struct keys *k, unsigned code, unsigned value) {
     return (letter ? shift != k->caps : shift) ? shifted[code] : c;
 }
 
+bool kbd_code_of(char c, unsigned *code, bool *shift) {
+    for (unsigned i = 1; i < sizeof plain - 1; i++) {
+        if (i == 55 || (plain[i] != c && shifted[i] != c)) continue;    /* 55: the star of the number pad */
+        *code = i;
+        *shift = plain[i] != c;
+        return c >= 32;
+    }
+    return false;
+}
+
 /* ---- the queue ---- */
 int kbd_take(const struct kbd_used *used, uint16_t *next, uint64_t *owned) {
     uint16_t waiting = (uint16_t)(used->idx - *next);
@@ -104,19 +114,20 @@ static bool next_event(struct kbd_event *e) {
     REG(NOTIFY) = 0;
     return true;
 }
+void kbd_key(struct keys *k, unsigned code, unsigned value) {
+    if (app_key(k, code, value)) return;    /* for a window, or a shortcut */
+    int key = key_event(k, code, value);
+    if (key == KEY_PAGE_UP) term_scroll(console_term(), console_term()->rows - 2);
+    else if (key == KEY_PAGE_DOWN) term_scroll(console_term(), 2 - console_term()->rows);
+    else if (key != KEY_NONE) {
+        term_scroll(console_term(), -TERM_LINES);                       /* typing returns to the end */
+        input_push((char)key);
+    }
+}
 void kbd_poll(void) {
     struct kbd_event e;
-    for (unsigned i = 0; i < 2 * KBD_QUEUE && next_event(&e); i++) {    /* bounded: a busy device must not hold us */
-        if (e.type != 1) continue;
-        if (app_key(&keys, e.code, e.value)) continue;                  /* for a window, or a shortcut */
-        int key = key_event(&keys, e.code, e.value);
-        if (key == KEY_PAGE_UP) term_scroll(console_term(), console_term()->rows - 2);
-        else if (key == KEY_PAGE_DOWN) term_scroll(console_term(), 2 - console_term()->rows);
-        else if (key != KEY_NONE) {
-            term_scroll(console_term(), -TERM_LINES);                   /* typing returns to the end */
-            input_push((char)key);
-        }
-    }
+    for (unsigned i = 0; i < 2 * KBD_QUEUE && next_event(&e); i++)      /* bounded: a busy device must not hold us */
+        if (e.type == 1) kbd_key(&keys, e.code, e.value);
 }
 bool kbd_pressed(void) {
     struct kbd_event e;
