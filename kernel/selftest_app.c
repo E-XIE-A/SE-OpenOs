@@ -470,8 +470,8 @@ static void test_settings(void) {
 
 static void test_screen_option(void) {      /* it comes from outside, and a line of the picture has a fixed length */
     static const struct { const char *text; int w, h; const char *rest; } cases[] = {
-        { "screen=375x667", 375, 667, "" }, { "screen=320x480 test=all", 320, 480, "test=all" }, { "screen=1280x1600   x y", 1280, 1600, "x y" },
-        { "screen=319x667", 0, 0, "" }, { "screen=375x479 a", 0, 0, "a" }, { "screen=1281x800", 0, 0, "" }, { "screen=800x1601", 0, 0, "" },
+        { "screen=375x667", 375, 667, "" }, { "screen=320x480 test=all", 320, 480, "test=all" }, { "screen=640x1200   x y", 640, 1200, "x y" }, { "screen=1280x1200", 1280, 1200, "" },
+        { "screen=319x667", 0, 0, "" }, { "screen=375x479 a", 0, 0, "a" }, { "screen=1281x800", 0, 0, "" }, { "screen=1280x1201", 0, 0, "" }, { "screen=641x1200", 0, 0, "" }, { "screen=640x1201", 0, 0, "" },
         { "screen=", 0, 0, "" }, { "screen=375", 0, 0, "" }, { "screen=375x", 0, 0, "" }, { "screen=x667 b", 0, 0, "b" }, { "screen=375x667x", 0, 0, "" },
         { "screen=-375x667", 0, 0, "" }, { "screen=4294967671x667", 0, 0, "" }, { "screen=99999999999999999999x99999999999999999999 c", 0, 0, "c" },
         { "test=all", 0, 0, "test=all" }, { "screen", 0, 0, "screen" }, { "", 0, 0, "" } };

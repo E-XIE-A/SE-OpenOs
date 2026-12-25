@@ -8,7 +8,9 @@
  * Everything is measured in points. A point is zoom x zoom pixels on the device, so a sharp little
  * screen shows the same picture as a big one. A screen that is higher than wide belongs to a phone. */
 #define SCREEN_MAX_W 1280
-#define SCREEN_MAX_H 1600
+#define SCREEN_MAX_H 1200
+#define PHONE_MAX_W 640
+#define PHONE_MAX_H SCREEN_MAX_H
 extern int screen_w, screen_h, screen_zoom;
 #define SCREEN_W screen_w
 #define SCREEN_H screen_h
