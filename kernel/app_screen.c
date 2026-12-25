@@ -235,7 +235,7 @@ void app_present(void) {
     for (int i = 0; i < app_open_count; i++) {
         struct window *w = &app_windows[app_order[i]];
         struct rect r, inside = app_inside(w);
-        bool seen = SCREEN_UPRIGHT ? app_order[i] == app_focused() : !w->hidden;
+        bool seen = SCREEN_UPRIGHT ? app_order[i] == phone_front() : !w->hidden;
         for (int k = 0; k < w->changes.n && seen; k++) {
             r = w->changes.r[k];
             r.x += inside.x;

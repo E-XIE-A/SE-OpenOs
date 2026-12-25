@@ -287,21 +287,31 @@ static void draw_console(void) {
         memset(shown, 0xff, sizeof shown);
     }
     uint32_t v = t->version;                /* read first: anything printed later is drawn next time */
-    if (v == version && !first) return;
+    if ((v == version && !first) || (SCREEN_UPRIGHT && phone_front())) return;     /* a phone shows it alone or not at all */
     first = false;
     version = v;
     if (SCREEN_UPRIGHT) term_draw(t, &w->s, (SCREEN_W - t->cols * FONT_W) / 2, PHONE_TEXT, shown);
     else term_draw(t, &w->s, TERM_X - MAIN_X - 1, TERM_Y - MAIN_Y - TITLE_H - 1, shown);
     struct text s = {0};
     if (t->back) {
+        if (SCREEN_UPRIGHT) put_str(&s, ", ");
         put_num(&s, (uint64_t)t->back, 1, ' ');
-        put_str(&s, " lines up  (Page Down)");
+        put_str(&s, SCREEN_UPRIGHT ? " lines up" : " lines up  (Page Down)");
     }
     if (streq(s.s, w->note)) return;
     for (size_t i = 0; i < sizeof w->note; i++) w->note[i] = i < sizeof w->note - 1 ? s.s[i] : '\0';
     app_damage((struct rect){ w->x, w->y, APP_FRAME_W(w), TITLE_H });
 }
 
+/* A program that the user asked for with a key or a button of the system. */
+static void start_program(const char *name) {
+    static int launcher;
+    bool same = streq(name, "launcher");
+    if (same && launcher > 0 && !proc_finished((uint64_t)launcher)) return;     /* it is on its way: a slow PC, and an impatient finger */
+    int pid = proc_spawn_detached(name, "");
+    if (pid < 0) app_note(NULL, "Too many programs are running.");
+    if (same) launcher = pid;
+}
 static void screen_thread(void *arg) {
     (void)arg;
     uint64_t next = 0;
@@ -309,6 +319,7 @@ static void screen_thread(void *arg) {
         app_lock();
         if (have_keys) kbd_poll();
         app_pointer_poll();
+        if (SCREEN_UPRIGHT) phone_touch_tick();
         if (active) {
             if (app_look_new) {
                 app_look_new = false;
@@ -331,12 +342,12 @@ static void screen_thread(void *arg) {
         }
         const char *wanted = app_take_wanted();
         app_unlock();
-        if (wanted && proc_spawn_detached(wanted, "") < 0) app_note(NULL, "Too many programs are running.");
+        if (wanted) start_program(wanted);
         thread_sleep(FRAME);
     }
 }
 
-void screen_init(void) {
+void screen_init(bool home) {
     uint64_t pa = 0;
     if (ramfb_start(0, 0, 0)) pa = pmm_alloc_contig(3 * FB_PAGES + CONSOLE_PAGES);
     app_look_load();
@@ -345,7 +356,11 @@ void screen_init(void) {
         gfx_surface(&back, (uint32_t *)P2V(pa + FB_PAGES * PAGE_SIZE), SCREEN_W, SCREEN_H, SCREEN_W, &changes);
         app_screen_init(&front, &back, (uint32_t *)P2V(pa + 2 * FB_PAGES * PAGE_SIZE));
         app_console_window((uint32_t *)P2V(pa + 3 * FB_PAGES * PAGE_SIZE));
-        if (SCREEN_UPRIGHT) { phone_screen_init(&back); phone_draw(); }
+        if (SCREEN_UPRIGHT) {
+            if (home) { app_hide(0); app_go_home(); }
+            phone_screen_init(&back);
+            phone_draw();
+        }
         else { draw_frame(); app_draw_tabs(&back); }
         app_present();                      /* the first picture is ready before the screen is on */
         active = ramfb_start(pa, SCREEN_W, SCREEN_H);
@@ -359,6 +374,7 @@ void screen_init(void) {
     if (active) kprintf("[ok] screen: %dx%d\n", SCREEN_W, SCREEN_H);
     if (have_keys) kprintf("[ok] keyboard\n");
     if (active) app_pointer_init();
+    if (SCREEN_UPRIGHT && active) { app_windows[0].wants = APP_WANTS_TEXT; app_show_keyboard(0, true); }
     if ((active || have_keys) && thread_create("screen", screen_thread, NULL) < 0) panic("cannot start the screen thread");
 }
 

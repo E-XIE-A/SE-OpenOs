@@ -193,7 +193,7 @@ void log_show(void);
 int64_t sys_log_read(uint64_t root, uint64_t from, uint64_t out);
 uint64_t process_root(struct process *p);
 /* desktop.c, term.c: the rest is in screen.h */
-void screen_init(void);
+void screen_init(bool home);
 void screen_putc(char c);
 void screen_panic(void);
 int input_pop(void);
