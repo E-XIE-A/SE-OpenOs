@@ -367,8 +367,10 @@ void crash_overflow(void) {
 }
 
 void selftest_app(void);                    /* selftest_app.c */
+void selftest_block(void (*check)(bool ok, const char *name));     /* selftest_block.c */
 int selftest_run(void) {
     passed = failed = 0;
+    selftest_block(check);
     test_pmm();
     test_vmm();
     test_user_mapping();

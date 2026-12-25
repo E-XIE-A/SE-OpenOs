@@ -88,10 +88,16 @@ static bool read_device(uint8_t seed[SEED]) {
     for (uint32_t i = 1; i < SEED; i++) plausible = plausible || seed[i] != seed[0];
     return have == SEED && plausible;
 }
+/* QEMU's device tree is some KiB of text in an area of 1 MiB. The rest is empty and would only take time. */
+static size_t text_of(const uint32_t *tree, size_t size) {
+    size_t nodes = (size_t)__builtin_bswap32(tree[2]) + __builtin_bswap32(tree[9]), names = (size_t)__builtin_bswap32(tree[3]) + __builtin_bswap32(tree[8]);
+    size_t end = nodes > names ? nodes : names;
+    return end < 40 || end > size ? size : end;
+}
 void perm_random_init(const void *device_tree, size_t size) {
     uint64_t sample[33];
     uint8_t seed[SEED];
-    perm_random_mix(device_tree, size);
+    perm_random_mix(device_tree, text_of(device_tree, size));
     for (int i = 0; i < 32; i++) {
         for (uint64_t n = read_sysreg(cntvct_el0) & 63; n; n--) __asm__ volatile("");
         sample[i] = read_sysreg(cntvct_el0);

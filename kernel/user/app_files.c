@@ -1,4 +1,4 @@
-/* The file manager. */
+/* The file manager. On a phone one tap opens, and the three dots at the end of a row ask what else to do. */
 #include "app.h"
 #define MOST 512
 struct item { char name[FILE_NAME_MAX]; uint64_t size; bool folder; };
@@ -9,7 +9,7 @@ static char folder[PATH_MAX] = "/";
 static struct app a;
 static struct app_list list;
 static struct app_field field;
-static enum { BROWSE, NEW_FOLDER, RENAME, REMOVE } mode;
+static enum { BROWSE, NEW_FOLDER, RENAME, REMOVE, ITEM } mode;             /* ITEM: only on a phone */
 static const char *problem;
 static char said[96];
 
@@ -68,6 +68,17 @@ static void open_item(int i) {
     bool program = n == 4 && start[0] == 0x7f && start[1] == 'E' && start[2] == 'L' && start[3] == 'F';
     int64_t pid = program ? app_start_file(path) : app_start("editor", path);
     if (pid < 0) problem = app_reason(pid);
+}
+static void new_file(void) {                /* the editor makes it when it is saved */
+    char path[PATH_MAX];
+    struct file_stat st;
+    bool slash = false;
+    for (int i = 0; i < field.n; i++) slash = slash || field.text[i] == '/';
+    if (!join(path, field.text)) return;
+    int64_t rc = !field.n || slash ? E_INVAL : sys_stat(path, &st) == 0 ? E_EXIST : app_start("editor", path);
+    if (rc < 0) { problem = app_reason(rc); return; }
+    mode = BROWSE;
+    a.focus = 0;
 }
 static void finish(int64_t rc, const char *what, const char *name) {
     if (rc < 0) { problem = app_reason(rc); return; }
@@ -147,11 +158,104 @@ static void bottom_row(int y) {
     if (app_button(&a, cancel, y, 0, "Cancel", APP_PLAIN) || app_key_is(&a, APP_KEY_ESC, 0)) { mode = BROWSE; a.focus = 0; app_redraw(&a); return; }
     if (app_button(&a, ok, y, 0, yes, mode == REMOVE ? APP_DANGER : APP_MAIN) || go) act();
 }
+/* ---- on a phone ---- */
+static void phone_row(struct app *app, int i, struct rect r, uint32_t ink) {
+    int x = r.x, y = r.y + (r.h - 24) / 2;
+    if (items[i].folder) {
+        app_round(app, (struct rect){ x, y, 12, 8 }, 2, app->look.colour);
+        app_round(app, (struct rect){ x, y + 4, 28, 19 }, 3, app->look.colour);
+    } else {
+        app_round(app, (struct rect){ x + 4, y - 1, 20, 26 }, 3, C_DIM);
+        for (int k = 0; k < 3; k++) gfx_fill(&a.s, (struct rect){ x + 8, y + 5 + 5 * k, k == 2 ? 7 : 12, 2 }, C_PANEL);
+    }
+    struct app_str s = {0};
+    if (items[i].folder) app_add(&s, "folder"); else app_add_size(&s, items[i].size);
+    app_text_fit(app, x + 44, r.y + 11, (r.w - 44) / FONT_W, items[i].name, ink);
+    app_text(app, x + 44, r.y + 29, s.s, C_DIM);
+}
+#define SHEET_TEXT 62                       /* a title, and two lines below it */
+static int sheet_high(int of) {
+    if (of == BROWSE) return 0;
+    int parts = of == ITEM ? 44 + TOUCH_HIGH + TOUCH_GAP + TOUCH_HIGH : SHEET_TEXT + TOUCH_HIGH + (of == REMOVE ? 0 : TOUCH_HIGH + TOUCH_GAP);
+    return parts + 2 * TOUCH_SIDE;
+}
+static bool beside(int y, int n, int i, const char *label, enum app_kind kind) {
+    struct rect r = app_beside(&a, y, n, i);
+    return app_button(&a, r.x, r.y, r.w, label, kind);
+}
+static void sheet(void) {
+    const char *name = mode == NEW_FOLDER ? "" : items[list.selected].name;
+    int high = sheet_high(mode), y = app_sheet(&a, high), cols = (a.w - 2 * TOUCH_SIDE) / FONT_W;
+    struct app_str s = {0};
+    if (mode == ITEM) {
+        app_text_fit(&a, TOUCH_SIDE, y, cols, name, C_BRIGHT);
+        if (items[list.selected].folder) app_add(&s, "folder"); else app_add_size(&s, items[list.selected].size);
+        app_text(&a, TOUCH_SIDE, y + APP_LINE, s.s, C_DIM);
+        y += 44;
+        if (beside(y, 2, 0, "Open", APP_PLAIN)) { mode = BROWSE; open_item(list.selected); }
+        else if (beside(y, 2, 1, "Rename", APP_PLAIN)) ask(RENAME);
+        else if (beside(y += TOUCH_HIGH + TOUCH_GAP, 2, 0, "Cancel", APP_PLAIN) || app_outside(&a, high)) mode = BROWSE;
+        else if (beside(y, 2, 1, "Delete", APP_DANGER)) ask(REMOVE);
+        return;
+    }
+    app_add(&s, mode == NEW_FOLDER ? "New in this folder" : mode == RENAME ? "Rename " : "Delete ");
+    app_add(&s, name);
+    if (mode == REMOVE) app_add(&s, "?");
+    app_text_fit(&a, TOUCH_SIDE, y, cols, s.s, C_BRIGHT);
+    const char *more = problem ? problem : mode == REMOVE ? "This cannot be undone." : mode == RENAME ? "Another name for it." : "A name, then what it is.";
+    app_wrap(&a, TOUCH_SIDE, y + APP_LINE + 2, cols, 2, more, problem ? C_ALERT : C_DIM);
+    y += SHEET_TEXT;
+    bool enter = false;
+    if (mode != REMOVE) {
+        app_field(&a, TOUCH_SIDE, y, a.w - 2 * TOUCH_SIDE, &field, "Name");
+        enter = field.enter;
+        y += TOUCH_HIGH + TOUCH_GAP;
+    }
+    int n = mode == NEW_FOLDER ? 3 : 2;
+    if (beside(y, n, 0, "Cancel", APP_PLAIN) || app_key_is(&a, APP_KEY_ESC, 0) || app_outside(&a, high)) mode = BROWSE;
+    else if (n == 3 && beside(y, n, 1, "Folder", APP_PLAIN)) act();
+    else if (n == 3 && (beside(y, n, 2, "File", APP_MAIN) || enter)) new_file();
+    else if (n == 2 && (beside(y, n, 1, mode == RENAME ? "Rename" : "Delete", mode == RENAME ? APP_MAIN : APP_DANGER) || enter)) act();
+}
+static int phone(void) {
+    a.sparing = true;
+    while (app_next(&a, app_wait()) && !a.closing) {
+        int was = mode, foot = a.h - TOUCH_FOOT;
+        const char *trouble = problem;
+        if (a.e.type == APP_FOCUS && a.active && mode == BROWSE) { load(count ? items[list.selected].name : NULL); app_dirty_all(&a); }
+        if ((a.e.type == APP_KEY || a.pressed) && (problem || said[0])) { problem = NULL; said[0] = '\0'; app_dirty_all(&a); }
+        struct app_str s = {0};
+        app_add_number(&s, (uint64_t)count, 1, ' ');
+        app_add(&s, count == 1 ? " item" : " items");
+        if (more) app_add(&s, ", and more that are not shown");
+        int from = app_length(folder) > 37 ? app_length(folder) - 37 : 0;      /* of a long path the end matters */
+        app_head(&a, TOUCH_SIDE, TOUCH_CORNER, folder + from, s.s);
+        if (mode != BROWSE) app_quiet(&a);
+        list.dots = true;
+        list.marked = mode == ITEM || mode == RENAME || mode == REMOVE;
+        int opened = app_list(&a, (struct rect){ 0, TOUCH_HEAD, a.w, foot - TOUCH_HEAD }, &list, count, phone_row);
+        if (!count) app_text(&a, TOUCH_SIDE, TOUCH_HEAD + 20, problem ? "" : "This folder is empty.", C_DIM);
+        app_line(&a, foot);
+        bool up = beside(foot + 9, 2, 0, "Up", folder[1] ? APP_PLAIN : APP_OFF) || (mode == BROWSE && app_key_is(&a, '\b', 0));
+        bool add = beside(foot + 9, 2, 1, "New", APP_PLAIN);
+        if (mode != BROWSE) { app_loud(&a); sheet(); }
+        else if (up) { go_up(); app_dirty_all(&a); }
+        else if (add) ask(NEW_FOLDER);
+        else if (opened >= 0) { open_item(opened); app_dirty_all(&a); }
+        else if (list.asked >= 0) ask(ITEM);
+        else if (problem || said[0]) app_say(&a, foot, problem ? problem : said, problem ? C_ALERT : C_TEXT);
+        if ((int)mode != was) a.focus = 0;   /* the first part of the question: a field, or the harmless button */
+        if ((int)mode != was || problem != trouble) app_dirty_all(&a);
+    }
+    app_shut(&a);
+    return 0;
+}
 int main(const char *arg, uint64_t leftovers) {
     (void)leftovers;
     if (!app_open(&a, "files", 600, 440, APP_RESIZABLE)) return 1;
     if (*arg == '/') app_copy(folder, arg, sizeof folder);
     load(NULL);
+    if (a.look.touch) return phone();
     while (app_next(&a, 100) && !a.closing) {
         if (a.e.type == APP_FOCUS && a.active && mode == BROWSE) load(count ? items[list.selected].name : NULL);
         if (a.e.type == APP_KEY || a.pressed) { problem = NULL; said[0] = '\0'; }

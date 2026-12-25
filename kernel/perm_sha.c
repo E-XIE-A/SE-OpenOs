@@ -55,22 +55,32 @@ static void store_be(uint8_t *p, uint64_t v, int n) {
 }
 
 /* ---- SHA-256 ---- */
-static void block256(uint32_t h[8], const uint8_t *p) {
-    uint32_t w[64], s[8];
+/* One round. Each of the eight numbers stays in its place and the letters move on instead: programs from
+ * the disk are hashed at every start, and that takes half as long this way. */
+#define ROUND(a, b, c, d, e, f, g, h, i) do { \
+    uint32_t t = h + (ror32(e, 6) ^ ror32(e, 11) ^ ror32(e, 25)) + (g ^ (e & (f ^ g))) + k256[i] + w[i]; \
+    d += t; \
+    h = t + (ror32(a, 2) ^ ror32(a, 13) ^ ror32(a, 22)) + ((a & b) | (c & (a | b))); \
+} while (0)
+static void block256(uint32_t s[8], const uint8_t *p) {
+    uint32_t w[64];
     for (int i = 0; i < 16; i++) w[i] = (uint32_t)load_be(p + 4 * i, 4);
     for (int i = 16; i < 64; i++) {
-        uint32_t a = w[i - 15], b = w[i - 2];
-        w[i] = w[i - 16] + (ror32(a, 7) ^ ror32(a, 18) ^ a >> 3) + w[i - 7] + (ror32(b, 17) ^ ror32(b, 19) ^ b >> 10);
+        uint32_t x = w[i - 15], y = w[i - 2];
+        w[i] = w[i - 16] + (ror32(x, 7) ^ ror32(x, 18) ^ x >> 3) + w[i - 7] + (ror32(y, 17) ^ ror32(y, 19) ^ y >> 10);
     }
-    for (int i = 0; i < 8; i++) s[i] = h[i];
-    for (int i = 0; i < 64; i++) {
-        uint32_t t1 = s[7] + (ror32(s[4], 6) ^ ror32(s[4], 11) ^ ror32(s[4], 25)) + ((s[4] & s[5]) ^ (~s[4] & s[6])) + k256[i] + w[i];
-        uint32_t t2 = (ror32(s[0], 2) ^ ror32(s[0], 13) ^ ror32(s[0], 22)) + ((s[0] & s[1]) ^ (s[0] & s[2]) ^ (s[1] & s[2]));
-        for (int k = 7; k > 0; k--) s[k] = s[k - 1];
-        s[4] += t1;
-        s[0] = t1 + t2;
+    uint32_t a = s[0], b = s[1], c = s[2], d = s[3], e = s[4], f = s[5], g = s[6], h = s[7];
+    for (int i = 0; i < 64; i += 8) {
+        ROUND(a, b, c, d, e, f, g, h, i);
+        ROUND(h, a, b, c, d, e, f, g, i + 1);
+        ROUND(g, h, a, b, c, d, e, f, i + 2);
+        ROUND(f, g, h, a, b, c, d, e, i + 3);
+        ROUND(e, f, g, h, a, b, c, d, i + 4);
+        ROUND(d, e, f, g, h, a, b, c, i + 5);
+        ROUND(c, d, e, f, g, h, a, b, i + 6);
+        ROUND(b, c, d, e, f, g, h, a, i + 7);
     }
-    for (int i = 0; i < 8; i++) h[i] += s[i];
+    s[0] += a; s[1] += b; s[2] += c; s[3] += d; s[4] += e; s[5] += f; s[6] += g; s[7] += h;
 }
 void perm_sha256_init(struct perm_sha256 *c) {
     memset(c, 0, sizeof *c);
@@ -80,11 +90,12 @@ void perm_sha256_add(struct perm_sha256 *c, const void *data, size_t n) {
     const uint8_t *p = data;
     while (n) {
         size_t at = c->length % 64, part = 64 - at < n ? 64 - at : n;
-        memcpy(c->block + at, p, part);
+        if (part == 64) block256(c->h, p);                  /* a whole block needs no copy */
+        else memcpy(c->block + at, p, part);
         c->length += part;
         p += part;
         n -= part;
-        if (at + part == 64) block256(c->h, c->block);
+        if (at && at + part == 64) block256(c->h, c->block);
     }
 }
 void perm_sha256_end(struct perm_sha256 *c, uint8_t out[32]) {

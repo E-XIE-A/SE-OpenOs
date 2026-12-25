@@ -21,6 +21,15 @@ bool streq(const char *a, const char *b) { return !strcmp(a, b); }
 void kprintf(const char *f, ...) { (void)f; }
 int program_main(const char *arg, uint64_t leftovers);
 
+/* Windows and pipes are in app_host.c, when a program with a window is tested. */
+static void die(const char *why) { fprintf(stderr, "HOST: %s\n", why); abort(); }
+__attribute__((weak)) int64_t host_more(uint64_t nr, uint64_t a, uint64_t b, uint64_t c, uint64_t d) { (void)nr; (void)a; (void)b; (void)c; (void)d; die("system call not supported here"); return E_NOSYS; }
+__attribute__((weak)) int64_t host_pipe_read(char *to, size_t n) { (void)to; (void)n; return E_BADH; }
+__attribute__((weak)) int64_t host_pipe_write(const char *from, size_t n) { (void)from; (void)n; return E_BADH; }
+__attribute__((weak)) int64_t host_ticks(void) { return getenv("TICKS") ? atoll(getenv("TICKS")) : 1234; }
+__attribute__((weak)) bool host_pipes_may_stay;         /* the kernel closes them when a program ends */
+__attribute__((weak)) int64_t host_time(void) { return getenv("TIME") ? atoll(getenv("TIME")) : 0; }
+
 /* ---- the disk ---- */
 static uint8_t *disk;
 static size_t disk_size;
@@ -40,7 +49,7 @@ static int fail_with;
 
 static void end_run(int status) {
     int open = 0;
-    for (int i = 2; i < 8; i++) if (handles[i].kind != CLOSED) { open++; if (handles[i].kind == FILE_HANDLE) fs_close(handles[i].ino); }
+    for (int i = 2; i < 8; i++) if (handles[i].kind != CLOSED && !(host_pipes_may_stay && handles[i].kind != FILE_HANDLE)) { open++; if (handles[i].kind == FILE_HANDLE) fs_close(handles[i].ino); }
     if (open) { fprintf(stderr, "LEAK: %d open handles\n", open); status = 99; }
     if (getenv("COUNT")) fprintf(stderr, "CALLS %ld\n", calls);
     if (fs_mounted()) {
@@ -50,7 +59,6 @@ static void end_run(int status) {
     }
     exit(status);
 }
-static void die(const char *why) { fprintf(stderr, "HOST: %s\n", why); abort(); }
 static int new_handle(enum kind kind, uint32_t ino, uint64_t flags) {
     for (int i = 0; i < 8; i++) if (handles[i].kind == CLOSED) {
         handles[i].kind = kind; handles[i].ino = ino; handles[i].flags = flags; handles[i].at = 0;
@@ -64,6 +72,7 @@ static const char *string(uint64_t p, size_t max) {     /* too long: the kernel 
     return strnlen(s, max) < max ? s : NULL;
 }
 static int64_t do_read(uint64_t h, char *buf, size_t n) {
+    if (h < 8 && handles[h].kind == PIPE_IN) return host_pipe_read(buf, n);
     if (h >= 8 || (handles[h].kind != INPUT && !(handles[h].kind == FILE_HANDLE && handles[h].flags & OPEN_READ))) return E_BADH;
     if (n > 512) n = 512;
     if (handles[h].kind == INPUT) return read(0, buf, n);
@@ -72,6 +81,7 @@ static int64_t do_read(uint64_t h, char *buf, size_t n) {
     return rc;
 }
 static int64_t do_write(uint64_t h, const char *buf, size_t n) {
+    if (h < 8 && handles[h].kind == PIPE_OUT) return host_pipe_write(buf, n);
     if (h >= 8 || (handles[h].kind != OUTPUT && !(handles[h].kind == FILE_HANDLE && handles[h].flags & OPEN_WRITE))) return E_BADH;
     if (n > IO_MAX) n = IO_MAX;
     if (handles[h].kind == OUTPUT) {
@@ -130,8 +140,8 @@ int64_t host_syscall(uint64_t nr, uint64_t a, uint64_t b, uint64_t c, uint64_t d
         return 0;
     case SYS_GETPID: return 7;
     case SYS_YIELD: case SYS_SLEEP: return 0;
-    case SYS_TICKS: return getenv("TICKS") ? atoll(getenv("TICKS")) : 1234;
-    case SYS_TIME: return getenv("TIME") ? atoll(getenv("TIME")) : 0;
+    case SYS_TICKS: return host_ticks();
+    case SYS_TIME: return host_time();
     case SYS_MAP: {
         if (!a || a > 240 - mapped) return a ? E_NOMEM : E_INVAL;
         static uint8_t *next;               /* 16 KiB pages with a gap after each area, as in the kernel */
@@ -168,9 +178,8 @@ int64_t host_syscall(uint64_t nr, uint64_t a, uint64_t b, uint64_t c, uint64_t d
         if ((out[1] = new_handle(PIPE_OUT, 0, 0)) < 0) { handles[out[0]].kind = CLOSED; return E_LIMIT; }
         return 0;
     }
-    default: die("system call not supported here");
     }
-    return E_NOSYS;
+    return host_more(nr, a, b, c, d);
 }
 int main(int argc, char **argv) {
     if (argc != 3 || strlen(argv[2]) >= ARG_MAX) return 98;

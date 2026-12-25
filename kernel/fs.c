@@ -2,6 +2,7 @@
  * damage gives E_IO, never a wild access or an endless loop. */
 #include "fs.h"
 #include "blk.h"
+#include "block.h"
 #include "kernel.h"
 
 #define SECTORS (SEFS_BLOCK / SECTOR)
@@ -34,7 +35,7 @@ static uint32_t floor_blocks, floor_inodes;    /* quotas: perm.c sets them aroun
 static bool floor_hit;
 static uint8_t opens[MAX_INODE_BLOCKS * INODES_PER_BLOCK];
 
-uint32_t crc32(uint32_t crc, const void *data, size_t n) {
+static uint32_t crc_by_hand(uint32_t crc, const uint8_t *p, size_t n) {
     static uint32_t table[16];
     if (!table[1])
         for (uint32_t i = 0; i < 16; i++) {
@@ -42,14 +43,36 @@ uint32_t crc32(uint32_t crc, const void *data, size_t n) {
             for (int k = 0; k < 4; k++) c = c >> 1 ^ (c & 1 ? 0xedb88320u : 0);
             table[i] = c;
         }
-    const uint8_t *p = data;
-    crc = ~crc;
     while (n--) {
         crc ^= *p++;
         crc = crc >> 4 ^ table[crc & 15];
         crc = crc >> 4 ^ table[crc & 15];
     }
-    return ~crc;
+    return crc;
+}
+#if !__STDC_HOSTED__                        /* tests also build this file for the PC */
+/* Most processors can do it themselves, eight bytes in one instruction. */
+static uint32_t crc_by_processor(uint32_t crc, const uint8_t *p, size_t n) {
+    for (; n && (uintptr_t)p & 7; n--, p++) __asm__(".arch_extension crc\n crc32b %w0, %w0, %w1" : "+r"(crc) : "r"(*p));
+    for (; n >= 8; n -= 8, p += 8) __asm__(".arch_extension crc\n crc32x %w0, %w0, %x1" : "+r"(crc) : "r"(*(const block_eight *)(const void *)p));
+    for (; n; n--, p++) __asm__(".arch_extension crc\n crc32b %w0, %w0, %w1" : "+r"(crc) : "r"(*p));
+    return crc;
+}
+bool crc32_agrees(void) {                   /* tests only: both ways, every start and length */
+    uint8_t text[96];
+    for (size_t i = 0; i < sizeof text; i++) text[i] = (uint8_t)(i * 151 + (i >> 3));
+    if (!(read_sysreg(id_aa64isar0_el1) >> 16 & 15)) return true;       /* there is only one way */
+    for (size_t from = 0; from < 16; from++)
+        for (size_t n = 0; from + n <= sizeof text; n++)
+            if (crc_by_hand((uint32_t)(n * 0x01234567u), text + from, n) != crc_by_processor((uint32_t)(n * 0x01234567u), text + from, n)) return false;
+    return true;
+}
+#endif
+uint32_t crc32(uint32_t crc, const void *data, size_t n) {
+#if !__STDC_HOSTED__
+    if (read_sysreg(id_aa64isar0_el1) >> 16 & 15) return ~crc_by_processor(~crc, data, n);
+#endif
+    return ~crc_by_hand(~crc, data, n);
 }
 
 /* ---- buffers ---- */

@@ -32,6 +32,7 @@ static bool may_send(uint64_t pid) {        /* interrupts masked */
 }
 static struct rect toast_area(void) {
     struct rect top = app_toast_rect(APP_TOASTS - 1), low = app_toast_rect(0);
+    if (SCREEN_UPRIGHT) return (struct rect){ low.x, low.y, low.w, PHONE_TOAST };       /* one that has gone may have been higher */
     return (struct rect){ low.x, top.y, low.w, low.y + low.h - top.y };
 }
 int app_note(const struct process *from, const char *text) {
@@ -130,6 +131,8 @@ int app_look_set(const struct app_look *to) {
 bool app_look_new;
 void app_look_load(void) {
     char text[512];
+    app_look.touch = SCREEN_UPRIGHT;
+    if (SCREEN_UPRIGHT) app_look.clock = APP_CLOCK_24;      /* a phone shows the time, unless the settings say otherwise */
     void *f;
     if (file_open("/etc/settings", OPEN_READ, &f)) return;
     int64_t n = file_ops.read(f, text, sizeof text);

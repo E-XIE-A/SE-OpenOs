@@ -431,7 +431,7 @@ static void test_pointer(void) {
     ok = true;
     for (int x = -20; x < 60; x++) for (int y = -2; y < 20; y++) {
         for (int i = 0; i < 42; i++) to[i] = 7;
-        app_pointer = (struct app_pointer){ true, x, 0, 0 };
+        app_pointer = (struct app_pointer){ true, x, 0, 0, false };
         app_compose_row(to + 1, from, 0, y, 40);
         int drawn = 0;
         for (int i = 0; i < 40; i++) drawn += to[i + 1] != 0;
