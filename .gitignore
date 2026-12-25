@@ -16,3 +16,4 @@ kernel/perm_known.h
 keys/
 *.key
 lab-results/
+/web/build/

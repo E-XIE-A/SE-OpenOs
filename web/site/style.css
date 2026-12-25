@@ -1,0 +1,50 @@
+/* The colours are those of kernel/theme.h. */
+:root { --desk: #090b0d; --panel: #101316; --edge: #22272c; --bright: #e3e6e8; --text: #aeb5bb; --dim: #78818a; --accent: #d4925c; --alert: #e2675d; }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body {
+  height: 100%; overflow: hidden; overscroll-behavior: none; position: fixed; inset: 0;
+  background: var(--desk); color: var(--text); font: 15px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%;
+}
+[hidden] { display: none !important; }
+#room {
+  position: fixed; display: flex; flex-direction: column;
+  top: env(safe-area-inset-top, 0px); right: env(safe-area-inset-right, 0px); bottom: env(safe-area-inset-bottom, 0px); left: env(safe-area-inset-left, 0px);
+}
+/* The menu: a thin strip above the picture, so that it never covers anything. */
+#strip {
+  flex: none; height: 18px; width: 100%; padding: 0 9px; border: 0; background: var(--desk); color: var(--dim);
+  display: flex; align-items: center; gap: 3px; font: inherit; font-size: 10px; line-height: 18px; cursor: pointer;
+}
+#strip-name { margin-right: auto; }
+#strip-note { margin-right: 8px; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#strip i { width: 3px; height: 3px; background: var(--text); }
+#strip:hover, #strip:focus-visible { color: var(--bright); outline: none; background: var(--panel); }
+#stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+#screen { display: block; outline: none; image-rendering: pixelated; touch-action: none; background: var(--desk); }
+#screen.smooth { image-rendering: auto; }
+/* On a big screen: a phone-sized picture in the middle. */
+.desk #strip { width: 377px; margin: 0 auto; }
+.desk #room { justify-content: center; }
+.desk #stage { flex: none; }
+.desk #screen { outline: 1px solid var(--edge); }
+
+#cover { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; background: var(--desk); text-align: center; }
+#cover h1 { font-size: 17px; font-weight: 500; color: var(--bright); }
+#cover p { max-width: 32em; white-space: pre-line; }
+#mark { fill: var(--accent); }
+#mark path { shape-rendering: crispEdges; }
+#cover.busy #cover-text::after { content: ""; display: inline-block; width: .55em; height: 1em; margin-left: .35em; vertical-align: -.12em; background: var(--accent); animation: blink 1s steps(2, jump-none) infinite; }
+@keyframes blink { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #cover.busy #cover-text::after { animation: none; } }
+
+#menu { position: fixed; inset: 0; display: flex; align-items: flex-start; justify-content: center; background: rgba(9, 11, 13, .72); padding: calc(env(safe-area-inset-top, 0px) + 18px) 0 0; }
+#panel { width: min(100%, 377px); background: var(--panel); border: 1px solid var(--edge); border-top: 0; border-radius: 0 0 6px 6px; padding: 16px; max-height: 100%; overflow: auto; }
+#panel h2 { font-size: 15px; font-weight: 500; color: var(--bright); }
+#menu-text { margin: 4px 0 12px; font-size: 13px; white-space: pre-line; }
+#menu-items button { display: block; width: 100%; min-height: 44px; padding: 0 2px; text-align: left; font: inherit; color: var(--bright); background: none; border: 0; border-top: 1px solid var(--edge); cursor: pointer; }
+#menu-items button.danger { color: var(--alert); }
+#menu-items button:hover, #menu-items button:focus-visible { color: var(--accent); outline: none; }
+#cover button { min-height: 44px; padding: 0 22px; font: inherit; color: var(--desk); background: var(--accent); border: 0; border-radius: 5px; cursor: pointer; }
+#cover button:focus-visible { outline: 2px solid var(--bright); outline-offset: 2px; }
+#no-script { position: fixed; inset: 0; padding: 40% 24px 0; text-align: center; background: var(--desk); }

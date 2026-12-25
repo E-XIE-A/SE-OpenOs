@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SE OpenOS</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="SE OpenOS, a small operating system written from scratch, running in this page.">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#090b0d">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="SE OpenOS">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="room">
+  <button id="strip" type="button" aria-haspopup="dialog" aria-label="Menu"><span id="strip-name">SE OpenOS</span><span id="strip-note"></span><i></i><i></i><i></i></button>
+  <div id="stage"><canvas id="screen" width="375" height="667" tabindex="0" aria-label="The screen of SE OpenOS"></canvas></div>
+</div>
+<div id="cover">
+  <svg id="mark" viewBox="0 0 14 14" width="56" height="56" aria-hidden="true"><path d="M0 0h14v2H2v10h10V9h2v5H0zM5 5h4v4H5z"/></svg>
+  <h1 id="cover-title">SE OpenOS</h1>
+  <p id="cover-text">Starting</p>
+  <button id="cover-button" type="button" hidden></button>
+</div>
+<div id="menu" role="dialog" aria-modal="true" aria-labelledby="menu-title" hidden>
+  <div id="panel">
+    <h2 id="menu-title">SE OpenOS</h2>
+    <p id="menu-text"></p>
+    <div id="menu-items"></div>
+  </div>
+</div>
+<input id="file" type="file" hidden>
+<noscript><p id="no-script">SE OpenOS needs JavaScript, and it is switched off in this browser.</p></noscript>
+<script src="page.js"></script>
+</body>
+</html>
