@@ -1,0 +1,59 @@
+name: The web version on a simulated iPhone SE
+
+# Serves the page on a Mac, opens it in Safari on a simulated iPhone SE (375x667 points) and uses it with a finger.
+# A simulated iPhone runs Apple's Safari on the processor and with the memory of the Mac: it shows whether the page
+# works, not how fast an iPhone SE is or how much memory it gives a page.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [work/safari]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-on-iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  safari:
+    # GitHub's Macs are often all busy, so ask for several kinds. One that succeeds is enough to know that the page works.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, ios: '18.5' }
+          - { os: macos-26, ios: '26' }
+          - { os: macos-26-intel, ios: '26' }
+          # The phone this is made for has iOS 16.5; Apple's nearest simulator is 16.4. It has to be downloaded from Apple.
+          - { os: macos-15, ios: '16.4', download: true }
+    name: iOS ${{ matrix.ios }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Report the Mac
+        run: |
+          sw_vers; uname -m; sysctl -n hw.memsize hw.ncpu; df -h / | tail -1
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcrun simctl list devicetypes | grep -i 'iPhone SE'
+          safaridriver --version
+
+      - name: Fetch the older iOS from Apple
+        if: matrix.download
+        run: xcodebuild -downloadPlatform iOS -buildVersion ${{ matrix.ios }} | grep -v -E '%|^$' | tail -20; xcrun simctl list runtimes
+
+      - name: Use the page with a finger
+        run: python3 tests/web_on_iphone.py --site install-site --out web-on-iphone --ios '${{ matrix.ios }}'
+
+      - name: Keep the pictures and the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-on-iphone-${{ matrix.ios }}-${{ matrix.os }}
+          path: web-on-iphone
+          if-no-files-found: warn
