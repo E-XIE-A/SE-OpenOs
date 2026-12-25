@@ -206,6 +206,7 @@ int64_t host_more(uint64_t nr, uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
         if (opened) bad("a second window");
         if (want->w < APP_MIN_W || want->h < APP_MIN_H || want->w > APP_MAX_W || want->h > APP_MAX_H) return E_INVAL;
         opened = true;
+        touch = getenv("TOUCH") != NULL;
         if (!script && getenv("SCRIPT") && !(script = fopen(getenv("SCRIPT"), "r"))) bad("no script");
         if (touch) keyboard(false); else size(want->w, want->h);
         put((struct app_event){ .type = APP_FOCUS, .x = 1 });

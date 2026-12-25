@@ -77,9 +77,9 @@ bool app_outside(struct app *a, int high) {
     a->pressed = false;
     return true;
 }
-void app_say(struct app *a, const char *text, uint32_t ink) {
+void app_say(struct app *a, int above, const char *text, uint32_t ink) {
     int cols = (a->w - 2 * TOUCH_SIDE - 28) / FONT_W, high = app_wrap(a, 0, 0, cols, 3, text, APP_COUNT_ONLY) * APP_LINE + 24;
-    struct rect r = { TOUCH_SIDE, a->h - high - TOUCH_SIDE, a->w - 2 * TOUCH_SIDE, high };
+    struct rect r = { TOUCH_SIDE, above - high - TOUCH_GAP, a->w - 2 * TOUCH_SIDE, high };
     if (!app_seen(a, r)) return;
     app_box(a, r, C_LINE, C_RAISED);
     app_wrap(a, r.x + 14, r.y + 13, cols, 3, text, ink);

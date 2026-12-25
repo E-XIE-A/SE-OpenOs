@@ -30,6 +30,7 @@
 #define TOUCH_ROW  56                       /* rows of a list: two lines of text */
 #define TOUCH_HEAD 56                       /* the strip at the top with the title */
 #define TOUCH_FOOT 60                       /* a strip with buttons at the bottom */
+#define TOUCH_CORNER PHONE_CORNER           /* at the top right something may lie over the window: no buttons, no text */
 
 /* ---- system calls ---- */
 static inline int64_t sys_app_open(const struct app_window *w) { return syscall(SYS_APP_OPEN, (uintptr_t)w, 0); }
@@ -135,7 +136,7 @@ int app_sheet(struct app *a, int high);
 bool app_outside(struct app *a, int high);
 void app_quiet(struct app *a);              /* parts drawn from here on do not react */
 void app_loud(struct app *a);
-void app_say(struct app *a, const char *text, uint32_t ink);                /* a message over the end of the window */
+void app_say(struct app *a, int above, const char *text, uint32_t ink);     /* a message over the window, ending above this y */
 /* n buttons of one width beside each other: the place of button i. */
 struct rect app_beside(const struct app *a, int y, int n, int i);
 void app_round(struct app *a, struct rect r, int radius, uint32_t color);   /* gfx_round, but free when it is not seen */
@@ -144,6 +145,7 @@ void app_big(struct app *a, int x, int y, const char *s, uint32_t color, int sca
 /* ---- starting other programs ---- */
 int64_t app_start(const char *program, const char *arg);        /* pid or error; app_next collects it when it ends */
 int64_t app_start_file(const char *path);   /* the same for a program file: one from /bin gets a terminal */
+uint64_t app_wait(void);                    /* for app_next: without an end if there is nothing to collect */
 int app_read_text(const char *path, char *text, int size);      /* the first size - 1 bytes; how many there were */
 
 /* ---- text and files ---- */

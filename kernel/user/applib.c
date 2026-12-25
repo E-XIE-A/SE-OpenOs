@@ -88,6 +88,10 @@ int64_t app_start_file(const char *path) {
     }
     return text ? app_start("terminal", path) : app_start(path, "");
 }
+uint64_t app_wait(void) {
+    for (int i = 0; i < STARTED; i++) if (started[i]) return 500;
+    return APP_FOREVER;
+}
 static void collect(void) { for (int i = 0; i < STARTED; i++) if (started[i] && sys_wait_now(started[i]) != E_AGAIN) started[i] = 0; }
 
 /* What a sparing program does next. Several events in a row are looked at before anything is drawn, so that a
@@ -231,7 +235,11 @@ static unsigned look_now(struct app *a, int id, struct rect r) {
 bool app_area(struct app *a, struct rect r, unsigned *look) {
     int id = a->parts++;
     bool here = over(a, r);
-    if (a->pressed && here) { a->focus = id; a->pushed = id; app_redraw(a); }
+    if (a->pressed && here) {               /* a finger on a button leaves the keyboard to the field */
+        if (!a->look.touch) a->focus = id;
+        a->pushed = id;
+        app_redraw(a);
+    }
     *look = look_now(a, id, r);
     if (a->released && a->pushed == id && here) { a->pushed = -1; a->released = false; return used_up(a); }
     return a->e.type == APP_KEY && a->focus == id && (a->e.key == '\n' || a->e.key == ' ') && used_up(a);
@@ -247,7 +255,8 @@ bool app_button(struct app *a, int x, int y, int w, const char *label, enum app_
     if (!app_seen(a, r)) return hit;
     uint32_t ink = kind == APP_DANGER ? C_ALERT : kind == APP_MAIN ? a->look.colour : on ? C_TEXT : C_LINE;
     uint32_t edge = look & APP_RING ? a->look.colour : look & APP_HOT ? C_LINE : C_EDGE;
-    if (kind != APP_BARE || look) app_box(a, r, edge, look & APP_DOWN ? C_DESK : on ? C_RAISED : C_PANEL);
+    uint32_t fill = look & APP_DOWN ? C_DESK : !on ? C_PANEL : a->look.touch ? C_EDGE : C_RAISED;      /* without edges to look for on a phone */
+    if (kind != APP_BARE || look) app_box(a, r, edge, fill);
     if (!app_sign(a, r, label[0], ink)) app_text(a, x + (w - app_length(label) * FONT_W) / 2, y + (r.h - FONT_H) / 2, label, ink);
     return hit;
 }
