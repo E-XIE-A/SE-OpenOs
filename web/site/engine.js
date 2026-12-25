@@ -11,7 +11,7 @@ function seOpenosEngine(post) {
   const memory = (from, n) => new Uint8Array(w.memory.buffer, from, n);
   const host = {
     now: () => performance.now(),
-    utc: () => Date.now() / 1000,
+    utc: () => Date.now() / 1000 - new Date().getTimezoneOffset() * 60,      /* the time of the place: clock=local */
     serial: (c) => { printed.push(c); },
     random: (to, n) => { crypto.getRandomValues(memory(to, n)); },
     flush: () => { asked = true; },
@@ -113,7 +113,7 @@ function seOpenosEngine(post) {
   function fail(error) { stopped = true; post({ type: 'failed', why: String(error && error.message || error) }); }
   function text(at) { const bytes = memory(at, 200); return String.fromCharCode(...bytes.subarray(0, bytes.indexOf(0))); }
   function begin_again() {
-    const line = new TextEncoder().encode(`screen=${settings.width}x${settings.height}${settings.append ? ' ' + settings.append : ''}\0`);
+    const line = new TextEncoder().encode(`screen=${settings.width}x${settings.height} clock=local${settings.append ? ' ' + settings.append : ''}\0`);
     memory(place.line, 256).set(line.subarray(0, 255));
     steps++;
     asked = false;
