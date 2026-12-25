@@ -31,7 +31,7 @@ static struct app_event queue[64];
 static int first, count;
 static int64_t now = 1234, wall = 1798232700;   /* a Friday, 21:05 */
 static FILE *script;
-static bool touch, opened, checking, wants_text, over, focused = true;
+static bool touch, opened, nudged, checking, wants_text, over, focused = true;
 static long drew;
 static char piped[4096];
 static int piped_n;
@@ -154,6 +154,8 @@ static int64_t event(struct app_event *out, uint64_t ticks, int64_t handle) {
         if (count) { *out = queue[first]; first = (first + 1) % 64; count--; return 1; }
         if (handle >= 0 && piped_n && !checking) { *out = (struct app_event){ .type = APP_INPUT }; return 1; }
         if (!ticks) return 0;
+        if (!nudged && !checking) { nudged = true; return 0; }         /* as if its time were up: it may have to show the time */
+        nudged = false;
         settled();
         if (checking) continue;             /* it draws everything once more now */
         if (over) { fprintf(stderr, "END of the script\n"); exit(96); }
@@ -176,7 +178,7 @@ static int64_t processes(uint64_t i, struct proc_entry *e) {
     if (i == 4) return E_NOENT;             /* an empty place in the table */
     if (i > 5) return E_INVAL;
     int n = i < 4 ? (int)i : 4;
-    *e = (struct proc_entry){ .pid = i == 1 ? 7 : 3 * i + 1, .pages = 20 + 9 * i, .cpu_us = (uint64_t)now * (n == 4 ? 6200 : 100 * (uint64_t)n) };
+    *e = (struct proc_entry){ .pid = i == 1 ? 7 : i == 2 ? 8 : 3 * i + 1, .pages = 20 + 9 * i, .cpu_us = (uint64_t)now * (n == 4 ? 6200 : 100 * (uint64_t)n) };
     snprintf(e->name, sizeof e->name, "%s", names[n]);
     return 0;
 }
