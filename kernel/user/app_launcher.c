@@ -1,6 +1,7 @@
 /* The launcher: type a few letters, press Enter. Programs on the disk are listed too: those in /apps
- * have a window, those in /bin get a terminal. */
-#include "app.h"
+ * have a window, those in /bin get a terminal. On a phone it is the home screen, with an icon for each
+ * program, and it stays open behind the others. */
+#include "app_home.h"
 struct item { char path[PATH_MAX], what[48]; const char *name; };       /* name: the part of path that is shown */
 #define MOST 80
 static struct item all[MOST];
@@ -84,8 +85,8 @@ static void list_addons(void) {
         if (it) it->name = it->path + 9 + n;
     }
 }
-int main(const char *arg, uint64_t leftovers) {
-    (void)arg; (void)leftovers;
+static void list_all(void) {
+    total = 0;
     add("terminal", "a shell in a window");
     add("files", "browse, rename and delete files");
     add("editor", "write and change text files");
@@ -94,8 +95,46 @@ int main(const char *arg, uint64_t leftovers) {
     add("notices", "messages from programs and the system");
     list_folder("/apps", "from the disk");
     list_addons();
-    list_folder("/bin", "from the disk, in a terminal");
+}
+
+/* ---- the home screen ---- */
+static int first_name(const char *path) { int n = 0; for (int i = 0; path[i]; i++) if (path[i] == '/') n = i + 1; return n; }
+static bool start_here(const char *path) {  /* this window stays */
+    int64_t pid = app_start_file(path);
+    if (pid < 0) sys_app_notify(app_reason(pid));
+    return pid >= 0;
+}
+static void fill(struct home *h) {
+    const char *names[MOST];
+    list_all();
+    for (int i = 0; i < total; i++) names[i] = all[i].path + first_name(all[i].path);
+    home_fill(h, names, total);
+    app_dirty_all(&a);
+}
+static int home(void) {
+    static struct home h = { .starting = -1 };
+    bool away = false;
+    a.sparing = true;
+    fill(&h);
+    while (app_next(&a, a.active ? home_wait(&h) : APP_FOREVER)) {
+        a.closing = false;                  /* there is nothing behind it */
+        if (a.e.type == APP_FOCUS) {        /* back again: programs may have come or gone */
+            if (a.active && away) fill(&h);
+            away = !a.active;
+        }
+        int chosen = home_draw(&a, &h);
+        if (chosen >= 0 && !start_here(all[chosen].path)) { h.starting = -1; app_dirty_all(&a); }
+    }
+    return 0;
+}
+int main(const char *arg, uint64_t leftovers) {
+    (void)arg; (void)leftovers;
+    struct app_look look = {0};
+    sys_app_look(NULL, &look);
+    list_all();
+    if (!look.touch) list_folder("/bin", "from the disk, in a terminal");
     if (!app_open(&a, "launcher", 520, 404, APP_CENTRED)) return 1;
+    if (look.touch) return home();
     app_field_set(&field, "");
     filter();
     while (app_next(&a, APP_FOREVER) && !a.closing) {
