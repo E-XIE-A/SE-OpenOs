@@ -44,6 +44,7 @@ struct term {
 void term_init(struct term *t, struct cell *cells, bool *wrapped, int cols, int rows, int lines);
 void term_putc(struct term *t, char c);
 void term_scroll(struct term *t, int lines);                    /* positive looks back */
+void term_set_rows(struct term *t, int rows);                   /* the end stays in sight */
 void term_row(struct term *t, int row, struct cell *out);       /* one visible row, coloured */
 /* Draw rows that differ from shown (TERM_ROWS * TERM_COLS cells), or everything
  * and no cursor when shown is NULL. */
@@ -66,12 +67,14 @@ struct kbd_used { uint16_t flags; volatile uint16_t idx; struct { volatile uint3
 int kbd_take(const struct kbd_used *used, uint16_t *seen, uint64_t *posted);
 bool kbd_init(void);
 void kbd_poll(void);                        /* passes typed characters to input_push */
+void kbd_key(struct keys *k, unsigned code, unsigned value);    /* one event of a keyboard, real or on the screen */
+bool kbd_code_of(char c, unsigned *code, bool *shift);          /* the key that has this character */
 bool kbd_pressed(void);                     /* has any key gone down? For the panic screen. */
 void input_push(char c);
 int input_pop(void);                        /* -1 when nothing is waiting */
 
 /* desktop.c */
-void screen_init(void);
+void screen_init(bool home);                /* home: a phone starts with its home screen, else with the console */
 bool screen_active(void);
 void screen_panic(void);                    /* show the end of the console, wait for a key */
 const struct surface *screen_front(void);
